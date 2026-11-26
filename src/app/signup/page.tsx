@@ -83,7 +83,7 @@ export default function SignUpPage() {
         <VyrisMark size="lg" className="mx-auto mb-6" />
         <h1 className="font-display text-3xl mb-2">Create your account</h1>
         <p className="text-sm text-muted mb-8">
-          Join Vyris to tailored automate your workflow and calendar.
+          Create your account and let Vyris sort your inbox, prep your meetings and chase follow-ups.
         </p>
 
         {error && (

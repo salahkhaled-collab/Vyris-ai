@@ -1,9 +1,27 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { VyrisMark } from "@/components/ui/VyrisMark";
+import { useUser } from "@/lib/user-context";
 
 export default function OnboardingWelcomePage() {
+  const router = useRouter();
+  const { completeOnboarding } = useUser();
+  const [skipping, setSkipping] = useState(false);
+
+  // Skipping still marks onboarding done, or "/" would send the user back here.
+  async function skip() {
+    setSkipping(true);
+    try {
+      await completeOnboarding();
+    } catch {
+      // Not fatal: the dashboard works either way.
+    }
+    router.push("/dashboard");
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center px-6">
       <div className="max-w-md w-full text-center">
@@ -19,12 +37,14 @@ export default function OnboardingWelcomePage() {
         >
           Get started
         </Link>
-        <Link
-          href="/dashboard"
-          className="block mt-4 text-xs text-muted hover:text-ink-text transition-colors"
+        <button
+          type="button"
+          onClick={skip}
+          disabled={skipping}
+          className="block w-full mt-4 text-xs text-muted hover:text-ink-text transition-colors disabled:opacity-60"
         >
-          Skip for now
-        </Link>
+          {skipping ? "Skipping…" : "Skip for now"}
+        </button>
       </div>
     </div>
   );
