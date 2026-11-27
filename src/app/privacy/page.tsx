@@ -46,7 +46,7 @@ export default function PrivacyPolicyPage() {
 
           <h1 className="font-display text-4xl mb-2 text-ink-text">Privacy Policy</h1>
           <p className="text-muted text-xs font-mono mb-10">
-            Last updated: July 15, 2026
+            Last updated: 26 November 2026
           </p>
 
           <div className="text-sm leading-relaxed text-[#c5c5d2] space-y-6">
@@ -73,33 +73,86 @@ export default function PrivacyPolicyPage() {
 
               <h3 className="font-medium text-base text-ink-text mt-6">Google account data</h3>
               <p>
-                If you connect Vyris to your Google account, we request the following
-                scopes:
+                Signing in with Google asks only for your basic profile. Gmail and
+                Calendar access is asked for separately, only when you click Connect
+                for that feature, and you can approve or decline each permission on
+                Google&apos;s screen. These are the permissions Vyris can ask for and
+                what each one is used for:
               </p>
               <ul className="space-y-3 pl-4 border-l border-brass-soft">
                 <li className="relative pl-5">
                   <span className="absolute left-0 top-2 w-1.5 h-1.5 rounded-full bg-brass" />
-                  <strong className="text-ink-text">Profile and email</strong> &mdash; to create and identify your account.
+                  <strong className="text-ink-text">Basic profile and email address</strong> (openid, email,
+                  profile) &mdash; to create your account and sign you in.
                 </li>
                 <li className="relative pl-5">
                   <span className="absolute left-0 top-2 w-1.5 h-1.5 rounded-full bg-brass" />
-                  <strong className="text-ink-text">Google Calendar (read-only)</strong> &mdash; to display your
-                  schedule inside Vyris&apos;s Command Center. Google Calendar events are fetched
-                  live from Google&apos;s API on each request and are not cached or stored in our database.
+                  <strong className="text-ink-text">Read your Gmail</strong> (gmail.readonly) &mdash; to show your
+                  inbox inside Vyris, sort it by priority, summarize a thread and draft a
+                  reply when you ask, find emails you haven&apos;t answered for your morning
+                  brief, pull related emails into a meeting brief, and let the assistant
+                  look up emails when you ask it to.
                 </li>
                 <li className="relative pl-5">
                   <span className="absolute left-0 top-2 w-1.5 h-1.5 rounded-full bg-brass" />
-                  <strong className="text-ink-text">Gmail (read-only)</strong> &mdash; to display your inbox inside
-                  Vyris. Per our current architecture, Gmail messages are fetched
-                  live from Google&apos;s API on each request and are not stored in our
-                  database.
+                  <strong className="text-ink-text">Send email from your Gmail</strong> (gmail.send) &mdash; to send
+                  an email or reply when you click Send (Vyris drafts replies but never
+                  sends one without you), and to email your morning brief and your
+                  automation alerts to your own address.
+                </li>
+                <li className="relative pl-5">
+                  <span className="absolute left-0 top-2 w-1.5 h-1.5 rounded-full bg-brass" />
+                  <strong className="text-ink-text">Manage your Google Calendar</strong> (calendar) &mdash; to show
+                  your schedule, to add the meetings, reminders and focus-time blocks you
+                  create in Vyris, and to delete an event when you click Delete and
+                  confirm. Vyris does not change or delete events on its own.
+                </li>
+                <li className="relative pl-5">
+                  <span className="absolute left-0 top-2 w-1.5 h-1.5 rounded-full bg-brass" />
+                  <strong className="text-ink-text">Change labels in your Gmail</strong> (gmail.modify, optional)
+                  &mdash; asked for only if you turn on Gmail labels. Vyris creates its own
+                  labels (Vyris/Urgent, Vyris/Needs reply, Vyris/FYI, Vyris/Low) and adds or
+                  removes them on your messages so its priorities show in Gmail too. It
+                  does not archive, delete, mark as read or move your email.
                 </li>
               </ul>
               <p className="mt-4">
-                We store the OAuth access and refresh tokens associated with your
-                Google connection so we can maintain access without asking you to
-                sign in repeatedly. These tokens are stored in our database and are
-                never shared with third parties.
+                <strong className="text-ink-text">What we keep.</strong> Your emails and calendar events are
+                read from Google when you use a feature; we do not keep a copy of your
+                mailbox or calendar in our database. We do store what you choose to
+                save: an email thread you add to a project (its subject, sender and a
+                short snippet, not the full body), promises you track from an email
+                (the promise text and the Gmail thread id), and your conversations with
+                the Vyris assistant, which can include details from your email or
+                calendar that the assistant looked up. Inbox priorities are also kept in
+                your own browser so the inbox loads faster.
+              </p>
+              <p className="mt-4">
+                We store the OAuth access and refresh tokens for your Google connection
+                in our database so Vyris can keep working (including the morning brief)
+                without asking you to sign in again. These tokens are never shared with
+                third parties.
+              </p>
+              <p className="mt-4">
+                <strong className="text-ink-text">AI processing.</strong> To sort your inbox, summarize threads,
+                draft replies and prepare meeting and morning briefs, the email and
+                calendar content needed for that task is sent to our AI model provider,
+                Groq, which runs the model and returns the result. It is sent only to
+                provide the feature you are using, and we do not use your Google data to
+                train AI models.
+              </p>
+              <p className="mt-4">
+                Vyris&apos;s use and transfer of information received from Google APIs to
+                any other app will adhere to the{" "}
+                <a
+                  href="https://developers.google.com/terms/api-services-user-data-policy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-brass hover:underline"
+                >
+                  Google API Services User Data Policy
+                </a>
+                , including the Limited Use requirements.
               </p>
 
               <h3 className="font-medium text-base text-ink-text mt-6">Content you create</h3>
@@ -133,11 +186,12 @@ export default function PrivacyPolicyPage() {
             </ul>
             <p className="mt-4">
               We do not sell your data. We do not use your Google data to train AI
-              models, and we do not share it with third parties except as required
-              to operate the service (e.g., our database and hosting providers) or
-              to process AI tasks. Specifically, we send user-submitted prompts to
-              our configured Python AI service for AI completion services; this content is
-              not used to train public models by Vyris.
+              models or for advertising, and we do not share it with third parties
+              except as needed to run the service: our hosting provider (Vercel), our
+              database provider (Neon), our AI model provider (Groq) for the AI
+              features described above, and our email delivery provider (Resend),
+              which sends your morning brief and alerts to your own address if Gmail
+              isn&apos;t connected.
             </p>
 
             <h2 className="font-display text-2xl text-ink-text mt-12 mb-4 border-b border-line pb-2">
@@ -163,7 +217,11 @@ export default function PrivacyPolicyPage() {
               </li>
               <li className="relative pl-5">
                 <span className="absolute left-0 top-2 w-1.5 h-1.5 rounded-full bg-brass" />
-                You can request deletion of your Vyris account and associated data by contacting us at{" "}
+                You can delete your Vyris account at any time from Settings. This
+                permanently removes your account and the data you own, including your
+                stored Google tokens, saved emails, tracked promises and assistant
+                conversations. To also remove Vyris from your Google account, revoke its
+                access on the Google page above. You can also ask us to delete your data at{" "}
                 <a href="mailto:support@vyris.app" className="text-brass hover:underline">
                   support@vyris.app
                 </a>.
