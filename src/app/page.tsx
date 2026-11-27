@@ -8,11 +8,11 @@ import { WaitlistPage } from "@/components/marketing/WaitlistPage";
 export const metadata: Metadata = {
   title: "AI chief of staff for founders",
   description:
-    "Vyris is an AI chief of staff for founders who run the business themselves. It sorts your inbox, briefs you before meetings and chases stuck work. Join the waitlist for early access.",
+    "Vyris is an AI chief of staff for founders who run the business themselves. It sorts your inbox, briefs you before meetings and chases stuck work. Sign up free and start today.",
   alternates: { canonical: "/" },
 };
 
-/** One front door: the waitlist. Signed-in users go straight to the app. */
+/** One front door: sign up or log in. Signed-in users go straight to the app. */
 export default async function Home() {
   const session = await getServerSession(authOptions);
   if (session?.user?.id) {
@@ -21,5 +21,5 @@ export default async function Home() {
     const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { onboarded: true } });
     redirect(user?.onboarded ? "/dashboard" : "/onboarding");
   }
-  return <WaitlistPage showLogin />;
+  return <WaitlistPage />;
 }

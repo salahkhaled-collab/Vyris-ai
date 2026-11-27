@@ -1,9 +1,8 @@
 "use client";
 
 import { track } from "@/lib/analytics";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Brain,
@@ -11,7 +10,6 @@ import {
   Clock,
   FolderKanban,
   Inbox,
-  Loader2,
   Plug,
   ShieldCheck,
   Split,
@@ -75,107 +73,35 @@ function Reveal({ children, delay = 0, className }: { children: ReactNode; delay
   );
 }
 
-// ── Waitlist form ──────────────────────────────────────────────────────────
+// ── Sign-up call to action ─────────────────────────────────────────────────
 
-function WaitlistForm({ variant = "light", source }: { variant?: "light" | "dark"; source: string | null }) {
-  const router = useRouter();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [company, setCompany] = useState("");
-  const [website, setWebsite] = useState(""); // honeypot: hidden from people
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+/**
+ * Sends visitors to sign up. `appUrl` is empty on the app itself (relative
+ * links) and the app's full address on pages the waitlist proxy also serves,
+ * since the proxy has no /signup or /login of its own.
+ */
+function GetStarted({ variant = "light", appUrl }: { variant?: "light" | "dark"; appUrl: string }) {
   const dark = variant === "dark";
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (sending) return;
-    setSending(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/waitlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, company, website, source }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { message?: string };
-      if (!res.ok) {
-        setError(data.message ?? "Couldn't save that. Please try again.");
-        setSending(false);
-        return;
-      }
-      try {
-        sessionStorage.setItem("vyris.waitlist.name", name.trim().split(" ")[0] ?? "");
-      } catch {
-        // Private windows can block storage; the success page works without it.
-      }
-      track("waitlist_join");
-      router.push("/waitlist/success");
-    } catch {
-      setError("Couldn't reach Vyris. Check your connection and try again.");
-      setSending(false);
-    }
-  }
-
-  const field = cn(
-    "w-full rounded-xl border px-4 py-3 text-sm focus:outline-none focus:ring-2",
-    dark
-      ? "border-white/25 bg-white/10 text-white placeholder:text-white/60 focus:ring-white/60"
-      : "border-line bg-ink text-ink-text placeholder:text-muted focus:ring-brass/40"
-  );
-  const label = cn("mb-1.5 block text-xs font-medium", dark ? "text-white/80" : "text-muted");
-  const id = (f: string) => `wl-${f}-${variant}`;
-
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className={label} htmlFor={id("name")}>Name</label>
-          <input dir="auto" id={id("name")} autoComplete="name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className={field} />
-        </div>
-        <div>
-          <label className={label} htmlFor={id("company")}>Company <span className="font-normal opacity-70">(optional)</span></label>
-          <input dir="auto" id={id("company")} autoComplete="organization" maxLength={120} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Your business" className={field} />
-        </div>
-      </div>
-      <div>
-        <label className={label} htmlFor={id("email")}>Email</label>
-        <input id={id("email")} type="email" inputMode="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@yourbusiness.com" className={field} />
-      </div>
-
-      {/* Honeypot: off-screen and skipped by keyboards and screen readers. */}
-      <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-        <label>
-          Website
-          <input dir="auto" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
-        </label>
-      </div>
-
-      {error && (
-        <p role="alert" className={cn("text-sm", dark ? "text-white" : "text-red-600")}>
-          {error}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={sending}
+    <div className="space-y-4">
+      <Link
+        href={`${appUrl}/signup`}
         className={cn(
-          "group flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-medium transition-transform hover:-translate-y-0.5 disabled:opacity-60 disabled:hover:translate-y-0",
+          "group flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-medium transition-transform hover:-translate-y-0.5",
           dark ? "bg-white text-brass" : "bg-brass text-white"
         )}
       >
-        {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        Join the waitlist
+        Get started free
         <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" strokeWidth={2} />
-      </button>
+      </Link>
       <p className={cn("text-xs", dark ? "text-white/70" : "text-muted")}>
-        We&apos;ll only email you about Vyris access. See our{" "}
-        <Link href="/privacy" className="underline underline-offset-2">
-          privacy policy
+        Free while we&apos;re early. Already have an account?{" "}
+        <Link href={`${appUrl}/login`} className="underline underline-offset-2">
+          Log in
         </Link>
         .
       </p>
-    </form>
+    </div>
   );
 }
 
@@ -295,9 +221,9 @@ const groupIcons: Record<AgentGroup, LucideIcon> = {
 };
 
 const steps = [
-  { n: "01", title: "Join the waitlist", body: "Leave your name and email. It takes ten seconds." },
-  { n: "02", title: "Get your invite", body: "We let people in a few at a time, so each new founder gets real attention and a product that works." },
-  { n: "03", title: "Connect and delegate", body: "Sign in, connect Gmail and Calendar if you want to, and hand Vyris the busywork." },
+  { n: "01", title: "Sign up", body: "Create your account with your name and email. It takes under a minute." },
+  { n: "02", title: "Connect Gmail and Calendar", body: "Optional. Connect them when you're ready, so Vyris can sort your inbox and brief you before meetings." },
+  { n: "03", title: "Delegate", body: "Hand Vyris the busywork: replies to draft, meetings to prepare and follow-ups to chase." },
 ];
 
 const faqs = [
@@ -314,30 +240,26 @@ const faqs = [
     a: "No. It drafts replies and you approve each one before it goes out. Vyris only reads your Gmail and Calendar after you connect them, and you can disconnect at any time.",
   },
   {
-    q: "What happens after I join?",
-    a: "You'll get one email when your access is ready. We don't send newsletters or share your address.",
+    q: "What happens after I sign up?",
+    a: "You go straight into Vyris. A short setup asks about your business, and you can connect Gmail and Calendar whenever you're ready. We don't send newsletters or share your address.",
   },
   {
     q: "What will it cost?",
-    a: "Pricing isn't final yet. People on the waitlist will hear the price before they're asked to pay anything.",
+    a: "Vyris is free to use while we're early. We'll tell you before anything changes, and nothing is charged without asking you.",
   },
 ];
 
 // ── Page ───────────────────────────────────────────────────────────────────
 
 /**
- * `showLogin` adds a small "Log in" link for existing users. It is off on the
- * separate waitlist site, which only proxies the waitlist pages.
+ * The public homepage. `appUrl` prefixes the sign-up and log-in links: empty
+ * on the app itself, the app's address on pages the waitlist proxy also
+ * serves (see `GetStarted`).
  */
-export function WaitlistPage({ showLogin = false }: { showLogin?: boolean } = {}) {
+export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [group, setGroup] = useState<AgentGroup | "All">("All");
-  const [source, setSource] = useState<string | null>(null);
   const shownAgents = group === "All" ? AGENTS : AGENTS.filter((a) => a.group === group);
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    setSource(q.get("utm_source") ?? q.get("ref"));
-  }, []);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-ink text-ink-text">
@@ -359,9 +281,12 @@ export function WaitlistPage({ showLogin = false }: { showLogin?: boolean } = {}
             <Link href="/waitlist/ar" lang="ar" dir="rtl" className="text-sm text-muted transition-colors hover:text-ink-text">
               العربية
             </Link>
-            <a href="#join" className="rounded-lg bg-brass px-4 py-2 text-sm font-medium text-white transition-transform hover:-translate-y-0.5">
-              Join the waitlist
-            </a>
+            <Link href={`${appUrl}/login`} className="hidden text-sm text-muted transition-colors hover:text-ink-text sm:inline">
+              Log in
+            </Link>
+            <Link href={`${appUrl}/signup`} className="rounded-lg bg-brass px-4 py-2 text-sm font-medium text-white transition-transform hover:-translate-y-0.5">
+              Get started free
+            </Link>
           </div>
         </div>
       </header>
@@ -385,7 +310,11 @@ export function WaitlistPage({ showLogin = false }: { showLogin?: boolean } = {}
                 you before meetings and chases stuck work, so you can get back to the work that matters.
               </p>
               <div className="animate-fade-up mt-8 max-w-xl rounded-2xl border border-line bg-panel p-6 shadow-xl [animation-delay:270ms]">
-                <WaitlistForm source={source} />
+                <h2 className="font-display text-xl">Start using Vyris today</h2>
+                <p className="mb-5 mt-1 text-sm text-muted">
+                  Create your account in under a minute. Connect Gmail and Calendar whenever you&apos;re ready.
+                </p>
+                <GetStarted appUrl={appUrl} />
               </div>
             </div>
             <div className="animate-fade-up [animation-delay:360ms]">
@@ -598,11 +527,11 @@ export function WaitlistPage({ showLogin = false }: { showLogin?: boolean } = {}
                 Stop running everything yourself.
               </h2>
               <p className="mx-auto mt-4 max-w-xl text-white/80">
-                Join the waitlist and be among the first founders to hand the busywork to Vyris.
+                Create your free account and hand the busywork to Vyris today.
               </p>
             </Reveal>
             <Reveal delay={120} className="mx-auto mt-8 max-w-xl text-left">
-              <WaitlistForm variant="dark" source={source} />
+              <GetStarted variant="dark" appUrl={appUrl} />
             </Reveal>
           </div>
         </section>
@@ -617,9 +546,7 @@ export function WaitlistPage({ showLogin = false }: { showLogin?: boolean } = {}
           <div className="flex items-center gap-6">
             <Link href="/privacy" className="transition-colors hover:text-ink-text">Privacy</Link>
             <Link href="/terms" className="transition-colors hover:text-ink-text">Terms</Link>
-            {showLogin && (
-              <Link href="/login" className="transition-colors hover:text-ink-text">Log in</Link>
-            )}
+            <Link href={`${appUrl}/login`} className="transition-colors hover:text-ink-text">Log in</Link>
             <a href="https://www.instagram.com/vyris_app" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-ink-text">
               Instagram
             </a>
