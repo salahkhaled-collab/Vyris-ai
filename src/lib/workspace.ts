@@ -142,30 +142,52 @@ export async function getActiveWorkspace(userId: string): Promise<ActiveWorkspac
     if (member) return toActive(user.activeWorkspace, member.role);
   }
 
-  return prisma.$transaction(async (tx) => {
-    // A new user's first page fires several requests at once. This per-user
-    // lock makes them take turns, so only the first creates a workspace and the
-    // others find it below.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"workspace:" + userId}))`;
-    const fallback = await tx.workspaceMember.findFirst({
-      where: { userId },
-      orderBy: { joinedAt: "asc" },
-      select: { workspaceId: true },
-    });
-    if (fallback) {
-      const active = await setActiveWorkspaceTx(tx, userId, fallback.workspaceId);
-      if (active) return active;
-    }
-    const created = await createWorkspaceTx(tx, {
-      userId,
-      name: personalWorkspaceName(user.name),
-      mode: "WORK",
-      isTeam: false,
-    });
-    const active = await setActiveWorkspaceTx(tx, userId, created.id);
-    if (!active) throw new Error("workspace_create_failed");
-    return active;
+  const fallback = await prisma.workspaceMember.findFirst({
+    where: { userId },
+    orderBy: { joinedAt: "asc" },
+    select: { workspaceId: true },
   });
+  const workspaceId = fallback?.workspaceId ?? (await ensurePersonalWorkspace(userId, user.name));
+  const active = await prisma.$transaction((tx) => setActiveWorkspaceTx(tx, userId, workspaceId));
+  if (!active) throw new Error("workspace_unavailable");
+  return active;
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
+}
+
+/**
+ * The user's personal workspace, created if missing. Its ids are fixed per
+ * user, so when a new account's first page fires several requests at once
+ * they all land on the same workspace instead of making duplicates. No lock
+ * and no long transaction: each step is an upsert, retried once if two
+ * requests insert at the same moment. Returns the workspace id.
+ */
+export async function ensurePersonalWorkspace(userId: string, userName: string | null | undefined): Promise<string> {
+  const teamId = `personal_${userId}`;
+  const name = personalWorkspaceName(userName);
+  const run = async () => {
+    await prisma.team.upsert({ where: { id: teamId }, create: { id: teamId, name }, update: {} });
+    const ws = await prisma.workspace.upsert({
+      where: { teamId },
+      create: { name, mode: "WORK", isTeam: false, teamId },
+      update: {},
+      select: { id: true },
+    });
+    await prisma.workspaceMember.upsert({
+      where: { workspaceId_userId: { workspaceId: ws.id, userId } },
+      create: { workspaceId: ws.id, userId, role: "OWNER" },
+      update: {},
+    });
+    return ws.id;
+  };
+  try {
+    return await run();
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    return run(); // the other request won the insert; this time the upserts just find it
+  }
 }
 
 /** Prisma `where` for the users who belong to a workspace. */
@@ -255,5 +277,6 @@ export async function removeFromWorkspace(workspaceId: string, userId: string): 
     if (!user.activeWorkspaceId || user.activeWorkspaceId === workspaceId) {
       await setActiveWorkspaceTx(tx, userId, personal.workspaceId);
     }
-  });
+    // About 15 small writes. All or nothing; allow time for slow connections.
+  }, { maxWait: 10_000, timeout: 30_000 });
 }

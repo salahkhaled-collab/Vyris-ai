@@ -1,6 +1,6 @@
 # ADR 0001: Workspaces (Milestone 1)
 
-Status: **Proposed**, waiting for review. Nothing in production changes until the rehearsal on a Neon branch passes and the production migration is approved separately.
+Status: **Rehearsed** on a Neon branch (30 Nov 2026), waiting for approval of the production migration. Nothing in production changes until the rehearsal on a Neon branch passes and the production migration is approved separately.
 Date: 30 Nov 2026
 
 ## Why
@@ -152,3 +152,23 @@ All steps are **additive**. No column or table is dropped in Milestone 1.
 1. Should a personal user's new workspace be named "<Name>'s workspace" (proposed) or just "Personal"?
 2. Should the switcher go in the sidebar header (proposed) or the top bar?
 3. Should the Student shell show only Dashboard, Projects, Calendar, Documents and AI (proposed), or every Work module until Student features exist?
+
+## Rehearsal results (30 Nov 2026, Neon branch `workspaces-rehearsal`, a copy of production)
+
+- `prisma migrate deploy` applied both migrations. 12 users and 2 teams became 11 workspaces (2 team, 9 personal), 12 memberships, exactly one owner each.
+- `verify-workspaces.mjs`: **0 problems** over 84 user × module comparisons. Every user sees exactly the same records as before.
+- Ran the backfill a second time: same counts, still 0 problems (safe to rerun).
+- Local click-through against the copy with two throwaway test accounts:
+  - sign-up and first login create a personal workspace; the dashboard loads normally;
+  - "New workspace" (Student) from the sidebar: Student menu shown, no theme change;
+  - projects stay in their workspace (Work and Student lists are separate); switching to a made-up workspace id returns 404;
+  - team: invite, accept (adds the workspace), the new member sees only shared projects, can't edit or add tasks to the owner's records before joining (404), the invite can't be reused (410);
+  - leaving the team: back to the personal workspace, private records go with them, shared ones stay with the team.
+- After the click-through, the 12 original users still show 0 problems.
+- Two bugs found and fixed: (1) a new account's first page timed out (per-user lock inside a 5 s transaction); now the workspace is created at sign-up and the fallback uses fixed per-user ids with upserts, no lock. (2) Leaving a team timed out over a slow connection; that one transaction now allows 30 s.
+
+### Known limitations (accepted for Milestone 1)
+- The morning brief, founder update and trend snapshots use the workspace that's open. Identical for everyone today (one workspace each).
+- The active workspace is per account, not per browser tab.
+- While the page loads, the Work menu shows for a moment before a Student menu.
+- The Home page in a Student workspace is the same Home page (Work cards, empty).

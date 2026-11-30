@@ -4,6 +4,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { getActiveWorkspace } from "@/lib/workspace";
 import { BASE_GOOGLE_SCOPES, shouldReplaceGrant } from "@/lib/google-scopes";
 import { clientIp, consume, resetLimit, MINUTE } from "@/lib/rate-limit";
 
@@ -22,6 +23,9 @@ export const authOptions: NextAuthOptions = {
         where: { id: user.id },
         data: { role: "CEO", accessLevel: "ADMIN" },
       });
+      // Personal workspace from the start (ADR 0001). If this fails, the first
+      // request creates it instead, so sign-in never breaks over it.
+      await getActiveWorkspace(user.id).catch((err) => console.error("[workspace] create on sign-up failed:", err));
     },
   },
 
