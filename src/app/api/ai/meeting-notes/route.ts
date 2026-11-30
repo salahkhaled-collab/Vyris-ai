@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { completeWithPythonLlm, pythonLlmConfigured } from "@/lib/ai/python-client";
 import { getScope } from "@/lib/task-access";
+import { workspaceMembersWhere } from "@/lib/workspace";
 import { MAX_NOTES_CHARS, meetingNotesPrompt, parseMeetingExtraction } from "@/lib/meeting-notes";
 
 export const maxDuration = 60;
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
 
   const scope = await getScope(session.user.id);
   const members = await prisma.user.findMany({
-    where: scope.teamId ? { teamId: scope.teamId } : { id: scope.userId },
+    where: scope.teamId ? workspaceMembersWhere(scope.workspaceId) : { id: scope.userId },
     select: { id: true, name: true, email: true },
     take: 200,
   });

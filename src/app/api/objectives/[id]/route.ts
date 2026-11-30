@@ -10,9 +10,12 @@ async function canAccessObjective(userId: string, objectiveId: string) {
   const objective = await prisma.objective.findUnique({ where: { id: objectiveId } });
   if (!objective) return { objective: null, allowed: false };
 
-  const allowed = canSeeRecord(objective, await getScope(userId));
+  const scope = await getScope(userId);
+  // Another workspace's record is reported as not found, not forbidden.
+  if (objective.workspaceId !== scope.workspaceId) return { objective: null, allowed: false, scope };
+  const allowed = canSeeRecord(objective, scope);
 
-  return { objective, allowed };
+  return { objective, allowed, scope };
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
@@ -21,10 +24,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const { objective, allowed } = await canAccessObjective(session.user.id, params.id);
+  const { objective, allowed, scope } = await canAccessObjective(session.user.id, params.id);
   if (!objective) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (!allowed) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  if (!(await callerMayDelete(session.user.id, objective))) {
+  if (!(await callerMayDelete(scope, objective))) {
     return NextResponse.json(
       { error: "forbidden", message: "Only the person who created this, or a team admin, can delete it." },
       { status: 403 }

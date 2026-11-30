@@ -12,7 +12,9 @@ async function canAccess(userId: string, docId: string) {
     select: { id: true, ownerId: true, teamId: true, workspaceId: true, filename: true, mimeType: true, sizeBytes: true },
   });
   if (!doc) return { doc: null, allowed: false };
-  const allowed = canSeeRecord(doc, await getScope(userId));
+  const scope = await getScope(userId);
+  if (doc.workspaceId !== scope.workspaceId) return { doc: null, allowed: false };
+  const allowed = canSeeRecord(doc, scope);
   return { doc, allowed };
 }
 

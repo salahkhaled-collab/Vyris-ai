@@ -36,7 +36,7 @@ export function taskManageWhere(scope: Scope) {
 /** The caller's scope: their active workspace (membership checked) and its team. */
 export async function getScope(userId: string): Promise<Scope> {
   const ws = await getActiveWorkspace(userId);
-  return { userId, workspaceId: ws.workspaceId, teamId: ws.teamId };
+  return { userId, workspaceId: ws.workspaceId, teamId: ws.teamId, role: ws.role };
 }
 
 /**

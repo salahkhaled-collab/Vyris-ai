@@ -17,7 +17,13 @@ async function load(callerId: string, targetId: string) {
   const target = team.find((p) => p.id === targetId);
   if (!actor || !target) return null;
   const asPerson = (p: { id: string; accessLevel: "ADMIN" | "MEMBER" }): Person => ({ id: p.id, accessLevel: p.accessLevel });
-  return { workspaceId: ws.workspaceId, actor: asPerson(actor), target: { ...asPerson(target), role: target.role }, team: team.map(asPerson) };
+  return {
+    workspaceId: ws.workspaceId,
+    actor: asPerson(actor),
+    actorRole: actor.role,
+    target: { ...asPerson(target), role: target.role },
+    team: team.map(asPerson),
+  };
 }
 
 /** PATCH { accessLevel }: an admin changes a teammate's access. */
@@ -33,6 +39,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!ctx) return NextResponse.json({ error: "not_found", message: "That person isn't on your team." }, { status: 404 });
   const verdict = canChangeLevel(ctx.actor, ctx.target, next, ctx.team);
   if (!verdict.ok) return NextResponse.json({ error: "not_allowed", message: verdict.message }, { status: verdict.status });
+  if (ctx.target.role === "OWNER" && next === "MEMBER" && ctx.actorRole !== "OWNER") {
+    return NextResponse.json({ error: "not_allowed", message: "Only the owner can change the owner's access." }, { status: 403 });
+  }
 
   // The owner stays owner when made "admin"; anyone made "member" becomes a member.
   const role = next === "MEMBER" ? "MEMBER" : ctx.target.role === "OWNER" ? "OWNER" : "ADMIN";
