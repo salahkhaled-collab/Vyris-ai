@@ -15,6 +15,7 @@ import {
   ChevronDown,
   ChevronRight,
   Trash2,
+  Pencil,
   Circle,
   CircleDot,
   CheckCircle2,
@@ -108,6 +109,9 @@ export default function ProjectsPage() {
   const myId = session?.user?.id ?? null;
   const [assignError, setAssignError] = useState<string | null>(null);
   const [blockReason, setBlockReason] = useState("");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameError, setRenameError] = useState<string | null>(null);
 
   function load() {
     setLoading(true);
@@ -206,6 +210,39 @@ export default function ProjectsPage() {
     } catch (err) {
       setProjects(previous);
       console.error(err);
+    }
+  }
+
+  function startRename(project: Project) {
+    setRenameError(null);
+    setRenamingId(project.id);
+    setRenameValue(project.title);
+  }
+
+  async function renameProject(id: string) {
+    const title = renameValue.trim();
+    const current = projects.find((p) => p.id === id);
+    if (!title || !current) return;
+    setRenamingId(null);
+    if (title === current.title) return;
+    const previous = projects;
+    setRenameError(null);
+    setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, title } : p)));
+    try {
+      const res = await fetch(`/api/projects/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(
+          res.status === 403 ? "Only the project owner can rename it." : data.message ?? "Couldn't rename the project."
+        );
+      }
+    } catch (err) {
+      setProjects(previous);
+      setRenameError(err instanceof Error ? err.message : "Couldn't rename the project.");
     }
   }
 
@@ -441,6 +478,12 @@ export default function ProjectsPage() {
           </div>
         )}
 
+        {renameError && (
+          <div className="text-sm text-red-500" role="alert">
+            {renameError}
+          </div>
+        )}
+
         {!loading && attention.total > 0 && (
           <div className="md:hidden grid grid-cols-3 gap-2.5" aria-label="Needs attention">
             {(
@@ -592,17 +635,59 @@ export default function ProjectsPage() {
                           {project.teamId ? "Make private" : "Share with team"}
                         </button>
                       )}
+                      {project.owner.id === myId && (
+                        <button
+                          onClick={() => startRename(project)}
+                          className={cn(
+                            "flex items-center gap-1 text-[11px] text-muted hover:text-ink-text transition-colors",
+                            !(members.length > 1) && "ml-auto"
+                          )}
+                        >
+                          <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
+                          Rename
+                        </button>
+                      )}
                       <button
                         onClick={() => deleteProject(project.id)}
                         className={cn(
                           "flex items-center gap-1 text-[11px] text-muted hover:text-signal/80 transition-colors",
-                          !(members.length > 1 && project.owner.id === myId) && "ml-auto"
+                          project.owner.id !== myId && "ml-auto"
                         )}
                       >
                         <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                         Delete project
                       </button>
                     </div>
+
+                    {renamingId === project.id && (
+                      <div className="px-5 py-3 flex items-center gap-2 border-b border-line">
+                        <input
+                          dir="auto"
+                          autoFocus
+                          value={renameValue}
+                          onChange={(e) => setRenameValue(e.target.value)}
+                          onFocus={(e) => e.target.select()}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void renameProject(project.id);
+                            if (e.key === "Escape") setRenamingId(null);
+                          }}
+                          maxLength={200}
+                          aria-label="Project name"
+                          placeholder="Project name..."
+                          className="flex-1 bg-panel-2 border border-line rounded-lg px-3 py-1.5 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
+                        />
+                        <button
+                          onClick={() => void renameProject(project.id)}
+                          disabled={!renameValue.trim()}
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium bg-brass text-white disabled:opacity-50"
+                        >
+                          Save
+                        </button>
+                        <button onClick={() => setRenamingId(null)} className="text-xs text-muted">
+                          Cancel
+                        </button>
+                      </div>
+                    )}
 
                     <div className="divide-y divide-line">
                       {project.tasks.map((task) => {

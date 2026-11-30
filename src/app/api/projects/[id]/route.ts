@@ -35,6 +35,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
 
+  if (body.title !== undefined && (typeof body.title !== "string" || !body.title.trim())) {
+    return NextResponse.json({ error: "invalid_title", message: "Project name can't be empty." }, { status: 400 });
+  }
+
   if (body.status && !VALID_STATUSES.includes(body.status)) {
     return NextResponse.json({ error: "invalid_status" }, { status: 400 });
   }
