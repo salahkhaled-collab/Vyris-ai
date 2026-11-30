@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { getScope } from "@/lib/task-access";
+import { canSeeRecord } from "@/lib/ai/scope";
 
 async function canAccessKeyResult(userId: string, keyResultId: string) {
   const kr = await prisma.keyResult.findUnique({
@@ -10,10 +12,7 @@ async function canAccessKeyResult(userId: string, keyResultId: string) {
   });
   if (!kr) return { kr: null, allowed: false };
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { teamId: true } });
-  const allowed =
-    kr.objective.ownerId === userId ||
-    (kr.objective.teamId && kr.objective.teamId === user?.teamId);
+  const allowed = canSeeRecord(kr.objective, await getScope(userId));
 
   return { kr, allowed };
 }

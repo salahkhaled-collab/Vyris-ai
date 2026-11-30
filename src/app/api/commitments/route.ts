@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { safeTimeZone } from "@/lib/calendar";
 import { MAX_OPEN, isOverdue, sortCommitments, validateCommitment } from "@/lib/commitments";
+import { getScope } from "@/lib/task-access";
+import { ownedFilter } from "@/lib/ai/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -26,16 +28,17 @@ const SELECT = {
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
+  const scope = await getScope(session.user.id);
   const userId = session.user.id;
   const [open, closed, user] = await Promise.all([
     prisma.commitment.findMany({
-      where: { ownerId: userId, status: "OPEN" },
+      where: { ...ownedFilter(scope), status: "OPEN" },
       select: SELECT,
       orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
       take: MAX_OPEN,
     }),
     prisma.commitment.findMany({
-      where: { ownerId: userId, status: { not: "OPEN" } },
+      where: { ...ownedFilter(scope), status: { not: "OPEN" } },
       select: SELECT,
       orderBy: { updatedAt: "desc" },
       take: 10,
@@ -59,6 +62,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
+  const scope = await getScope(session.user.id);
   const body: unknown = await req.json().catch(() => null);
   const v = validateCommitment(body);
   if (!v.ok) return NextResponse.json({ error: "invalid", message: v.error }, { status: 400 });
@@ -68,7 +72,7 @@ export async function POST(req: NextRequest) {
   const sourceRef =
     typeof o.sourceRef === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(o.sourceRef) ? o.sourceRef : null;
 
-  const openCount = await prisma.commitment.count({ where: { ownerId: session.user.id, status: "OPEN" } });
+  const openCount = await prisma.commitment.count({ where: { ...ownedFilter(scope), status: "OPEN" } });
   if (openCount >= MAX_OPEN) {
     return NextResponse.json(
       { error: "too_many", message: `You have ${MAX_OPEN} open promises. Close some first.` },
@@ -79,7 +83,7 @@ export async function POST(req: NextRequest) {
   // Tracking the same promise from the same thread twice does nothing.
   if (sourceRef) {
     const existing = await prisma.commitment.findFirst({
-      where: { ownerId: session.user.id, sourceRef, text: v.value.text, direction: v.value.direction },
+      where: { ...ownedFilter(scope), sourceRef, text: v.value.text, direction: v.value.direction },
       select: SELECT,
     });
     if (existing) return NextResponse.json({ commitment: existing, duplicate: true });
@@ -88,6 +92,7 @@ export async function POST(req: NextRequest) {
   const commitment = await prisma.commitment.create({
     data: {
       ownerId: session.user.id,
+      workspaceId: scope.workspaceId,
       text: v.value.text,
       counterpart: v.value.counterpart,
       direction: v.value.direction,

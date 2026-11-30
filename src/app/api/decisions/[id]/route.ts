@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { callerMayDelete } from "@/lib/permissions";
 import { NewDecisionForm } from "@/components/decisions/NewDecisionForm";
+import { getScope } from "@/lib/task-access";
+import { canSeeRecord } from "@/lib/ai/scope";
 
 async function canAccessDecision(userId: string, decisionId: string) {
   const decision = await prisma.decision.findUnique({
@@ -12,10 +14,7 @@ async function canAccessDecision(userId: string, decisionId: string) {
   });
   if (!decision) return { decision: null, allowed: false };
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { teamId: true } });
-  const allowed =
-    decision.ownerId === userId ||
-    (decision.teamId && decision.teamId === user?.teamId);
+  const allowed = canSeeRecord(decision, await getScope(userId));
 
   return { decision, allowed };
 }

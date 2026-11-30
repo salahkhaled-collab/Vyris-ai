@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { getActiveWorkspace, workspaceMembersWhere } from "@/lib/workspace";
 import { sendEmail, teamMessageEmailHtml } from "@/lib/email";
 
 export async function GET() {
@@ -10,17 +11,16 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true },
-  });
+  // The team is the active workspace (null in a personal workspace).
+  const ws = await getActiveWorkspace(session.user.id);
+  const user = { teamId: ws.teamId };
 
   if (!user?.teamId) {
     return NextResponse.json({ members: [], messages: [] });
   }
 
   const members = await prisma.user.findMany({
-    where: { teamId: user.teamId },
+    where: workspaceMembersWhere(ws.workspaceId),
     select: { id: true, name: true, email: true, image: true },
   });
 
@@ -59,10 +59,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true },
-  });
+  // The team is the active workspace (null in a personal workspace).
+  const ws = await getActiveWorkspace(session.user.id);
+  const user = { teamId: ws.teamId };
 
   if (!user?.teamId) {
     return NextResponse.json({ error: "no_team" }, { status: 400 });
@@ -82,7 +81,7 @@ export async function POST(req: NextRequest) {
   // Only allow sending to someone actually on the same team — prevents
   // using this endpoint to email arbitrary userIds.
   const recipient = await prisma.user.findFirst({
-    where: { id: body.recipientId, teamId: user.teamId },
+    where: { id: body.recipientId, ...workspaceMembersWhere(ws.workspaceId) },
     select: { id: true, name: true, email: true },
   });
   if (!recipient) {

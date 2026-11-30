@@ -3,13 +3,14 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { callerMayDelete } from "@/lib/permissions";
+import { getScope } from "@/lib/task-access";
+import { canSeeRecord } from "@/lib/ai/scope";
 
 async function canAccessBet(userId: string, betId: string) {
   const bet = await prisma.strategicBet.findUnique({ where: { id: betId } });
   if (!bet) return { bet: null, allowed: false };
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { teamId: true } });
-  const allowed = bet.ownerId === userId || (bet.teamId && bet.teamId === user?.teamId);
+  const allowed = canSeeRecord(bet, await getScope(userId));
 
   return { bet, allowed };
 }

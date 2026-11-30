@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { setActiveWorkspaceTx } from "@/lib/workspace";
 
 interface AcceptBody {
   token: string;
@@ -54,26 +55,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Never silently move someone off a team that has other people on it:
-  // their shared work would stay behind with the old team.
-  const me = await prisma.user.findUnique({ where: { id: session.user.id }, select: { teamId: true } });
-  if (me?.teamId === invite.teamId) {
+  // The invite is for a team workspace. Joining ADDS it to your workspaces;
+  // your other workspaces and everything in them stay as they are.
+  const workspace = await prisma.workspace.findUnique({ where: { teamId: invite.teamId }, select: { id: true } });
+  if (!workspace) {
+    return NextResponse.json(
+      { error: "not_found", message: "This team no longer exists." },
+      { status: 404 }
+    );
+  }
+  const existing = await prisma.workspaceMember.findUnique({
+    where: { workspaceId_userId: { workspaceId: workspace.id, userId: session.user.id } },
+    select: { role: true },
+  });
+  if (existing) {
     return NextResponse.json(
       { error: "already_member", message: "You're already on this team." },
       { status: 409 }
     );
-  }
-  if (me?.teamId) {
-    const others = await prisma.user.count({ where: { teamId: me.teamId, id: { not: session.user.id } } });
-    if (others > 0) {
-      return NextResponse.json(
-        {
-          error: "already_on_team",
-          message: "You're already on another team with other people. Leaving a team isn't supported yet.",
-        },
-        { status: 409 }
-      );
-    }
   }
 
   // Claim the invite and join in one transaction. The conditional update makes
@@ -84,15 +83,18 @@ export async function POST(req: NextRequest) {
       data: { status: "accepted", acceptedBy: session.user.id },
     });
     if (claimed.count !== 1) return false;
-    await tx.user.update({
-      where: { id: session.user.id },
+    await tx.workspaceMember.create({
       data: {
-        teamId: invite.teamId,
-        workspaceType: "TEAM",
-        role: invite.role ?? undefined,
-        accessLevel: invite.accessLevel,
+        workspaceId: workspace.id,
+        userId: session.user.id,
+        role: invite.accessLevel === "ADMIN" ? "ADMIN" : "MEMBER",
       },
     });
+    if (invite.role) {
+      await tx.user.update({ where: { id: session.user.id }, data: { role: invite.role } });
+    }
+    // Open the team right away, as joining always did.
+    await setActiveWorkspaceTx(tx, session.user.id, workspace.id);
     return true;
   });
   if (!joined) {

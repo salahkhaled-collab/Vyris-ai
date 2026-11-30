@@ -16,18 +16,10 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true },
-  });
+  const scope = await getScope(session.user.id);
 
   const documents = await prisma.document.findMany({
-    where: {
-      OR: [
-        { ownerId: session.user.id },
-        ...(user?.teamId ? [{ teamId: user.teamId }] : []),
-      ],
-    },
+    where: scopeFilter(scope),
     select: {
       id: true,
       filename: true,
@@ -61,9 +53,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "missing_file" }, { status: 400 });
   }
 
+  const scope = await getScope(session.user.id);
+
   // A document may only be attached to a project the caller can see.
   if (projectId) {
-    const scope = await getScope(session.user.id);
     const project = await prisma.project.findFirst({
       where: { id: projectId, ...scopeFilter(scope) },
       select: { id: true },
@@ -80,11 +73,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true },
-  });
-
   const buffer = Buffer.from(await file.arrayBuffer());
 
   const doc = await prisma.document.create({
@@ -94,8 +82,9 @@ export async function POST(req: NextRequest) {
       sizeBytes: file.size,
       data: buffer,
       ownerId: session.user.id,
+      workspaceId: scope.workspaceId,
       projectId: projectId || null,
-      teamId: shareWithTeam && user?.teamId ? user.teamId : null,
+      teamId: shareWithTeam ? scope.teamId : null,
     },
     select: {
       id: true,

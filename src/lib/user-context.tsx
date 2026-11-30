@@ -5,12 +5,23 @@ import { useSession } from "next-auth/react";
 
 export type Role = "CEO" | "FOUNDER" | "EXECUTIVE" | "MANAGER" | "OTHER";
 export type WorkspaceType = "PERSONAL" | "TEAM";
+export type WorkspaceMode = "WORK" | "STUDENT";
+
+/** The workspace the app has open (ADR 0001). */
+export interface ActiveWorkspaceInfo {
+  id: string;
+  name: string;
+  mode: WorkspaceMode;
+  isTeam: boolean;
+  role: "OWNER" | "ADMIN" | "MEMBER";
+}
 
 interface UserProfile {
   role: Role | null;
   workspaceType: WorkspaceType | null;
   onboarded: boolean;
   dashboardLayout: string[];
+  workspace: ActiveWorkspaceInfo | null;
 }
 
 interface UserContextValue extends UserProfile {
@@ -26,6 +37,7 @@ const defaultProfile: UserProfile = {
   workspaceType: null,
   onboarded: false,
   dashboardLayout: [],
+  workspace: null,
 };
 
 const UserContext = createContext<UserContextValue | null>(null);
@@ -53,6 +65,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
           workspaceType: data.workspaceType ?? null,
           onboarded: data.onboarded ?? false,
           dashboardLayout: data.dashboardLayout ?? [],
+          workspace: data.workspace ?? null,
         });
         // Remember the browser's time zone, so daily numbers use the user's own day.
         try {

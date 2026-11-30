@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signIn, signOut } from "next-auth/react";
-import { navigation, settingsItem } from "@/lib/navigation";
+import { navigation, navigationFor, settingsItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { Mail, Menu, Sparkles, X } from "lucide-react";
 import { ASK_STATE_EVENT, closeAskVyris, openAskVyris } from "@/lib/ask-vyris";
 import { VyrisMark } from "@/components/ui/VyrisMark";
 import { FeedbackButton } from "@/components/layout/FeedbackButton";
+import { WorkspaceSwitcher } from "@/components/layout/WorkspaceSwitcher";
+import { useUser } from "@/lib/user-context";
 
 const allItems = navigation.flatMap((g) => g.items);
 const todayItem = allItems.find((i) => i.href === "/dashboard");
@@ -23,6 +25,8 @@ export function MobileNav() {
   const { data: session } = useSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
+  const { workspace } = useUser();
+  const drawerNavigation = navigationFor(workspace?.mode);
 
   useEffect(() => {
     const onState = (e: Event) => setAskOpen(Boolean((e as CustomEvent<{ open: boolean }>).detail?.open));
@@ -98,7 +102,8 @@ export function MobileNav() {
           </div>
 
           <div className="flex-1 overflow-y-auto scroll-thin px-3 py-4">
-            {navigation.map((group) => (
+            {session?.user && <WorkspaceSwitcher className="mb-4 pb-2 border-b border-line" />}
+            {drawerNavigation.map((group) => (
               <div key={group.label} className="mb-4">
                 <div className="px-3 pb-1 text-[10px] uppercase tracking-[0.18em] text-muted">
                   {group.label}

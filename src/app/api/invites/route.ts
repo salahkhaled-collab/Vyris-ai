@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { getActiveWorkspace, levelForRole } from "@/lib/workspace";
 import { sendEmail, inviteEmailHtml } from "@/lib/email";
 import { randomBytes } from "crypto";
 import { consume, DAY } from "@/lib/rate-limit";
@@ -20,10 +21,9 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true, accessLevel: true },
-  });
+  // Invites are for the active workspace, and only its admins may manage them.
+  const ws = await getActiveWorkspace(session.user.id);
+  const user = { teamId: ws.teamId, accessLevel: levelForRole(ws.role) };
 
   // Pending invites carry live join links: only team admins may see them.
   if (!user?.teamId || user.accessLevel !== "ADMIN") {
@@ -54,10 +54,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true, name: true, accessLevel: true },
-  });
+  const ws = await getActiveWorkspace(session.user.id);
+  const user = { teamId: ws.teamId, name: session.user.name ?? null, accessLevel: levelForRole(ws.role) };
 
   if (!user?.teamId) {
     return NextResponse.json(

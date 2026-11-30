@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth-options";
 import { getGoogleAccessToken } from "@/lib/google-token";
 import { completeWithPythonLlm, pythonLlmConfigured } from "@/lib/ai/python-client";
 import { listNotes } from "@/lib/ai/context";
+import { getScope } from "@/lib/task-access";
 import { prisma } from "@/lib/prisma";
 import { safeTimeZone } from "@/lib/calendar";
 import { GmailError, getMailboxAddress, getThreadForMessage, parseRecipient } from "@/lib/gmail";
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
     }
 
     const [{ notes }, user] = await Promise.all([
-      listNotes(session.user.id, { limit: 50 }),
+      listNotes(await getScope(session.user.id), { limit: 50 }),
       prisma.user.findUnique({ where: { id: session.user.id }, select: { timeZone: true } }).catch(() => null),
     ]);
     const today = new Date().toLocaleDateString("en-CA", {

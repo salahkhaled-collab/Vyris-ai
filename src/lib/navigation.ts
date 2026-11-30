@@ -85,3 +85,28 @@ export const settingsItem: NavItem = {
   href: "/settings",
   icon: Settings,
 };
+/**
+ * Student workspaces start as a basic shell (ADR 0001): the shared modules
+ * only, until courses, assignments and the study planner exist. Same pages,
+ * same look; only the menu differs.
+ */
+export const studentNavigation: NavGroup[] = [
+  {
+    label: "Overview",
+    items: [{ label: "Home", href: "/dashboard", icon: Home, primary: true }],
+  },
+  {
+    label: "Study",
+    items: [
+      { label: "Projects", href: "/projects", icon: FolderKanban },
+      { label: "Calendar", href: "/calendar", icon: Calendar },
+      { label: "Documents", href: "/documents", icon: FileText },
+      { label: "AI assistant", href: "/automation", icon: Bot },
+    ],
+  },
+];
+
+/** The menu for a workspace mode. Work (and unknown, while loading) keeps the original menu. */
+export function navigationFor(mode: "WORK" | "STUDENT" | null | undefined): NavGroup[] {
+  return mode === "STUDENT" ? studentNavigation : navigation;
+}

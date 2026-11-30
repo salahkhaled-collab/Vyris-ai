@@ -2,16 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { getScope } from "@/lib/task-access";
+import { canSeeRecord } from "@/lib/ai/scope";
 
 async function canAccess(userId: string, docId: string) {
   // Access check reads metadata only; the file bytes are loaded for downloads.
   const doc = await prisma.document.findUnique({
     where: { id: docId },
-    select: { id: true, ownerId: true, teamId: true, filename: true, mimeType: true, sizeBytes: true },
+    select: { id: true, ownerId: true, teamId: true, workspaceId: true, filename: true, mimeType: true, sizeBytes: true },
   });
   if (!doc) return { doc: null, allowed: false };
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { teamId: true } });
-  const allowed = doc.ownerId === userId || (doc.teamId && doc.teamId === user?.teamId);
+  const allowed = canSeeRecord(doc, await getScope(userId));
   return { doc, allowed };
 }
 

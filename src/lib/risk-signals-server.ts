@@ -6,6 +6,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
+import { workspaceMembersWhere } from "@/lib/workspace";
 import { getScope, taskAccessWhere } from "@/lib/task-access";
 import { buildRiskSignals, type RiskSignals } from "@/lib/risk-signals";
 import { detectUnusualChanges, snapshotDay, HISTORY_DAYS, type TrendMetrics } from "@/lib/trends";
@@ -48,7 +49,7 @@ export async function loadRiskSignals(scope: Scope, now: Date = new Date()): Pro
       take: 100,
     }),
     prisma.user.findMany({
-      where: scope.teamId ? { teamId: scope.teamId } : { id: scope.userId },
+      where: scope.teamId ? workspaceMembersWhere(scope.workspaceId) : { id: scope.userId },
       select: { id: true, name: true },
       take: 200,
     }),

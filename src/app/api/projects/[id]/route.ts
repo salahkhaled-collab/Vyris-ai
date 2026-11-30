@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { getScope } from "@/lib/task-access";
 import { ProjectStatus } from "@prisma/client";
 
 const VALID_STATUSES: ProjectStatus[] = ["ACTIVE", "PAUSED", "DONE"];
@@ -21,7 +22,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 
   const project = await prisma.project.findUnique({ where: { id: params.id } });
-  if (!project) {
+  // A project in another workspace is treated as not found here.
+  if (!project || project.workspaceId !== (await getScope(session.user.id)).workspaceId) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
   if (project.ownerId !== session.user.id) {
@@ -44,12 +46,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 
   // Sharing: only the owner gets here (checked above). The team always comes from
-  // the owner's account, never from the request body.
+  // the owner's active workspace, never from the request body.
   let teamId: string | null | undefined;
   if (typeof body.shareWithTeam === "boolean") {
     if (body.shareWithTeam) {
-      const owner = await prisma.user.findUnique({ where: { id: session.user.id }, select: { teamId: true } });
-      if (!owner?.teamId) {
+      const owner = await getScope(session.user.id);
+      if (!owner.teamId) {
         return NextResponse.json(
           { error: "no_team", message: "Enable a Team workspace before sharing." },
           { status: 400 }
@@ -82,7 +84,8 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   }
 
   const project = await prisma.project.findUnique({ where: { id: params.id } });
-  if (!project) {
+  // A project in another workspace is treated as not found here.
+  if (!project || project.workspaceId !== (await getScope(session.user.id)).workspaceId) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
   if (project.ownerId !== session.user.id) {

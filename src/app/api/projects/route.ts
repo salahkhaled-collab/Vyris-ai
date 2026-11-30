@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { ProjectStatus } from "@prisma/client";
+import { getScope } from "@/lib/task-access";
+import { scopeFilter } from "@/lib/ai/scope";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -10,18 +12,12 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true },
-  });
+  const scope = await getScope(session.user.id);
 
   // Visible projects: ones you own, plus team projects if you're on a team.
   const projects = await prisma.project.findMany({
     where: {
-      OR: [
-        { ownerId: session.user.id },
-        ...(user?.teamId ? [{ teamId: user.teamId }] : []),
-      ],
+      ...scopeFilter(scope),
     },
     include: {
       tasks: { orderBy: { createdAt: "asc" } },
@@ -56,17 +52,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "missing_title" }, { status: 400 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true },
-  });
+  const scope = await getScope(session.user.id);
 
   const project = await prisma.project.create({
     data: {
       title: body.title.trim(),
       description: body.description?.trim() || null,
       ownerId: session.user.id,
-      teamId: body.shareWithTeam && user?.teamId ? user.teamId : null,
+      workspaceId: scope.workspaceId,
+      teamId: body.shareWithTeam ? scope.teamId : null,
       status: "ACTIVE" as ProjectStatus,
     },
     include: { tasks: true, owner: { select: { id: true, name: true, image: true } } },
