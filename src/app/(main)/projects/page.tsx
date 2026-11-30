@@ -613,50 +613,49 @@ export default function ProjectsPage() {
 
                 {isOpen && (
                   <div className="border-t border-line">
-                    <div className="px-5 py-3 flex items-center gap-2 border-b border-line">
-                      <span className="text-[11px] text-muted mr-1">Status:</span>
-                      {(["ACTIVE", "PAUSED", "DONE"] as ProjectStatus[]).map((s) => (
-                        <button
-                          key={s}
-                          onClick={() => updateProjectStatus(project.id, s)}
-                          className={cn(
-                            "text-[11px] px-2.5 py-1 rounded-full",
-                            project.status === s ? statusTone[s] : "text-muted hover:bg-black/[0.04]"
-                          )}
-                        >
-                          {statusLabel[s]}
-                        </button>
-                      ))}
-                      {members.length > 1 && project.owner.id === myId && (
-                        <button
-                          onClick={() => void setProjectSharing(project.id, !project.teamId)}
-                          className="ml-auto text-[11px] text-brass hover:underline"
-                        >
-                          {project.teamId ? "Make private" : "Share with team"}
-                        </button>
-                      )}
-                      {project.owner.id === myId && (
-                        <button
-                          onClick={() => startRename(project)}
-                          className={cn(
-                            "flex items-center gap-1 text-[11px] text-muted hover:text-ink-text transition-colors",
-                            !(members.length > 1) && "ml-auto"
-                          )}
-                        >
-                          <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
-                          Rename
-                        </button>
-                      )}
-                      <button
-                        onClick={() => deleteProject(project.id)}
-                        className={cn(
-                          "flex items-center gap-1 text-[11px] text-muted hover:text-signal/80 transition-colors",
-                          project.owner.id !== myId && "ml-auto"
+                    {/* Phones: status on one line, actions on the next. sm and up: one line. */}
+                    <div className="px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-line">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] text-muted mr-1">Status:</span>
+                        {(["ACTIVE", "PAUSED", "DONE"] as ProjectStatus[]).map((s) => (
+                          <button
+                            key={s}
+                            onClick={() => updateProjectStatus(project.id, s)}
+                            className={cn(
+                              "text-[11px] px-2.5 py-1 rounded-full whitespace-nowrap",
+                              project.status === s ? statusTone[s] : "text-muted hover:bg-black/[0.04]"
+                            )}
+                          >
+                            {statusLabel[s]}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex w-full sm:w-auto sm:ml-auto items-center gap-4">
+                        {members.length > 1 && project.owner.id === myId && (
+                          <button
+                            onClick={() => void setProjectSharing(project.id, !project.teamId)}
+                            className="text-[11px] text-brass hover:underline whitespace-nowrap"
+                          >
+                            {project.teamId ? "Make private" : "Share with team"}
+                          </button>
                         )}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        Delete project
-                      </button>
+                        {project.owner.id === myId && (
+                          <button
+                            onClick={() => startRename(project)}
+                            className="flex items-center gap-1 text-[11px] text-muted hover:text-ink-text transition-colors whitespace-nowrap"
+                          >
+                            <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            Rename
+                          </button>
+                        )}
+                        <button
+                          onClick={() => deleteProject(project.id)}
+                          className="flex items-center gap-1 text-[11px] text-muted hover:text-signal/80 transition-colors whitespace-nowrap"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                          Delete project
+                        </button>
+                      </div>
                     </div>
 
                     {renamingId === project.id && (
@@ -674,7 +673,7 @@ export default function ProjectsPage() {
                           maxLength={200}
                           aria-label="Project name"
                           placeholder="Project name..."
-                          className="flex-1 bg-panel-2 border border-line rounded-lg px-3 py-1.5 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
+                          className="flex-1 min-w-0 bg-panel-2 border border-line rounded-lg px-3 py-1.5 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
                         />
                         <button
                           onClick={() => void renameProject(project.id)}
@@ -695,7 +694,7 @@ export default function ProjectsPage() {
                         const overdue = isTaskOverdue(task, now);
                         return (
                           <div key={task.id} className="px-5 py-3">
-                          <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                             <button onClick={() => cycleTaskStatus(project.id, task)}>
                               <Icon
                                 className={cn(
@@ -708,12 +707,14 @@ export default function ProjectsPage() {
                             <span
                               dir="auto"
                               className={cn(
-                                "flex-1 text-sm break-words",
+                                "flex-1 min-w-[12rem] text-sm break-words",
                                 task.status === "DONE" && "text-muted line-through"
                               )}
                             >
                               {task.title}
                             </span>
+                            {/* Wraps under the title on phones when there isn't room beside it. */}
+                            <div className="flex items-center gap-3 ml-auto">
                             {members.length > 1 && (
                               <select
                                 value={task.assigneeId ?? ""}
@@ -772,6 +773,7 @@ export default function ProjectsPage() {
                             >
                               <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                             </button>
+                            </div>
                           </div>
                           {task.status === "BLOCKED" && (
                             <div className="text-xs text-muted mt-1 ml-7">
@@ -819,7 +821,7 @@ export default function ProjectsPage() {
                         }
                         onKeyDown={(e) => e.key === "Enter" && addTask(project.id)}
                         placeholder="Add a task..."
-                        className="flex-1 bg-panel-2 border border-line rounded-lg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
+                        className="flex-1 min-w-0 bg-panel-2 border border-line rounded-lg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
                       />
                       <input
                         type="date"
@@ -828,11 +830,11 @@ export default function ProjectsPage() {
                           setNewTaskDue((prev) => ({ ...prev, [project.id]: e.target.value }))
                         }
                         aria-label="Due date (optional)"
-                        className="bg-panel-2 border border-line rounded-lg px-2 py-2 text-xs text-muted focus:outline-none focus:ring-1 focus:ring-brass"
+                        className="w-[8.5rem] sm:w-auto shrink-0 bg-panel-2 border border-line rounded-lg px-2 py-2 text-xs text-muted focus:outline-none focus:ring-1 focus:ring-brass"
                       />
                       <button
                         onClick={() => addTask(project.id)}
-                        className="p-2 rounded-lg bg-panel-2"
+                        className="shrink-0 p-2 rounded-lg bg-panel-2"
                         aria-label="Add task"
                       >
                         <Plus className="w-4 h-4" strokeWidth={2} />
