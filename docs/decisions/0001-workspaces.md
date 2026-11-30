@@ -21,6 +21,8 @@ In scope:
 - A Student workspace shows a **basic shell**: the existing shared modules (Dashboard, Projects, Calendar, Documents, AI), clearly marked as early.
 - Regression and isolation tests.
 
+**The theme doesn't change.** No changes to colours, fonts, Tailwind tokens, global CSS or the overall look. The switcher and the Student shell are built from the existing components and classes only. A Student workspace looks exactly like a Work one; only its menu items differ.
+
 Out of scope (later milestones): courses, assignments, the study planner, the document editor, boards, real-time features, 3D, per-project members, file storage changes, and dropping old columns.
 
 ## Rule 1: existing users see no change
