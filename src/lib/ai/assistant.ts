@@ -76,6 +76,7 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
   const scope = await getScope(input.userId);
   const system = await buildSystemPromptWithContext(VYRIS_SYSTEM_PROMPT, {
     userId: input.userId,
+    scope,
     page: input.page ?? null,
   });
   const messages: PythonMessage[] = [

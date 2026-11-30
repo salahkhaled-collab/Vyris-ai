@@ -2,15 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { navigation, settingsItem } from "@/lib/navigation";
+import { navigationFor, settingsItem } from "@/lib/navigation";
 import { VyrisMark } from "@/components/ui/VyrisMark";
 import { cn } from "@/lib/utils";
 import { useSession, signIn, signOut } from "next-auth/react";
 import { FeedbackButton } from "@/components/layout/FeedbackButton";
+import { WorkspaceSwitcher } from "@/components/layout/WorkspaceSwitcher";
+import { useUser } from "@/lib/user-context";
 
 export function Sidebar() {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const { workspace } = useUser();
+  const navigation = navigationFor(workspace?.mode);
 
   return (
     <aside className="hidden lg:flex w-64 flex-col bg-panel border-r border-line">
@@ -24,7 +28,12 @@ export function Sidebar() {
         </div>
       </div>
 
+      {session?.user && <WorkspaceSwitcher className="px-3 pb-2 border-b border-line" />}
+
       <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto scroll-thin">
+        {workspace?.mode === "STUDENT" && (
+          <p className="px-3 pt-3 text-xs text-muted">Student tools (courses, assignments, study plans) are coming. For now you have the essentials.</p>
+        )}
         {navigation.map((group) => {
           if (group.items.length === 0) return null;
           return (

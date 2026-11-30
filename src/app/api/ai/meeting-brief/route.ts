@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
         ? Math.round((new Date(endRaw).getTime() - new Date(event.start.dateTime).getTime()) / 60000)
         : null;
 
-    const system = await buildSystemPromptWithContext(BRIEF_PROMPT, { userId, page: "meetings" });
+    const system = await buildSystemPromptWithContext(BRIEF_PROMPT, { userId, scope, page: "meetings" });
     const completion = await completeWithPythonLlm({
       system,
       messages: [

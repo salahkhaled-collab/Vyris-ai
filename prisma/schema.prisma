@@ -65,24 +65,78 @@ enum AccessLevel {
   MEMBER
 }
 
+/// Which product experience a workspace uses (ADR 0001).
+enum WorkspaceMode {
+  WORK
+  STUDENT
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+/// One set of data and members, in Work or Student mode. Every workspace has
+/// exactly one Team, which stays the "shared with these people" group, so the
+/// existing teamId columns keep their meaning (ADR 0001).
+model Workspace {
+  id        String        @id @default(cuid())
+  name      String
+  mode      WorkspaceMode @default(WORK)
+  /// True for a shared team workspace, false for a personal one. A personal
+  /// workspace behaves exactly like a solo account did before (no team scope).
+  isTeam    Boolean       @default(false)
+  teamId    String        @unique
+  team      Team          @relation(fields: [teamId], references: [id])
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  members         WorkspaceMember[]
+  activeUsers     User[]            @relation("ActiveWorkspace")
+  projects        Project[]
+  decisions       Decision[]
+  objectives      Objective[]
+  strategicBets   StrategicBet[]
+  risks           Risk[]
+  automationRules AutomationRule[]
+  contacts        Contact[]
+  documents       Document[]
+  aiConversations AiConversation[]
+  memories        Memory[]
+  commitments     Commitment[]
+}
+
+model WorkspaceMember {
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        WorkspaceRole @default(MEMBER)
+  joinedAt    DateTime      @default(now())
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+}
+
 enum WorkspaceType {
   PERSONAL
   TEAM
 }
 
 model User {
-  memories      Memory[]
-  snapshots     WorkspaceSnapshot[]
-  commitments   Commitment[]
-  activityDays  UserActivityDay[]
-  feedback      Feedback[]
+  memories          Memory[]
+  snapshots         WorkspaceSnapshot[]
+  commitments       Commitment[]
+  activityDays      UserActivityDay[]
+  feedback          Feedback[]
   pushSubscriptions PushSubscription[]
-  id            String              @id @default(cuid())
-  name          String?
-  email         String?             @unique
-  emailVerified DateTime?
-  image         String?
-  password      String? //new
+  id                String              @id @default(cuid())
+  name              String?
+  email             String?             @unique
+  emailVerified     DateTime?
+  image             String?
+  password          String? //new
 
   role            Role?
   accessLevel     AccessLevel    @default(MEMBER)
@@ -101,8 +155,15 @@ model User {
   accounts Account[]
   sessions Session[]
 
+  /// During Milestone 1, teamId and accessLevel are a cache of the ACTIVE
+  /// workspace (its team, and the user's role there). See ADR 0001.
   teamId String?
   team   Team?   @relation(fields: [teamId], references: [id])
+
+  /// The workspace the app opens in.
+  activeWorkspaceId    String?
+  activeWorkspace      Workspace?        @relation("ActiveWorkspace", fields: [activeWorkspaceId], references: [id])
+  workspaceMemberships WorkspaceMember[]
 
   sentMessages TeamMessage[] @relation("MessageAuthor")
   sentInvites  Invite[]      @relation("InviteSender")
@@ -127,6 +188,8 @@ model Team {
   id        String   @id @default(cuid())
   name      String
   createdAt DateTime @default(now())
+
+  workspace Workspace?
 
   members       User[]
   messages      TeamMessage[]
@@ -209,8 +272,14 @@ model Project {
   documents Document[]
   emails    ProjectEmail[]
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([ownerId])
   @@index([teamId])
+  @@index([workspaceId])
 }
 
 /// A Gmail thread the user saved to a project. Only metadata (subject, sender,
@@ -259,8 +328,14 @@ model Decision {
 
   options DecisionOption[]
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([ownerId])
   @@index([teamId])
+  @@index([workspaceId])
 }
 
 model DecisionOption {
@@ -293,8 +368,14 @@ model Objective {
   keyResults KeyResult[]
   tasks      Task[]
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([ownerId])
   @@index([teamId])
+  @@index([workspaceId])
 }
 
 model KeyResult {
@@ -334,8 +415,14 @@ model StrategicBet {
 
   tasks Task[]
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([ownerId])
   @@index([teamId])
+  @@index([workspaceId])
 }
 
 enum RiskSeverity {
@@ -367,8 +454,14 @@ model Risk {
   teamId String?
   team   Team?   @relation(fields: [teamId], references: [id])
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([ownerId])
   @@index([teamId])
+  @@index([workspaceId])
 }
 
 enum RuleStatus {
@@ -391,8 +484,14 @@ model AutomationRule {
 
   runs AutomationRun[]
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([ownerId])
   @@index([status, trigger])
+  @@index([workspaceId])
 }
 
 enum AutomationRunStatus {
@@ -477,8 +576,14 @@ model Contact {
   teamId String?
   team   Team?   @relation(fields: [teamId], references: [id])
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([ownerId])
   @@index([teamId])
+  @@index([workspaceId])
 }
 
 model Document {
@@ -499,9 +604,15 @@ model Document {
   teamId String?
   team   Team?   @relation(fields: [teamId], references: [id])
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([ownerId])
   @@index([teamId])
   @@index([projectId])
+  @@index([workspaceId])
 }
 
 model AiConversation {
@@ -515,7 +626,13 @@ model AiConversation {
 
   messages AiMessage[]
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([ownerId, updatedAt])
+  @@index([workspaceId])
 }
 
 model AiMessage {
@@ -539,7 +656,13 @@ model Memory {
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([userId])
+  @@index([workspaceId])
 }
 
 /// Someone who asked for early access on /waitlist. Not a user account.
@@ -614,7 +737,13 @@ model Commitment {
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
 
+  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
+  /// is verified; always set from the server-side scope, never the request.
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
   @@index([ownerId, status])
+  @@index([workspaceId])
 }
 
 /// One row per user per day they opened the app, for active-user and
@@ -651,15 +780,15 @@ model Feedback {
 /// its public encryption keys (not secrets of ours). Removed when the push
 /// service says the device is gone (404/410).
 model PushSubscription {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  endpoint  String   @unique @db.Text
-  p256dh    String
-  auth      String
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique @db.Text
+  p256dh     String
+  auth       String
   /// e.g. "Chrome on Android", for the settings list.
-  device    String?
-  createdAt DateTime @default(now())
+  device     String?
+  createdAt  DateTime  @default(now())
   lastSentAt DateTime?
 
   @@index([userId])

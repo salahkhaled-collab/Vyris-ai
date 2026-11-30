@@ -14,7 +14,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
 
   const rule = await prisma.automationRule.findUnique({
     where: { id: params.id },
-    select: { id: true, ownerId: true, trigger: true, action: true },
+    select: { id: true, ownerId: true, workspaceId: true, trigger: true, action: true },
   });
   if (!rule) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (rule.ownerId !== session.user.id) return NextResponse.json({ error: "forbidden" }, { status: 403 });

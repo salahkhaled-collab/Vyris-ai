@@ -15,7 +15,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
-import { getScope, taskAccessWhere } from "@/lib/task-access";
+import { getScopeForWorkspace, taskAccessWhere } from "@/lib/task-access";
 import { overdueCutoff } from "@/lib/attention";
 import { loadAttention } from "@/lib/attention-server";
 import { loadRiskSignals } from "@/lib/risk-signals-server";
@@ -40,7 +40,10 @@ export interface TaskEventTask {
   dueDate?: Date | string | null;
 }
 
-type RuleRow = { id: string; ownerId: string; trigger: string; action: string };
+/** A rule runs inside its own workspace (ADR 0001), whichever one its owner has open. */
+type RuleRow = { id: string; ownerId: string; workspaceId: string | null; trigger: string; action: string };
+
+const NOT_A_MEMBER: Outcome = { status: "SKIPPED", detail: "The rule owner is no longer in this workspace." };
 type Outcome = { status: "SUCCESS" | "FAILED" | "SKIPPED"; detail: string };
 
 // ── Claiming runs (dedupe) ─────────────────────────────────────────────────
@@ -150,7 +153,8 @@ export async function emailOwner(userId: string, subject: string, body: string):
 
 /** Create a follow-up task in the same project, if the rule owner may add tasks there. */
 async function createFollowUp(rule: RuleRow, action: Extract<RuleAction, { type: "create_task" }>, task: TaskEventTask): Promise<Outcome> {
-  const scope = await getScope(rule.ownerId);
+  const scope = await getScopeForWorkspace(rule.ownerId, rule.workspaceId);
+  if (!scope) return NOT_A_MEMBER;
   const project = await prisma.project.findFirst({
     where: { id: task.projectId, ...scopeFilter(scope) },
     select: { id: true },
@@ -187,11 +191,12 @@ async function runTaskAction(rule: RuleRow, action: RuleAction, kind: TriggerKey
  */
 export async function emitTaskEvent(kind: "task_blocked" | "task_done", task: TaskEventTask, now: Date = new Date()): Promise<void> {
   try {
-    const project = await prisma.project.findUnique({ where: { id: task.projectId }, select: { ownerId: true } });
+    const project = await prisma.project.findUnique({ where: { id: task.projectId }, select: { ownerId: true, workspaceId: true } });
     const owners = Array.from(new Set([task.ownerId, project?.ownerId].filter((v): v is string => Boolean(v))));
     const rules = await prisma.automationRule.findMany({
-      where: { ownerId: { in: owners }, status: "ACTIVE", trigger: kind },
-      select: { id: true, ownerId: true, trigger: true, action: true },
+      // Only rules from the workspace the task lives in.
+      where: { ownerId: { in: owners }, workspaceId: project?.workspaceId ?? "", status: "ACTIVE", trigger: kind },
+      select: { id: true, ownerId: true, workspaceId: true, trigger: true, action: true },
       take: 50,
     });
     for (const rule of rules) {
@@ -260,7 +265,8 @@ async function weeklyOutcome(rule: RuleRow, scope: Scope, now: Date): Promise<Ou
 export async function runScheduledRule(rule: RuleRow, now: Date, force = false): Promise<Outcome | null> {
   const action = parseAction(rule.action);
   if (!action) return { status: "SKIPPED", detail: "Old text rule: recreate it to make it run." };
-  const scope = await getScope(rule.ownerId);
+  const scope = await getScopeForWorkspace(rule.ownerId, rule.workspaceId);
+  if (!scope) return NOT_A_MEMBER;
   const suffix = force ? `manual:${now.getTime()}` : "";
 
   switch (rule.trigger) {
@@ -291,7 +297,7 @@ export async function runScheduled(
   const triggers = ["task_overdue", "daily_digest", ...(now.getUTCDay() === 1 ? ["weekly_report"] : [])];
   const rules = await prisma.automationRule.findMany({
     where: { status: "ACTIVE", trigger: { in: triggers } },
-    select: { id: true, ownerId: true, trigger: true, action: true },
+    select: { id: true, ownerId: true, workspaceId: true, trigger: true, action: true },
     orderBy: { createdAt: "asc" },
     take: 500,
   });

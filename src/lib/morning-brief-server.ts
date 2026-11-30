@@ -122,7 +122,7 @@ export async function loadBrief(
     loadRiskSignals(scope, now).catch(() => null),
     withTimeout(todaysMeetings(userId, timeZone, now, projects).catch(() => null), GOOGLE_TIMEOUT_MS),
     opts.withInbox ? unansweredFor(userId, now) : Promise.resolve({ list: null, status: "not_checked" as const }),
-    loadOpenCommitments(userId, now, timeZone),
+    loadOpenCommitments(scope, now, timeZone),
   ]);
 
   return {

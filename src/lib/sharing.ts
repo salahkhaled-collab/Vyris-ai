@@ -3,10 +3,11 @@
 // Share an existing record with your team, or make it private again.
 // One rule for every shareable module (projects keep their own route):
 //   * only the record's OWNER can change sharing;
-//   * the team is always the owner's own team, never a value from the client.
+//   * the team is always the active workspace's team, never a value from the client.
 // Server-only.
 
 import { prisma } from "@/lib/prisma";
+import { getScope } from "@/lib/task-access";
 
 export const SHAREABLE_TYPES = ["decision", "risk", "objective", "strategicBet"] as const;
 export type ShareableType = (typeof SHAREABLE_TYPES)[number];
@@ -19,8 +20,8 @@ export type SharingResult =
   | { ok: true; teamId: string | null }
   | { ok: false; status: 400 | 403 | 404; error: string; message: string };
 
-async function findOwner(type: ShareableType, id: string): Promise<{ ownerId: string } | null> {
-  const select = { ownerId: true } as const;
+async function findOwner(type: ShareableType, id: string): Promise<{ ownerId: string; workspaceId: string | null } | null> {
+  const select = { ownerId: true, workspaceId: true } as const;
   switch (type) {
     case "decision":
       return prisma.decision.findUnique({ where: { id }, select });
@@ -62,14 +63,18 @@ export async function setSharing(
   if (record.ownerId !== userId) {
     return { ok: false, status: 403, error: "forbidden", message: "Only the owner can change sharing." };
   }
+  // Sharing happens inside the workspace you have open, with its team.
+  const scope = await getScope(userId);
+  if (record.workspaceId !== scope.workspaceId) {
+    return { ok: false, status: 404, error: "not_found", message: "That item no longer exists." };
+  }
 
   let teamId: string | null = null;
   if (share) {
-    const owner = await prisma.user.findUnique({ where: { id: userId }, select: { teamId: true } });
-    if (!owner?.teamId) {
+    if (!scope.teamId) {
       return { ok: false, status: 400, error: "no_team", message: "Enable a Team workspace before sharing." };
     }
-    teamId = owner.teamId;
+    teamId = scope.teamId;
   }
 
   await writeTeam(type, id, teamId);

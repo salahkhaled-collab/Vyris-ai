@@ -101,7 +101,7 @@ const req = (body: unknown) => ({ json: async () => body }) as any;
 
   const { runTool } = require("@/lib/ai/tools");
   const { isWriteTool, summarizeAction, normalizeActionInput } = require("@/lib/ai/actions");
-  const scope = { userId: "u1", teamId: "t1" };
+  const scope = { userId: "u1", workspaceId: "ws_test", teamId: "t1" };
   await check("assistant: writes need approval, summary shows every part", () => {
     assert.equal(isWriteTool("track_commitment"), true); assert.equal(isWriteTool("complete_commitment"), true); assert.equal(isWriteTool("get_commitments"), false);
     assert.equal(summarizeAction("track_commitment", { text: "Send deck", direction: "MINE", counterpart: "Sara", dueDate: "2026-11-20" }), 'Track your promise: "Send deck" to Sara, due 2026-11-20');
@@ -128,20 +128,20 @@ const req = (body: unknown) => ({ json: async () => body }) as any;
   });
   await check("the assistant can't pass the 200 open-promise cap", async () => {
     const before = rows.length;
-    for (let i = 0; i < 200; i++) rows.push({ id: "bulk" + i, ownerId: "u1", text: "b" + i, direction: "MINE", status: "OPEN", dueDate: null });
+    for (let i = 0; i < 200; i++) rows.push({ id: "bulk" + i, ownerId: "u1", workspaceId: "ws_test", text: "b" + i, direction: "MINE", status: "OPEN", dueDate: null });
     const r: any = await runTool("track_commitment", { text: "One more", direction: "MINE" }, scope);
     assert.equal(r.ok, false); assert.match(r.error, /200 promises/);
     rows.splice(before, 200);
   });
   await check("brief: open promises in the user's zone, late one makes focus", async () => {
     const { loadOpenCommitments } = require("@/lib/commitments-server");
-    const b = await loadOpenCommitments("u1", new Date("2026-11-14T08:00:00Z"), "Africa/Cairo");
+    const b = await loadOpenCommitments({ userId: "u1", workspaceId: "ws_test", teamId: null }, new Date("2026-11-14T08:00:00Z"), "Africa/Cairo");
     assert.equal(b[0].text, "Send the revised quote"); assert.equal(b[0].owner, "me"); assert.equal(b[0].overdue, true);
     const { pickFocus } = require("@/lib/morning-brief");
     const f = pickFocus({ report: { overdue: [], blocked: [], dueSoon: [], idleProjects: [], total: 0 }, meetings: null, unanswered: null, changes: [], goals: [], commitments: b, now: new Date(), timeZone: "Africa/Cairo" });
     assert.equal(f[0].kind, "promise"); assert.match(f[0].why, /You told Omar by 2026-11-13/);
     D("commitment", { findMany: async () => { throw new Error("db down"); } });
-    assert.deepEqual(await loadOpenCommitments("u1", new Date()), [], "a failing table never blocks the brief");
+    assert.deepEqual(await loadOpenCommitments({ userId: "u1", workspaceId: "ws_test", teamId: null }, new Date()), [], "a failing table never blocks the brief");
   });
   console.log(results.join("\n")); console.log(fails ? `commitments-test: ${fails} FAILED` : "commitments-test: all passed"); process.exit(fails ? 1 : 0);
 })();

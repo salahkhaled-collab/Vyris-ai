@@ -5,6 +5,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { pythonLlmConfigured } from "@/lib/ai/python-client";
+import { getScope } from "@/lib/task-access";
+import { ownedFilter } from "@/lib/ai/scope";
 import {
   MAX_HISTORY_MESSAGES,
   runAssistantTurn,
@@ -27,6 +29,7 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.id) {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
+  const scope = await getScope(session.user.id);
   const userId = session.user.id;
 
   const body = await req.json().catch(() => null);
@@ -46,7 +49,7 @@ export async function POST(req: NextRequest) {
   let history: ChatMessage[] = [];
   if (convoId) {
     const convo = await prisma.aiConversation.findFirst({
-      where: { id: convoId, ownerId: userId },
+      where: { id: convoId, ...ownedFilter(scope) },
       select: { id: true },
     });
     if (!convo) {
@@ -67,7 +70,7 @@ export async function POST(req: NextRequest) {
     try {
       if (!convoId) {
         const created = await prisma.aiConversation.create({
-          data: { ownerId: userId, title: text.slice(0, 40) },
+          data: { ownerId: userId, workspaceId: scope.workspaceId, title: text.slice(0, 40) },
           select: { id: true },
         });
         convoId = created.id;

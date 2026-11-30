@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { getScope } from "@/lib/task-access";
+import { scopeFilter } from "@/lib/ai/scope";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -9,17 +11,11 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true },
-  });
+  const scope = await getScope(session.user.id);
 
   const contacts = await prisma.contact.findMany({
     where: {
-      OR: [
-        { ownerId: session.user.id },
-        ...(user?.teamId ? [{ teamId: user.teamId }] : []),
-      ],
+      ...scopeFilter(scope),
     },
     orderBy: { name: "asc" },
   });
@@ -55,10 +51,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "missing_name" }, { status: 400 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true },
-  });
+  const scope = await getScope(session.user.id);
 
   const contact = await prisma.contact.create({
     data: {
@@ -70,7 +63,8 @@ export async function POST(req: NextRequest) {
       notes: body.notes?.trim() || null,
       tag: body.tag?.trim() || null,
       ownerId: session.user.id,
-      teamId: body.shareWithTeam && user?.teamId ? user.teamId : null,
+      workspaceId: scope.workspaceId,
+      teamId: body.shareWithTeam ? scope.teamId : null,
     },
   });
 

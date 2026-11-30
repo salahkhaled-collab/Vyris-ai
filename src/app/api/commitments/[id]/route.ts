@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { STATUSES, parseDay, type CommitmentStatusValue } from "@/lib/commitments";
+import { getScope } from "@/lib/task-access";
+import { ownedFilter } from "@/lib/ai/scope";
 
 type Ctx = { params: { id: string } };
 
@@ -10,6 +12,7 @@ type Ctx = { params: { id: string } };
 export async function PATCH(req: NextRequest, { params }: Ctx) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
+  const scope = await getScope(session.user.id);
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "invalid", message: "Send a JSON object." }, { status: 400 });
 
@@ -34,7 +37,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ error: "invalid", message: "Nothing to change." }, { status: 400 });
   }
 
-  const result = await prisma.commitment.updateMany({ where: { id: params.id, ownerId: session.user.id }, data });
+  const result = await prisma.commitment.updateMany({ where: { id: params.id, ...ownedFilter(scope) }, data });
   if (result.count === 0) return NextResponse.json({ error: "not_found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
@@ -43,7 +46,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
-  const result = await prisma.commitment.deleteMany({ where: { id: params.id, ownerId: session.user.id } });
+  const scope = await getScope(session.user.id);
+  const result = await prisma.commitment.deleteMany({ where: { id: params.id, ...ownedFilter(scope) } });
   if (result.count === 0) return NextResponse.json({ error: "not_found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

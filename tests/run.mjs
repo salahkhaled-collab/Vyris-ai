@@ -4,7 +4,7 @@
 import { readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const env = {
@@ -18,7 +18,8 @@ let failed = 0;
 for (const f of files) {
   const r = spawnSync(
     process.execPath,
-    ["--import", "tsx", "--import", join(here, "preload.ts"), join(here, f)],
+    // --import needs a URL: a bare C:\ path fails on Windows.
+    ["--import", "tsx", "--import", pathToFileURL(join(here, "preload.ts")).href, join(here, f)],
     { env, stdio: "inherit" }
   );
   if (r.status !== 0) failed++;

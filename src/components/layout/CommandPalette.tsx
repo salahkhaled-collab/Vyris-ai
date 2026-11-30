@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
-import { navigation, settingsItem, NavItem } from "@/lib/navigation";
+import { navigationFor, settingsItem, NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/lib/user-context";
 
@@ -12,14 +12,15 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const router = useRouter();
-  const { workspaceType } = useUser();
+  const { workspaceType, workspace } = useUser();
+  const mode = workspace?.mode;
 
   const allItems: NavItem[] = useMemo(
     () =>
-      [...navigation.flatMap((g) => g.items), settingsItem].filter(
+      [...navigationFor(mode).flatMap((g) => g.items), settingsItem].filter(
         (item) => item.href !== "/team" || workspaceType === "TEAM"
       ),
-    [workspaceType]
+    [workspaceType, mode]
   );
 
   const results = useMemo(() => {

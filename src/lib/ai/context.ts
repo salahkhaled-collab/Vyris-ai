@@ -52,6 +52,8 @@ export interface WorkspaceSnapshot {
 
 export interface BuildContextInput {
   userId: string;
+  /** The caller's scope (active workspace). Everything the assistant sees comes from it. */
+  scope: Scope;
   /** Route-like page name, e.g. "strategy". Sanitised before use. */
   page?: string | null;
   /** Injectable clock for tests. */
@@ -140,9 +142,9 @@ function loadUser(db: ContextDb, userId: string): Promise<ContextUser | null> {
   });
 }
 
-function loadNotes(db: ContextDb, userId: string, limit: number): Promise<ContextNote[]> {
+function loadNotes(db: ContextDb, scope: Scope, limit: number): Promise<ContextNote[]> {
   return db.memory.findMany({
-    where: { userId },
+    where: { userId: scope.userId, workspaceId: scope.workspaceId },
     orderBy: { createdAt: "desc" },
     take: limit,
     select: { id: true, content: true, createdAt: true },
@@ -175,14 +177,12 @@ export async function buildAiContext(input: BuildContextInput): Promise<AiContex
 
   const [user, notes] = await Promise.all([
     settle<ContextUser | null>("profile", loadUser(db, input.userId), null),
-    settle<ContextNote[]>("notes", loadNotes(db, input.userId, MAX_NOTES), []),
+    settle<ContextNote[]>("notes", loadNotes(db, input.scope, MAX_NOTES), []),
   ]);
 
-  // If the profile lookup failed, fall back to the narrowest scope (solo).
-  const scope: Scope = { userId: input.userId, teamId: user?.teamId ?? null };
   const workspace = await settle<WorkspaceSnapshot | null>(
     "workspace",
-    loadWorkspace(db, scope, now),
+    loadWorkspace(db, input.scope, now),
     null
   );
 
@@ -264,14 +264,14 @@ export async function buildSystemPromptWithContext(
 
 /** Newest-first saved notes for the signed-in user, plus the total count. */
 export async function listNotes(
-  userId: string,
+  scope: Scope,
   options: ListNotesOptions = {}
 ): Promise<NoteListResult> {
   const db: ContextDb = options.db ?? prisma;
   const limit = clampLimit(options.limit);
   const [notes, total] = await Promise.all([
-    loadNotes(db, userId, limit),
-    db.memory.count({ where: { userId } }),
+    loadNotes(db, scope, limit),
+    db.memory.count({ where: { userId: scope.userId, workspaceId: scope.workspaceId } }),
   ]);
   return { notes, total };
 }

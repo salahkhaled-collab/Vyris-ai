@@ -1,7 +1,7 @@
 // Gathers the facts for the weekly founder update from the workspace.
 
 import { prisma } from "@/lib/prisma";
-import { scopeFilter } from "@/lib/ai/scope";
+import { ownedFilter, scopeFilter } from "@/lib/ai/scope";
 import { getScope, taskAccessWhere } from "@/lib/task-access";
 import { loadAttention } from "@/lib/attention-server";
 import { loadRiskSignals } from "@/lib/risk-signals-server";
@@ -39,11 +39,11 @@ export async function loadUpdateFacts(userId: string, now: Date = new Date()): P
       .findMany({ where: { ...where, createdAt: { gte: since } }, select: { title: true }, take: 10 })
       .catch(() => []),
     prisma.commitment
-      .count({ where: { ownerId: userId, status: "DONE", doneAt: { gte: since } } })
+      .count({ where: { ...ownedFilter(scope), status: "DONE", doneAt: { gte: since } } })
       .catch(() => 0),
     prisma.commitment
       .findMany({
-        where: { ownerId: userId, status: "OPEN", direction: "MINE", dueDate: { not: null } },
+        where: { ...ownedFilter(scope), status: "OPEN", direction: "MINE", dueDate: { not: null } },
         select: { text: true, counterpart: true, dueDate: true },
         take: 50,
       })

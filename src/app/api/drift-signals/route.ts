@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { getScope } from "@/lib/task-access";
+import { scopeFilter } from "@/lib/ai/scope";
 
 const STALE_THRESHOLD_DAYS = 14;
 
@@ -11,16 +13,10 @@ export async function GET() {
         return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
     }
 
-    const user = await prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: { teamId: true },
-    });
+    const scope = await getScope(session.user.id);
 
     const ownershipFilter = {
-        OR: [
-            { ownerId: session.user.id },
-            ...(user?.teamId ? [{ teamId: user.teamId }] : []),
-        ],
+        ...scopeFilter(scope),
     };
 
     const [objectives, strategicBets] = await Promise.all([

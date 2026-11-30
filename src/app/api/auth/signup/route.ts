@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getActiveWorkspace } from "@/lib/workspace";
 import { parseSignupInput } from "@/lib/signup";
 import { clientIp, consume, HOUR } from "@/lib/rate-limit";
 
@@ -41,6 +42,9 @@ export async function POST(req: NextRequest) {
         onboarded: false,
       },
     });
+    // Give the new account its personal workspace now, so it already exists
+    // when the first page loads.
+    await getActiveWorkspace(user.id);
 
     return NextResponse.json({
       success: true,

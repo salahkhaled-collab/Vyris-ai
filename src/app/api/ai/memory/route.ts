@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { deleteNote, listNotes } from "@/lib/ai/context";
+import { getScope } from "@/lib/task-access";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
   const limit = parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined;
 
   try {
-    const { notes, total } = await listNotes(session.user.id, { limit });
+    const { notes, total } = await listNotes(await getScope(session.user.id), { limit });
     return NextResponse.json({
       total,
       notes: notes.map((n) => ({ id: n.id, content: n.content, createdAt: n.createdAt.toISOString() })),

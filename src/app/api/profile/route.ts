@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { getActiveWorkspace } from "@/lib/workspace";
 import { safeTimeZone } from "@/lib/calendar";
 import { Role, WorkspaceType } from "@prisma/client";
 import { isValidLayout } from "@/lib/dashboard-layout";
@@ -15,12 +16,18 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
+  // Resolve the workspace first: for a brand-new account this creates it and
+  // fills in the cached workspaceType read just below.
+  const ws = await getActiveWorkspace(session.user.id);
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: { role: true, workspaceType: true, onboarded: true, dashboardLayout: true, timeZone: true },
   });
 
-  return NextResponse.json(user);
+  return NextResponse.json({
+    ...user,
+    workspace: { id: ws.workspaceId, name: ws.name, mode: ws.mode, isTeam: ws.isTeam, role: ws.role },
+  });
 }
 
 interface ProfilePatchBody {
@@ -59,18 +66,20 @@ export async function PATCH(req: NextRequest) {
     }
     data.workspaceType = body.workspaceType;
 
+    // Choosing "team" turns the active workspace into a team workspace (it
+    // already has its own team behind it). Choosing "personal" leaves an
+    // existing team as it is, exactly as before workspaces.
     if (body.workspaceType === "TEAM") {
-      const existing = await prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: { teamId: true },
-      });
-      if (!existing?.teamId) {
-        const team = await prisma.team.create({
-          data: { name: `${session.user.name ?? "My"}'s Team` },
+      const ws = await getActiveWorkspace(session.user.id);
+      if (!ws.isTeam) {
+        const updated = await prisma.workspace.update({
+          where: { id: ws.workspaceId },
+          data: { isTeam: true },
+          select: { teamId: true },
         });
         await prisma.user.update({
           where: { id: session.user.id },
-          data: { teamId: team.id },
+          data: { teamId: updated.teamId },
         });
       }
     }

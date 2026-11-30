@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { getScope } from "@/lib/task-access";
+import { scopeFilter } from "@/lib/ai/scope";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -9,17 +11,11 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true },
-  });
+  const scope = await getScope(session.user.id);
 
   const risks = await prisma.risk.findMany({
     where: {
-      OR: [
-        { ownerId: session.user.id },
-        ...(user?.teamId ? [{ teamId: user.teamId }] : []),
-      ],
+      ...scopeFilter(scope),
     },
     orderBy: [{ severity: "desc" }, { createdAt: "desc" }],
   });
@@ -50,14 +46,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid_severity" }, { status: 400 });
   }
 
-  let teamId: string | null = null;
-  if (body.shareWithTeam) {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { teamId: true },
-    });
-    teamId = user?.teamId ?? null;
-  }
+  const scope = await getScope(session.user.id);
 
   const risk = await prisma.risk.create({
     data: {
@@ -66,7 +55,8 @@ export async function POST(req: NextRequest) {
       severity: body.severity ?? "MEDIUM",
       status: "OPEN",
       ownerId: session.user.id,
-      teamId,
+      workspaceId: scope.workspaceId,
+      teamId: body.shareWithTeam ? scope.teamId : null,
     },
   });
 

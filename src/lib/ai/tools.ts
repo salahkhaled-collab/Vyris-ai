@@ -1,7 +1,8 @@
 
 import { eventKind } from "@/lib/event-kind";
 import { prisma } from "@/lib/prisma";
-import { scopeFilter, type Scope } from "./scope";
+import { ownedFilter, scopeFilter, type Scope } from "./scope";
+import { workspaceMembersWhere } from "@/lib/workspace";
 import { saveMemory } from "@/lib/memory";
 import { isValidAssignee, taskAccessWhere, taskManageWhere } from "@/lib/task-access";
 import { loadAttention } from "@/lib/attention-server";
@@ -449,7 +450,7 @@ export async function runTool(
     case "remember": {
       const content = s(input.content).slice(0, 300);
       if (!content) return { ok: false, error: "empty content" };
-      await saveMemory(scope.userId, content);
+      await saveMemory(scope, content);
       return { ok: true, saved: content };
     }
 
@@ -563,7 +564,7 @@ export async function runTool(
     }
         case "get_automation_rules": {
       const rules = await prisma.automationRule.findMany({
-        where: { ownerId: scope.userId },
+        where: ownedFilter(scope),
         select: { id: true, name: true, trigger: true, action: true, status: true },
         take: 30,
       });
@@ -583,7 +584,7 @@ export async function runTool(
       const title = s(input.title);
       if (!title) return { ok: false, error: "title is required" };
       const created = await prisma.project.create({
-        data: { title, description: s(input.description) || null, ownerId: scope.userId },
+        data: { title, description: s(input.description) || null, ownerId: scope.userId, workspaceId: scope.workspaceId },
         select: { id: true, title: true, status: true },
       });
       return { ok: true, created };
@@ -647,7 +648,7 @@ export async function runTool(
         return { solo: true, members: me ? [{ ...me, isYou: true }] : [] };
       }
       const members = await prisma.user.findMany({
-        where: { teamId: scope.teamId },
+        where: workspaceMembersWhere(scope.workspaceId),
         select: { id: true, name: true, role: true },
         orderBy: { name: "asc" },
         take: 100,
@@ -735,6 +736,7 @@ export async function runTool(
           notes: s(input.notes) || null,
           tag: s(input.tag) || null,
           ownerId: scope.userId,
+          workspaceId: scope.workspaceId,
         },
         select: { id: true, name: true, company: true },
       });
@@ -750,6 +752,7 @@ export async function runTool(
           description: s(input.description) || title,
           severity: pick(input.severity, ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const, "MEDIUM"),
           ownerId: scope.userId,
+          workspaceId: scope.workspaceId,
         },
         select: { id: true, title: true, severity: true, status: true },
       });
@@ -923,7 +926,7 @@ export async function runTool(
       const deadline = s(input.deadline);
       if (!title || !deadline) return { ok: false, error: "title and deadline are required" };
       const created = await prisma.decision.create({
-        data: { title, deadline, context: s(input.context) || "Added via Vyris AI", ownerId: scope.userId },
+        data: { title, deadline, context: s(input.context) || "Added via Vyris AI", ownerId: scope.userId, workspaceId: scope.workspaceId },
         select: { id: true, title: true, deadline: true, status: true },
       });
       return { ok: true, created };
@@ -934,7 +937,7 @@ export async function runTool(
       const quarter = s(input.quarter);
       if (!title || !quarter) return { ok: false, error: "title and quarter are required" };
       const created = await prisma.objective.create({
-        data: { title, quarter, ownerId: scope.userId },
+        data: { title, quarter, ownerId: scope.userId, workspaceId: scope.workspaceId },
         select: { id: true, title: true, quarter: true },
       });
       return { ok: true, created };
@@ -946,14 +949,14 @@ export async function runTool(
       const [openRows, closedRows, user] = await Promise.all([
         // Oldest due first, so late promises are never the ones left out.
         prisma.commitment.findMany({
-          where: { ownerId: scope.userId, status: "OPEN" },
+          where: { ...ownedFilter(scope), status: "OPEN" },
           select,
           orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
           take: 60,
         }),
         input.includeClosed === true
           ? prisma.commitment.findMany({
-              where: { ownerId: scope.userId, status: { not: "OPEN" } },
+              where: { ...ownedFilter(scope), status: { not: "OPEN" } },
               select,
               orderBy: { updatedAt: "desc" },
               take: 10,
@@ -975,11 +978,12 @@ export async function runTool(
     case "track_commitment": {
       const v = validateCommitment(input);
       if (!v.ok) return { ok: false, error: v.error };
-      const openCount = await prisma.commitment.count({ where: { ownerId: scope.userId, status: "OPEN" } });
+      const openCount = await prisma.commitment.count({ where: { ...ownedFilter(scope), status: "OPEN" } });
       if (openCount >= MAX_OPEN) return { ok: false, error: `${MAX_OPEN} promises are already open. Close some first.` };
       const created = await prisma.commitment.create({
         data: {
           ownerId: scope.userId,
+          workspaceId: scope.workspaceId,
           text: v.value.text,
           counterpart: v.value.counterpart,
           direction: v.value.direction,
@@ -995,7 +999,7 @@ export async function runTool(
       const id = s(input.commitmentId);
       const status = pick(input.status, ["DONE", "DROPPED"] as const, "DONE");
       const result = await prisma.commitment.updateMany({
-        where: { id, ownerId: scope.userId, status: "OPEN" },
+        where: { id, ...ownedFilter(scope), status: "OPEN" },
         data: { status, doneAt: new Date() },
       });
       if (result.count === 0) return { ok: false, error: "No open promise with that id." };

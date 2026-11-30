@@ -17,17 +17,11 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { teamId: true },
-  });
+  const scope = await getScope(session.user.id);
 
   const decisions = await prisma.decision.findMany({
     where: {
-      OR: [
-        { ownerId: session.user.id },
-        ...(user?.teamId ? [{ teamId: user.teamId }] : []),
-      ],
+      ...scopeFilter(scope),
     },
     include: { options: true },
     orderBy: { createdAt: "desc" },
@@ -90,17 +84,12 @@ async function generateRecommendation(
   }
 }
 
-/** The signed-in user's own team, or null. Used instead of any client-supplied teamId. */
-async function callerTeamId(userId: string): Promise<string | null> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { teamId: true } });
-  return user?.teamId ?? null;
-}
-
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
+  const scope = await getScope(session.user.id);
 
   let body;
   try {
@@ -140,8 +129,10 @@ export async function POST(req: NextRequest) {
       deadline: typeof body.deadline === "string" ? body.deadline.slice(0, 40) : "",
       recommendation,
       ownerId: session.user.id,
-      // Never trust a teamId from the client: share only into the caller's own team.
-      teamId: body.shareWithTeam ? await callerTeamId(session.user.id) : null,
+      // Never trust a workspace or teamId from the client: both come from the
+      // caller's active workspace.
+      workspaceId: scope.workspaceId,
+      teamId: body.shareWithTeam ? scope.teamId : null,
       options: { create: options },
     },
     include: { options: true },

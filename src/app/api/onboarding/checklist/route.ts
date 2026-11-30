@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
-import { scopeFilter } from "@/lib/ai/scope";
+import { ownedFilter, scopeFilter } from "@/lib/ai/scope";
 import { getScope } from "@/lib/task-access";
 import { hasFeatureScopes } from "@/lib/google-scopes";
 
@@ -20,7 +20,7 @@ export async function GET() {
     prisma.account.findFirst({ where: { userId, provider: "google" }, select: { scope: true } }),
     prisma.project.findFirst({ where: scopeFilter(scope), select: { id: true } }),
     prisma.automationRule.findFirst({
-      where: { ownerId: userId, trigger: "daily_digest", status: "ACTIVE" },
+      where: { ...ownedFilter(scope), trigger: "daily_digest", status: "ACTIVE" },
       select: { id: true },
     }),
     prisma.pushSubscription.findFirst({ where: { userId }, select: { id: true } }),

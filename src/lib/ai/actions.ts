@@ -6,7 +6,8 @@
 // through POST /api/ai/actions, so every scope check in runTool still applies.
 
 import { prisma } from "@/lib/prisma";
-import { scopeFilter, type Scope } from "./scope";
+import { ownedFilter, scopeFilter, type Scope } from "./scope";
+import { workspaceMembersWhere } from "@/lib/workspace";
 import { taskAccessWhere } from "@/lib/task-access";
 import type { VyrisToolName } from "./tools";
 
@@ -231,13 +232,13 @@ export async function describeAction(tool: string, input: Record<string, unknown
     }
     const commitmentId = str(input.commitmentId, 100);
     if (commitmentId) {
-      const c = await prisma.commitment.findFirst({ where: { id: commitmentId, ownerId: scope.userId }, select: { text: true } });
+      const c = await prisma.commitment.findFirst({ where: { id: commitmentId, ...ownedFilter(scope) }, select: { text: true } });
       if (c) names.commitment = c.text;
     }
     const assigneeId = str(input.assigneeId, 100);
     if (assigneeId) {
       const u = await prisma.user.findFirst({
-        where: { id: assigneeId, ...(scope.teamId ? { teamId: scope.teamId } : { id: scope.userId }) },
+        where: { id: assigneeId, ...(scope.teamId ? workspaceMembersWhere(scope.workspaceId) : { id: scope.userId }) },
         select: { name: true, email: true },
       });
       if (u) names.person = u.name ?? u.email ?? undefined;
