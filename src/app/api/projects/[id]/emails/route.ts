@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { scopeFilter } from "@/lib/ai/scope";
 import { getScope } from "@/lib/task-access";
-import { getGoogleAccessToken } from "@/lib/google-token";
+import { GoogleReconnectNeeded, googleConnectMessage, withGoogleToken } from "@/lib/google-token";
 import { GmailError, getMessageMeta, parseRecipient } from "@/lib/gmail";
 
 const MAX_LINKS_PER_PROJECT = 200;
@@ -66,13 +66,18 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const project = await visibleProject(userId, params.id);
   if (!project) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  const { accessToken } = await getGoogleAccessToken(userId, "gmail");
-  if (!accessToken) return NextResponse.json({ error: "no_gmail", message: "Connect Gmail first." }, { status: 401 });
-
   let meta;
   try {
-    meta = await getMessageMeta(accessToken, messageId);
+    // Refreshes and retries once if Google rejects the token.
+    const result = await withGoogleToken(userId, "gmail", (accessToken) => getMessageMeta(accessToken, messageId));
+    if ("error" in result) {
+      return NextResponse.json({ error: "no_gmail", message: googleConnectMessage(result.error, "save emails") }, { status: 401 });
+    }
+    meta = result.value;
   } catch (err) {
+    if (err instanceof GoogleReconnectNeeded) {
+      return NextResponse.json({ error: "reconnect", message: err.message }, { status: 401 });
+    }
     const status = err instanceof GmailError && err.status === 404 ? 404 : 502;
     return NextResponse.json(
       { error: "gmail_error", message: status === 404 ? "That email isn't in your Gmail." : "Couldn't reach Gmail." },

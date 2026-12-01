@@ -323,3 +323,17 @@ export async function findUnansweredThreads(token: string, myAddress: string, no
   }
   return pickUnanswered(last, myAddress, now);
 }
+
+/**
+ * Like getMailboxAddress, but a REJECTED token (401) throws, so callers can
+ * refresh and retry. Any other failure still just returns null.
+ */
+export async function getMailboxAddressStrict(token: string): Promise<string | null> {
+  try {
+    const profile = await gmailFetch<{ emailAddress?: string }>(token, "/profile");
+    return profile.emailAddress?.toLowerCase() ?? null;
+  } catch (err) {
+    if (err instanceof GmailError && err.status === 401) throw err;
+    return null;
+  }
+}

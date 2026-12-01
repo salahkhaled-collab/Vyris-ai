@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
-import { getGoogleAccessToken } from "@/lib/google-token";
+import { GoogleReconnectNeeded, googleConnectMessage, withGoogleToken } from "@/lib/google-token";
 import { completeWithPythonLlm, pythonLlmConfigured } from "@/lib/ai/python-client";
 import { scopeFilter } from "@/lib/ai/scope";
 import { getScope } from "@/lib/task-access";
-import { getMailboxAddress, listInbox, parseRecipient } from "@/lib/gmail";
+import { getMailboxAddressStrict, listInbox, parseRecipient } from "@/lib/gmail";
 import {
   AUTOMATION_TRIAGE,
   applyContactOverride,
@@ -34,20 +34,21 @@ export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
 
-  const { accessToken } = await getGoogleAccessToken(session.user.id, "gmail");
-  if (!accessToken) {
-    return NextResponse.json({ error: "no_gmail", message: "Connect Gmail first." }, { status: 401 });
-  }
-
   const body: unknown = await req.json().catch(() => null);
   const knownRaw = (body as { knownIds?: unknown } | null)?.knownIds;
   const known = new Set(Array.isArray(knownRaw) ? knownRaw.filter((x): x is string => typeof x === "string").slice(0, 100) : []);
 
   try {
+    // Refreshes and retries once if Google rejects the token.
+    const gmail = await withGoogleToken(session.user.id, "gmail", (accessToken) =>
+      Promise.all([listInbox(accessToken, 15), getMailboxAddressStrict(accessToken)])
+    );
+    if ("error" in gmail) {
+      return NextResponse.json({ error: "no_gmail", message: googleConnectMessage(gmail.error, "sort your inbox") }, { status: 401 });
+    }
     const scope = await getScope(session.user.id);
-    const [inbox, mailbox, projects, user, contacts] = await Promise.all([
-      listInbox(accessToken, 15),
-      getMailboxAddress(accessToken),
+    const [[inbox, mailbox], projects, user, contacts] = await Promise.all([
+      gmail.value,
       prisma.project.findMany({
         where: { ...scopeFilter(scope), status: "ACTIVE" },
         select: { id: true, title: true },
@@ -129,6 +130,9 @@ export async function POST(req: NextRequest) {
       notice,
     });
   } catch (err: unknown) {
+    if (err instanceof GoogleReconnectNeeded) {
+      return NextResponse.json({ error: "reconnect", message: err.message }, { status: 401 });
+    }
     // Only Gmail or the database can fail here now; the AI never does.
     console.error("Inbox triage failed:", err);
     return NextResponse.json({ error: "triage_failed", message: "Couldn't load your inbox to sort it. Try again." }, { status: 502 });
