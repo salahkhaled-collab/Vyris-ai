@@ -17,8 +17,7 @@ const allItems = navigation.flatMap((g) => g.items);
 const todayItem = allItems.find((i) => i.href === "/dashboard");
 const inboxItem = allItems.find((i) => i.href === "/inbox");
 const projectsItem = allItems.find((i) => i.href === "/projects");
-// Phones: the daily screens plus the assistant in the middle. Everything else is under More.
-const PRIMARY = [todayItem?.href, inboxItem?.href, projectsItem?.href];
+const calendarItem = allItems.find((i) => i.href === "/calendar");
 
 export function MobileNav() {
   const pathname = usePathname();
@@ -27,6 +26,11 @@ export function MobileNav() {
   const [askOpen, setAskOpen] = useState(false);
   const { workspace } = useUser();
   const drawerNavigation = navigationFor(workspace?.mode);
+  const student = workspace?.mode === "STUDENT";
+  // Phones: the daily screens plus the assistant in the middle. Everything else
+  // is under More. Student workspaces have no Inbox, so Calendar takes its place.
+  const secondItem = student ? calendarItem : inboxItem;
+  const PRIMARY = [todayItem?.href, secondItem?.href, projectsItem?.href];
 
   useEffect(() => {
     const onState = (e: Event) => setAskOpen(Boolean((e as CustomEvent<{ open: boolean }>).detail?.open));
@@ -53,10 +57,10 @@ export function MobileNav() {
             Today
           </Link>
         )}
-        {inboxItem && (
-          <Link href={inboxItem.href} onClick={closeAskVyris} className={tab(isActive(inboxItem.href))} aria-current={isActive(inboxItem.href) ? "page" : undefined}>
-            <Mail className="w-[22px] h-[22px]" strokeWidth={1.75} />
-            Inbox
+        {secondItem && (
+          <Link href={secondItem.href} onClick={closeAskVyris} className={tab(isActive(secondItem.href))} aria-current={isActive(secondItem.href) ? "page" : undefined}>
+            {student ? <secondItem.icon className="w-[22px] h-[22px]" strokeWidth={1.75} /> : <Mail className="w-[22px] h-[22px]" strokeWidth={1.75} />}
+            {student ? "Calendar" : "Inbox"}
           </Link>
         )}
         <button
@@ -103,6 +107,9 @@ export function MobileNav() {
 
           <div className="flex-1 overflow-y-auto scroll-thin px-3 py-4">
             {session?.user && <WorkspaceSwitcher className="mb-4 pb-2 border-b border-line" />}
+            {student && (
+              <p className="px-3 pb-3 text-xs text-muted">Student tools (courses, assignments, study plans) are coming. For now you have the essentials.</p>
+            )}
             {drawerNavigation.map((group) => (
               <div key={group.label} className="mb-4">
                 <div className="px-3 pb-1 text-[10px] uppercase tracking-[0.18em] text-muted">
