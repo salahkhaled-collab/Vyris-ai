@@ -29,7 +29,8 @@ export default function InvitePage() {
       }
       setTeamName(data.teamName);
       setState("success");
-      setTimeout(() => router.push("/dashboard"), 1500);
+      // Full load: the sidebar and every page must pick up the newly opened team.
+      setTimeout(() => window.location.assign("/dashboard"), 1500);
     } catch {
       setState("error");
       setMessage("Something went wrong. Try again.");

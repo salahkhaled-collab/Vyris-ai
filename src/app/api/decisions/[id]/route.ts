@@ -14,9 +14,12 @@ async function canAccessDecision(userId: string, decisionId: string) {
   });
   if (!decision) return { decision: null, allowed: false };
 
-  const allowed = canSeeRecord(decision, await getScope(userId));
+  const scope = await getScope(userId);
+  // Another workspace's record is reported as not found, not forbidden.
+  if (decision.workspaceId !== scope.workspaceId) return { decision: null, allowed: false, scope };
+  const allowed = canSeeRecord(decision, scope);
 
-  return { decision, allowed };
+  return { decision, allowed, scope };
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
@@ -25,7 +28,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const { decision, allowed } = await canAccessDecision(session.user.id, params.id);
+  const { decision, allowed, scope } = await canAccessDecision(session.user.id, params.id);
   if (!decision) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (!allowed) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
@@ -58,10 +61,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const { decision, allowed } = await canAccessDecision(session.user.id, params.id);
+  const { decision, allowed, scope } = await canAccessDecision(session.user.id, params.id);
   if (!decision) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (!allowed) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  if (!(await callerMayDelete(session.user.id, decision))) {
+  if (!(await callerMayDelete(scope, decision))) {
     return NextResponse.json(
       { error: "forbidden", message: "Only the person who created this, or a team admin, can delete it." },
       { status: 403 }

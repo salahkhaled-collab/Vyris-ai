@@ -99,7 +99,7 @@ const req = (body: unknown) => ({ json: async () => body }) as any;
     });
     const { PATCH } = require("@/app/api/decisions/[id]/route");
     const res = await PATCH(req({ status: "DECIDED" }), { params: { id: "d1" } });
-    assert.equal(res.status, 403);
+    assert.equal(res.status, 404, "another workspace's record is 'not found', so its id isn't confirmed");
   });
 
   await check("switching to a workspace you're not in is refused", async () => {
@@ -123,6 +123,35 @@ const req = (body: unknown) => ({ json: async () => body }) as any;
     const { POST } = require("@/app/api/workspaces/route");
     assert.equal((await POST(req({ name: "", mode: "WORK" }))).status, 400);
     assert.equal((await POST(req({ name: "Uni", mode: "SCHOOL" }))).status, 400);
+  });
+
+  await check("AI contact search keeps teammates' private contacts hidden", async () => {
+    let seen: any = null;
+    D("contact", { findMany: async (a: any) => { seen = a.where; return []; } });
+    const { runTool } = require("@/lib/ai/tools");
+    await runTool("search_contacts", { query: "acme" }, { userId: "u1", workspaceId: "ws_test", teamId: "t1" });
+    assert.deepEqual(seen.OR, [{ ownerId: "u1" }, { teamId: "t1" }], "the scope's OR must survive");
+    assert.equal(seen.workspaceId, "ws_test");
+    assert.equal(seen.AND[0].OR.length, 3, "search terms sit inside AND");
+  });
+
+  await check("delete rights use the role from the same scope, never a later lookup", async () => {
+    const { callerMayDelete } = require("@/lib/permissions");
+    const rec = { ownerId: "someone-else" };
+    assert.equal(await callerMayDelete({ userId: "u1", workspaceId: "w", teamId: "t", role: "MEMBER" }, rec), false);
+    assert.equal(await callerMayDelete({ userId: "u1", workspaceId: "w", teamId: "t", role: "ADMIN" }, rec), true);
+    assert.equal(await callerMayDelete({ userId: "u1", workspaceId: "w", teamId: "t", role: "OWNER" }, rec), true);
+    assert.equal(await callerMayDelete({ userId: "u1", workspaceId: "w", teamId: "t" }, rec), false, "no role = not an admin");
+    assert.equal(await callerMayDelete({ userId: "u1", workspaceId: "w", teamId: "t", role: "MEMBER" }, { ownerId: "u1" }), true, "your own record");
+  });
+
+  await check("an invite only joins a team workspace", async () => {
+    D("invite", { findUnique: async () => ({ id: "i1", token: "tok", teamId: "tPersonal", status: "pending", expiresAt: new Date(Date.now() + 86_400_000), email: null, role: null, accessLevel: "MEMBER" }) });
+    D("workspace", { findUnique: async () => ({ id: "wsP", isTeam: false }) });
+    D("workspaceMember", { findUnique: async () => null });
+    const { POST } = require("@/app/api/invites/accept/route");
+    const res = await POST(req({ token: "tok" }));
+    assert.equal(res.status, 404);
   });
 
   await check("APIs need a session", async () => {

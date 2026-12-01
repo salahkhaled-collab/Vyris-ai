@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import type { Scope } from "@/lib/ai/scope";
 
 /**
  * Who may delete a record shared with the team: its owner, or a team admin.
@@ -11,9 +11,13 @@ export function mayDelete(
   return record.ownerId === caller.id || caller.accessLevel === "ADMIN";
 }
 
-/** `mayDelete` for the signed-in user. Call only after the caller's access to the record is confirmed. */
-export async function callerMayDelete(userId: string, record: { ownerId: string }): Promise<boolean> {
-  if (record.ownerId === userId) return true;
-  const me = await prisma.user.findUnique({ where: { id: userId }, select: { accessLevel: true } });
-  return mayDelete(record, { id: userId, accessLevel: me?.accessLevel ?? null });
+/**
+ * `mayDelete` for the signed-in user, using the role from the SAME scope that
+ * confirmed they can see the record. Reading the role again separately would
+ * let a workspace switch in between turn a member into an admin.
+ */
+export async function callerMayDelete(scope: Scope, record: { ownerId: string }): Promise<boolean> {
+  if (record.ownerId === scope.userId) return true;
+  const admin = scope.role === "OWNER" || scope.role === "ADMIN";
+  return mayDelete(record, { id: scope.userId, accessLevel: admin ? "ADMIN" : "MEMBER" });
 }

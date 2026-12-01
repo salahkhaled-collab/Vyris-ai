@@ -231,8 +231,9 @@ export async function workspaceMembers(workspaceId: string) {
  * Before workspaces, a removed teammate kept their PRIVATE records (only the
  * shared ones stayed with the team). To keep that, their private records,
  * rules, promises, chats and notes move to their personal workspace. Shared
- * records stay with the team. Tasks they were assigned in other people's work
- * are unassigned. If this was their open workspace, they land in the personal one.
+ * records stay with the team, unless they were the last member, in which case
+ * those come along too. Tasks they were assigned in other people's work are
+ * unassigned. If this was their open workspace, they land in the personal one.
  */
 export async function removeFromWorkspace(workspaceId: string, userId: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
@@ -255,19 +256,24 @@ export async function removeFromWorkspace(workspaceId: string, userId: string): 
     }
     const to = { workspaceId: personal.workspaceId };
     const mine = { workspaceId, ownerId: userId };
-    const privateMine = { ...mine, teamId: null };
+    // When others stay, only private records go with the person (shared ones
+    // belong to the team). When they're the last one, nobody would be left to
+    // see the shared ones, so everything of theirs goes, made private again.
+    const othersRemain = (await tx.workspaceMember.count({ where: { workspaceId, userId: { not: userId } } })) > 0;
+    const moving = othersRemain ? { ...mine, teamId: null } : mine;
+    const moveTo = othersRemain ? to : { ...to, teamId: null };
 
     await tx.task.updateMany({
       where: { assigneeId: userId, ownerId: { not: userId }, project: { workspaceId } },
       data: { assigneeId: null },
     });
-    await tx.project.updateMany({ where: privateMine, data: to });
-    await tx.decision.updateMany({ where: privateMine, data: to });
-    await tx.objective.updateMany({ where: privateMine, data: to });
-    await tx.strategicBet.updateMany({ where: privateMine, data: to });
-    await tx.risk.updateMany({ where: privateMine, data: to });
-    await tx.contact.updateMany({ where: privateMine, data: to });
-    await tx.document.updateMany({ where: privateMine, data: to });
+    await tx.project.updateMany({ where: moving, data: moveTo });
+    await tx.decision.updateMany({ where: moving, data: moveTo });
+    await tx.objective.updateMany({ where: moving, data: moveTo });
+    await tx.strategicBet.updateMany({ where: moving, data: moveTo });
+    await tx.risk.updateMany({ where: moving, data: moveTo });
+    await tx.contact.updateMany({ where: moving, data: moveTo });
+    await tx.document.updateMany({ where: moving, data: moveTo });
     await tx.automationRule.updateMany({ where: mine, data: to });
     await tx.commitment.updateMany({ where: mine, data: to });
     await tx.aiConversation.updateMany({ where: mine, data: to });

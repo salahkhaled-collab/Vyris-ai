@@ -10,9 +10,12 @@ async function canAccessRisk(userId: string, riskId: string) {
   const risk = await prisma.risk.findUnique({ where: { id: riskId } });
   if (!risk) return { risk: null, allowed: false };
 
-  const allowed = canSeeRecord(risk, await getScope(userId));
+  const scope = await getScope(userId);
+  // Another workspace's record is reported as not found, not forbidden.
+  if (risk.workspaceId !== scope.workspaceId) return { risk: null, allowed: false, scope };
+  const allowed = canSeeRecord(risk, scope);
 
-  return { risk, allowed };
+  return { risk, allowed, scope };
 }
 
 const VALID_STATUSES = ["OPEN", "MITIGATING", "RESOLVED"];
@@ -24,7 +27,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const { risk, allowed } = await canAccessRisk(session.user.id, params.id);
+  const { risk, allowed, scope } = await canAccessRisk(session.user.id, params.id);
   if (!risk) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (!allowed) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
@@ -62,10 +65,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const { risk, allowed } = await canAccessRisk(session.user.id, params.id);
+  const { risk, allowed, scope } = await canAccessRisk(session.user.id, params.id);
   if (!risk) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (!allowed) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  if (!(await callerMayDelete(session.user.id, risk))) {
+  if (!(await callerMayDelete(scope, risk))) {
     return NextResponse.json(
       { error: "forbidden", message: "Only the person who created this, or a team admin, can delete it." },
       { status: 403 }

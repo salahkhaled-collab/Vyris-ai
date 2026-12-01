@@ -3,7 +3,7 @@
 // Switch between the workspaces you belong to, or start a new one (ADR 0001).
 // Built only from the classes the sidebar already uses, so the look is unchanged.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Check, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser, type WorkspaceMode } from "@/lib/user-context";
@@ -30,6 +30,24 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
   const [mode, setMode] = useState<WorkspaceMode>("WORK");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Close on Escape or a click/tap outside, like other menus.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [open]);
 
   async function toggle() {
     const next = !open;
@@ -91,7 +109,7 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
   }
 
   return (
-    <div className={className}>
+    <div ref={rootRef} className={className}>
       <button
         onClick={() => void toggle()}
         aria-expanded={open}

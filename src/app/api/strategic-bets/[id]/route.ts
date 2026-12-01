@@ -10,9 +10,12 @@ async function canAccessBet(userId: string, betId: string) {
   const bet = await prisma.strategicBet.findUnique({ where: { id: betId } });
   if (!bet) return { bet: null, allowed: false };
 
-  const allowed = canSeeRecord(bet, await getScope(userId));
+  const scope = await getScope(userId);
+  // Another workspace's record is reported as not found, not forbidden.
+  if (bet.workspaceId !== scope.workspaceId) return { bet: null, allowed: false, scope };
+  const allowed = canSeeRecord(bet, scope);
 
-  return { bet, allowed };
+  return { bet, allowed, scope };
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
@@ -21,7 +24,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const { bet, allowed } = await canAccessBet(session.user.id, params.id);
+  const { bet, allowed, scope } = await canAccessBet(session.user.id, params.id);
   if (!bet) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (!allowed) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
@@ -51,10 +54,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  const { bet, allowed } = await canAccessBet(session.user.id, params.id);
+  const { bet, allowed, scope } = await canAccessBet(session.user.id, params.id);
   if (!bet) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (!allowed) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  if (!(await callerMayDelete(session.user.id, bet))) {
+  if (!(await callerMayDelete(scope, bet))) {
     return NextResponse.json(
       { error: "forbidden", message: "Only the person who created this, or a team admin, can delete it." },
       { status: 403 }

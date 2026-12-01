@@ -12,7 +12,9 @@ async function canAccessKeyResult(userId: string, keyResultId: string) {
   });
   if (!kr) return { kr: null, allowed: false };
 
-  const allowed = canSeeRecord(kr.objective, await getScope(userId));
+  const scope = await getScope(userId);
+  if (kr.objective.workspaceId !== scope.workspaceId) return { kr: null, allowed: false };
+  const allowed = canSeeRecord(kr.objective, scope);
 
   return { kr, allowed };
 }

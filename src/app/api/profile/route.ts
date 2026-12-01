@@ -71,6 +71,12 @@ export async function PATCH(req: NextRequest) {
     // existing team as it is, exactly as before workspaces.
     if (body.workspaceType === "TEAM") {
       const ws = await getActiveWorkspace(session.user.id);
+      if (!ws.isTeam && ws.role !== "OWNER" && ws.role !== "ADMIN") {
+        return NextResponse.json(
+          { error: "forbidden", message: "Only the workspace owner or an admin can turn it into a team." },
+          { status: 403 }
+        );
+      }
       if (!ws.isTeam) {
         const updated = await prisma.workspace.update({
           where: { id: ws.workspaceId },

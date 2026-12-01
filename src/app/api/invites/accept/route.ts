@@ -57,8 +57,10 @@ export async function POST(req: NextRequest) {
 
   // The invite is for a team workspace. Joining ADDS it to your workspaces;
   // your other workspaces and everything in them stay as they are.
-  const workspace = await prisma.workspace.findUnique({ where: { teamId: invite.teamId }, select: { id: true } });
-  if (!workspace) {
+  const workspace = await prisma.workspace.findUnique({ where: { teamId: invite.teamId }, select: { id: true, isTeam: true } });
+  // Only a team workspace can be joined. (An old invite from a one-person team
+  // that became a personal workspace no longer leads anywhere.)
+  if (!workspace || !workspace.isTeam) {
     return NextResponse.json(
       { error: "not_found", message: "This team no longer exists." },
       { status: 404 }

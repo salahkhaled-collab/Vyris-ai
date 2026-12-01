@@ -550,12 +550,18 @@ export async function runTool(
     case "search_contacts": {
       const query = (input.query as string) ?? "";
       return prisma.contact.findMany({
+        // The search terms go inside AND: a second top-level OR would replace
+        // the scope's "mine or shared" OR and expose teammates' private contacts.
         where: {
           ...where,
-          OR: [
-            { name: { contains: query, mode: "insensitive" } },
-            { company: { contains: query, mode: "insensitive" } },
-            { tag: { contains: query, mode: "insensitive" } },
+          AND: [
+            {
+              OR: [
+                { name: { contains: query, mode: "insensitive" } },
+                { company: { contains: query, mode: "insensitive" } },
+                { tag: { contains: query, mode: "insensitive" } },
+              ],
+            },
           ],
         },
         select: { id: true, name: true, email: true, company: true, role: true, tag: true },

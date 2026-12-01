@@ -42,14 +42,40 @@ const defaultProfile: UserProfile = {
 
 const UserContext = createContext<UserContextValue | null>(null);
 
+/** Browser hint of the last open workspace (name and mode only; no data). */
+const WORKSPACE_HINT_KEY = "vyris.workspace";
+
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const { status } = useSession();
   const [profile, setProfile] = useState<UserProfile>(defaultProfile);
+
+  // Show the last workspace's menu straight away instead of the Work menu
+  // while the profile loads. It's only a hint; the server's answer replaces it.
+  useEffect(() => {
+    try {
+      const cached = JSON.parse(localStorage.getItem(WORKSPACE_HINT_KEY) ?? "null");
+      if (cached && typeof cached.name === "string" && (cached.mode === "WORK" || cached.mode === "STUDENT")) {
+        setProfile((p) => (p.workspace ? p : { ...p, workspace: cached }));
+      }
+    } catch {
+      // storage unavailable: just load normally
+    }
+  }, []);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (status !== "authenticated") {
-      setProfile(defaultProfile);
+      if (status === "loading") {
+        // Keep the workspace hint while the session loads.
+        setProfile((p) => ({ ...defaultProfile, workspace: p.workspace }));
+      } else {
+        setProfile(defaultProfile);
+        try {
+          localStorage.removeItem(WORKSPACE_HINT_KEY);
+        } catch {
+          // storage unavailable
+        }
+      }
       setLoading(status === "loading");
       return;
     }
@@ -67,6 +93,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
           dashboardLayout: data.dashboardLayout ?? [],
           workspace: data.workspace ?? null,
         });
+        try {
+          if (data.workspace) localStorage.setItem(WORKSPACE_HINT_KEY, JSON.stringify(data.workspace));
+        } catch {
+          // storage unavailable
+        }
         // Remember the browser's time zone, so daily numbers use the user's own day.
         try {
           const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;

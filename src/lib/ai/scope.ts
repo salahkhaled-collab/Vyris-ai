@@ -11,6 +11,8 @@ export type Scope = {
   workspaceId: string;
   /** The workspace's team when it is a team workspace; null when personal. */
   teamId: string | null;
+  /** The caller's role in this workspace, from the same lookup as the rest of the scope. */
+  role?: "OWNER" | "ADMIN" | "MEMBER";
 };
 
 /**
