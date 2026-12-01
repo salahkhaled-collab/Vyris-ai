@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
-import { getGoogleAccessToken } from "@/lib/google-token";
-import { extractBody, getHeader, type GmailHeader } from "@/lib/gmail";
+import { GoogleReconnectNeeded, googleConnectMessage, withGoogleToken } from "@/lib/google-token";
+import { GmailError, extractBody, getHeader, type GmailHeader } from "@/lib/gmail";
 export const dynamic = "force-dynamic";
 
 export async function GET(
@@ -11,7 +11,6 @@ export async function GET(
 ) {
   const { id } = await params;
   const session = await getServerSession(authOptions);
-
   if (!session?.user?.id) {
     return NextResponse.json(
       { error: "not_authenticated", message: "Sign in with Google to view this email." },
@@ -19,32 +18,27 @@ export async function GET(
     );
   }
 
-  const { accessToken, error } = await getGoogleAccessToken(session.user.id, "gmail");
-
-  if (!accessToken) {
-    const message =
-      error === "no_refresh_token" || error === "refresh_failed"
-        ? "Your Google connection expired. Click Connect to reconnect."
-        : "Connect Gmail to view this email.";
-    return NextResponse.json({ error: error ?? "not_authenticated", message }, { status: 401 });
-  }
-
   try {
-    const res = await fetch(
-      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`,
-      { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
-    );
-
-    if (!res.ok) {
-      const body = await res.text();
-      console.error("Gmail get error:", res.status, body);
+    // Refreshes and retries once if Google rejects the token.
+    const result = await withGoogleToken(session.user.id, "gmail", async (accessToken) => {
+      const res = await fetch(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`,
+        { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
+      );
+      if (!res.ok) {
+        console.error("Gmail get error:", res.status, await res.text().catch(() => ""));
+        throw new GmailError(res.status, "Could not load this email.");
+      }
+      return res.json();
+    });
+    if ("error" in result) {
       return NextResponse.json(
-        { error: "gmail_api_error", message: "Could not load this email." },
-        { status: 502 }
+        { error: result.error, message: googleConnectMessage(result.error, "view this email") },
+        { status: 401 }
       );
     }
 
-    const data = await res.json();
+    const data = result.value;
     const headers = data.payload?.headers as GmailHeader[] | undefined;
     const { html, text } = extractBody(data.payload);
 
@@ -58,6 +52,12 @@ export async function GET(
       bodyText: text,
     });
   } catch (err) {
+    if (err instanceof GoogleReconnectNeeded) {
+      return NextResponse.json({ error: "reconnect", message: err.message }, { status: 401 });
+    }
+    if (err instanceof GmailError) {
+      return NextResponse.json({ error: "gmail_api_error", message: "Could not load this email." }, { status: 502 });
+    }
     console.error("Failed to fetch email body:", err);
     return NextResponse.json(
       { error: "fetch_failed", message: "Could not reach Gmail." },

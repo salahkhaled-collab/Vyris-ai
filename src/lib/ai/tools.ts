@@ -9,7 +9,7 @@ import { loadAttention } from "@/lib/attention-server";
 import { loadRiskSignals } from "@/lib/risk-signals-server";
 import { afterTaskStatusChange } from "@/lib/automation/engine";
 import { TRIGGERS, describeRule, isTriggerKey, parseAction } from "@/lib/automation/rules";
-import { getGoogleAccessToken } from "@/lib/google-token";
+import { getGoogleAccessToken, GoogleReconnectNeeded, googleConnectMessage, withGoogleToken } from "@/lib/google-token";
 import { searchMessages } from "@/lib/gmail";
 import { MAX_OPEN, isOverdue, sortCommitments, validateCommitment } from "@/lib/commitments";
 import { safeTimeZone } from "@/lib/calendar";
@@ -832,11 +832,20 @@ export async function runTool(
     case "get_recent_emails": {
       const max = Math.min(Math.max(Math.round(Number(input.max) || 8), 1), 10);
       const query = s(input.query).slice(0, 200) || "in:inbox";
-      const token = await getGoogleAccessToken(scope.userId, "gmail");
-      if (!token.accessToken) {
-        return { ok: false, error: "Gmail isn't connected. Tell the user to connect it from the Inbox page." };
+      let found;
+      try {
+        // Refreshes and retries once if Google rejects the token.
+        const result = await withGoogleToken(scope.userId, "gmail", (accessToken) => searchMessages(accessToken, query, max));
+        if ("error" in result) {
+          return { ok: false, error: "Gmail isn't connected. Tell the user to connect it from the Inbox page." };
+        }
+        found = result.value;
+      } catch (err) {
+        if (err instanceof GoogleReconnectNeeded) {
+          return { ok: false, error: "The Gmail connection stopped working. Tell the user to reconnect it from the Inbox page." };
+        }
+        throw err;
       }
-      const found = await searchMessages(token.accessToken, query, max);
       return {
         ok: true,
         emails: found.map((m) => ({

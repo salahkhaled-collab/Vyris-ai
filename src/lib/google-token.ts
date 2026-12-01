@@ -83,3 +83,74 @@ export async function getGoogleAccessToken(
     return { accessToken: null, error: "refresh_failed" };
   }
 }
+
+/** A Google API call failed because Google rejected the connection; the user must reconnect. */
+export class GoogleReconnectNeeded extends Error {
+  constructor() {
+    super("Your Google connection stopped working. Click Connect to reconnect.");
+  }
+}
+
+export type GoogleTokenError = "no_account" | "missing_scope" | "no_refresh_token" | "refresh_failed";
+
+function isUnauthorized(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { status?: unknown }).status === 401;
+}
+
+/**
+ * Forget a dead Google connection's Gmail/Calendar scopes, so every screen shows
+ * Connect and background jobs skip this user instead of failing every day.
+ * Sign-in itself keeps working (it only needs the base scopes).
+ */
+export async function markGoogleConnectionBroken(userId: string): Promise<void> {
+  await prisma.account
+    .updateMany({
+      where: { userId, provider: "google" },
+      data: { scope: BASE_GOOGLE_SCOPES.join(" "), access_token: null },
+    })
+    .catch((e: unknown) => console.error("[google] could not mark connection broken:", e));
+}
+
+/**
+ * Run Google API work with the user's token. When Google rejects a token that
+ * looked valid (401: revoked, password changed, access removed), refresh once
+ * and retry. If it's still rejected, mark the connection broken and throw
+ * GoogleReconnectNeeded. `run` must throw an error with `status: 401` on a
+ * rejected token (GmailError does).
+ *
+ * Returns `{ error }` when there's no usable token at all (never connected,
+ * feature not granted, or refresh failed), so callers can say "Connect".
+ */
+export async function withGoogleToken<T>(
+  userId: string,
+  need: GoogleNeed,
+  run: (accessToken: string) => Promise<T>
+): Promise<{ value: T } | { error: GoogleTokenError }> {
+  const first = await getGoogleAccessToken(userId, need);
+  if (!first.accessToken) return { error: first.error ?? "no_account" };
+  try {
+    return { value: await run(first.accessToken) };
+  } catch (err) {
+    if (!isUnauthorized(err)) throw err;
+  }
+  const retry = await getGoogleAccessToken(userId, need, { forceRefresh: true });
+  if (!retry.accessToken) {
+    // The refresh failed for good (an invalid_grant already cleared the scopes).
+    await markGoogleConnectionBroken(userId);
+    throw new GoogleReconnectNeeded();
+  }
+  try {
+    return { value: await run(retry.accessToken) };
+  } catch (err) {
+    if (!isUnauthorized(err)) throw err;
+    await markGoogleConnectionBroken(userId);
+    throw new GoogleReconnectNeeded();
+  }
+}
+
+/** The message to show for a missing/broken Google connection. */
+export function googleConnectMessage(error: GoogleTokenError | "reconnect", what: string): string {
+  return error === "reconnect" || error === "no_refresh_token" || error === "refresh_failed"
+    ? "Your Google connection stopped working. Click Connect to reconnect."
+    : `Connect Gmail to ${what}.`;
+}

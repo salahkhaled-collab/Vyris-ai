@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
-import { getGoogleAccessToken } from "@/lib/google-token";
+import { GoogleReconnectNeeded, googleConnectMessage, withGoogleToken } from "@/lib/google-token";
 import { completeWithPythonLlm, pythonLlmConfigured } from "@/lib/ai/python-client";
 import { listNotes } from "@/lib/ai/context";
 import { getScope } from "@/lib/task-access";
 import { prisma } from "@/lib/prisma";
 import { safeTimeZone } from "@/lib/calendar";
-import { GmailError, getMailboxAddress, getThreadForMessage, parseRecipient } from "@/lib/gmail";
+import { GmailError, getMailboxAddressStrict, getThreadForMessage, parseRecipient } from "@/lib/gmail";
 import {
   parseThreadSummary,
   rateLimitMessage,
@@ -38,14 +38,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid_message" }, { status: 400 });
   }
 
-  const { accessToken } = await getGoogleAccessToken(session.user.id, "gmail");
-  if (!accessToken) return NextResponse.json({ error: "no_gmail", message: "Connect Gmail first." }, { status: 401 });
-
   try {
-    const [thread, mailbox] = await Promise.all([
-      getThreadForMessage(accessToken, messageId),
-      getMailboxAddress(accessToken),
-    ]);
+    // Refreshes and retries once if Google rejects the token.
+    const gmail = await withGoogleToken(session.user.id, "gmail", (accessToken) =>
+      Promise.all([getThreadForMessage(accessToken, messageId), getMailboxAddressStrict(accessToken)])
+    );
+    if ("error" in gmail) {
+      return NextResponse.json({ error: "no_gmail", message: googleConnectMessage(gmail.error, "summarise emails") }, { status: 401 });
+    }
+    const [thread, mailbox] = gmail.value;
     // "Me" is the connected Gmail address (it can differ from the Vyris login).
     const myEmail = mailbox ?? session.user.email?.toLowerCase() ?? null;
     const isMe = (from: string) => {
@@ -106,6 +107,9 @@ export async function POST(req: NextRequest) {
         : null,
     });
   } catch (err: unknown) {
+    if (err instanceof GoogleReconnectNeeded) {
+      return NextResponse.json({ error: "reconnect", message: err.message }, { status: 401 });
+    }
     const wait = rateLimitWait(err);
     if (wait !== null) {
       return NextResponse.json({ error: "rate_limited", message: rateLimitMessage(wait), retryAfter: wait }, { status: 429 });

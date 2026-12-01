@@ -7,8 +7,8 @@ import { scopeFilter } from "@/lib/ai/scope";
 import { getScope } from "@/lib/task-access";
 import { loadAttention } from "@/lib/attention-server";
 import { loadRiskSignals } from "@/lib/risk-signals-server";
-import { getGoogleAccessToken } from "@/lib/google-token";
-import { findUnansweredThreads, getMailboxAddress } from "@/lib/gmail";
+import { getGoogleAccessToken, GoogleReconnectNeeded, withGoogleToken } from "@/lib/google-token";
+import { findUnansweredThreads, getMailboxAddressStrict } from "@/lib/gmail";
 import { calendarWindow, safeTimeZone } from "@/lib/calendar";
 import { companyHint, matchProjects } from "@/lib/meeting-brief";
 import { buildBrief, type BriefMeeting, type MorningBrief } from "@/lib/morning-brief";
@@ -81,13 +81,18 @@ export type InboxStatus = "ok" | "not_connected" | "failed" | "not_checked";
 
 export async function unansweredFor(userId: string, now: Date): Promise<{ list: Unanswered[] | null; status: InboxStatus }> {
   try {
-    const { accessToken } = await getGoogleAccessToken(userId, "gmail");
-    if (!accessToken) return { list: null, status: "not_connected" };
-    const me = await getMailboxAddress(accessToken);
-    if (!me) return { list: null, status: "failed" };
-    const list = await withTimeout(findUnansweredThreads(accessToken, me, now), GOOGLE_TIMEOUT_MS);
-    return list ? { list, status: "ok" } : { list: null, status: "failed" };
+    // A rejected token is refreshed and retried once; if Google still says no,
+    // the connection is marked broken and this reads as "not connected" (the
+    // card then offers Connect) instead of failing again every morning.
+    const result = await withGoogleToken(userId, "gmail", async (accessToken) => {
+      const me = await getMailboxAddressStrict(accessToken);
+      if (!me) return null;
+      return withTimeout(findUnansweredThreads(accessToken, me, now), GOOGLE_TIMEOUT_MS);
+    });
+    if ("error" in result) return { list: null, status: "not_connected" };
+    return result.value ? { list: result.value, status: "ok" } : { list: null, status: "failed" };
   } catch (err) {
+    if (err instanceof GoogleReconnectNeeded) return { list: null, status: "not_connected" };
     console.error("[brief] unanswered-email check failed:", err);
     return { list: null, status: "failed" };
   }
