@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
-import { GoogleReconnectNeeded, googleConnectMessage, withGoogleToken } from "@/lib/google-token";
+import { GoogleReconnectNeeded } from "@/lib/google-token";
+import { OutlookReconnectNeeded } from "@/lib/microsoft";
+import { readInboxAndMailbox } from "@/lib/mail-source";
 import { completeWithPythonLlm, pythonLlmConfigured } from "@/lib/ai/python-client";
 import { scopeFilter } from "@/lib/ai/scope";
 import { getScope } from "@/lib/task-access";
@@ -40,11 +42,10 @@ export async function POST(req: NextRequest) {
 
   try {
     // Refreshes and retries once if Google rejects the token.
-    const gmail = await withGoogleToken(session.user.id, "gmail", (accessToken) =>
-      Promise.all([listInbox(accessToken, 15), getMailboxAddressStrict(accessToken)])
-    );
+    // Gmail or Outlook, whichever is connected.
+    const gmail = await readInboxAndMailbox(session.user.id, 15, "sort your inbox");
     if ("error" in gmail) {
-      return NextResponse.json({ error: "no_gmail", message: googleConnectMessage(gmail.error, "sort your inbox") }, { status: 401 });
+      return NextResponse.json({ error: "no_gmail", message: gmail.message }, { status: 401 });
     }
     const scope = await getScope(session.user.id);
     const [[inbox, mailbox], projects, user, contacts] = await Promise.all([
@@ -130,7 +131,7 @@ export async function POST(req: NextRequest) {
       notice,
     });
   } catch (err: unknown) {
-    if (err instanceof GoogleReconnectNeeded) {
+    if (err instanceof GoogleReconnectNeeded || err instanceof OutlookReconnectNeeded) {
       return NextResponse.json({ error: "reconnect", message: err.message }, { status: 401 });
     }
     // Only Gmail or the database can fail here now; the AI never does.

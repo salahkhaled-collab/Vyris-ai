@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
-import { GoogleReconnectNeeded, googleConnectMessage, withGoogleToken } from "@/lib/google-token";
+import { GoogleReconnectNeeded } from "@/lib/google-token";
+import { OutlookReconnectNeeded } from "@/lib/microsoft";
+import { readThreadAndMailbox } from "@/lib/mail-source";
 import { completeWithPythonLlm, pythonLlmConfigured } from "@/lib/ai/python-client";
 import { listNotes } from "@/lib/ai/context";
 import { getScope } from "@/lib/task-access";
@@ -40,11 +42,10 @@ export async function POST(req: NextRequest) {
 
   try {
     // Refreshes and retries once if Google rejects the token.
-    const gmail = await withGoogleToken(session.user.id, "gmail", (accessToken) =>
-      Promise.all([getThreadForMessage(accessToken, messageId), getMailboxAddressStrict(accessToken)])
-    );
+    // Gmail or Outlook, whichever is connected.
+    const gmail = await readThreadAndMailbox(session.user.id, messageId, "summarise emails");
     if ("error" in gmail) {
-      return NextResponse.json({ error: "no_gmail", message: googleConnectMessage(gmail.error, "summarise emails") }, { status: 401 });
+      return NextResponse.json({ error: "no_gmail", message: gmail.message }, { status: 401 });
     }
     const [thread, mailbox] = gmail.value;
     // "Me" is the connected Gmail address (it can differ from the Vyris login).
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
         : null,
     });
   } catch (err: unknown) {
-    if (err instanceof GoogleReconnectNeeded) {
+    if (err instanceof GoogleReconnectNeeded || err instanceof OutlookReconnectNeeded) {
       return NextResponse.json({ error: "reconnect", message: err.message }, { status: 401 });
     }
     const wait = rateLimitWait(err);

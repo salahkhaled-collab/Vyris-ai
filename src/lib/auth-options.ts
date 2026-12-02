@@ -1,11 +1,14 @@
 import { type NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
+import AzureADProvider from "next-auth/providers/azure-ad";
+import type { Adapter, AdapterAccount } from "next-auth/adapters";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { getActiveWorkspace } from "@/lib/workspace";
 import { BASE_GOOGLE_SCOPES, shouldReplaceGrant } from "@/lib/google-scopes";
+import { OUTLOOK_PROVIDER, OUTLOOK_SCOPES, isOutlookConfigured, outlookTenant } from "@/lib/microsoft";
 import { clientIp, consume, resetLimit, MINUTE } from "@/lib/rate-limit";
 
 const LOGIN_FAILURES_ALLOWED = 10;
@@ -14,8 +17,40 @@ const LOGIN_WINDOW_MS = 15 * MINUTE;
 /** bcrypt hash of a random string, compared when an account has no password. */
 const DUMMY_HASH = "$2b$10$Z9XIXdCTxQgJm4FDEm7RKe.1.m.3IcpG10nJFE5kp787u8XrxIOGC";
 
+/** Columns the Account table has. Microsoft also sends ext_expires_in, which would make saving fail. */
+const ACCOUNT_FIELDS = [
+  "userId", "type", "provider", "providerAccountId", "refresh_token", "access_token", "expires_at",
+  "refresh_token_expires_in", "token_type", "scope", "id_token", "session_state",
+] as const;
+
+function prismaAdapter(): Adapter {
+  const base = PrismaAdapter(prisma) as Adapter;
+  return {
+    ...base,
+    linkAccount: (account: AdapterAccount) => {
+      const clean = Object.fromEntries(
+        ACCOUNT_FIELDS.filter((k) => account[k] !== undefined).map((k) => [k, account[k]])
+      ) as AdapterAccount;
+      return base.linkAccount!(clean);
+    },
+  };
+}
+
+/** "Connect Outlook" (Microsoft 365 and Outlook.com). Only on once its keys are set. */
+const outlookProviders = isOutlookConfigured()
+  ? [
+      AzureADProvider({
+        clientId: process.env.AZURE_AD_CLIENT_ID as string,
+        clientSecret: process.env.AZURE_AD_CLIENT_SECRET as string,
+        tenantId: outlookTenant(),
+        allowDangerousEmailAccountLinking: false,
+        authorization: { params: { scope: OUTLOOK_SCOPES.join(" ") } },
+      }),
+    ]
+  : [];
+
 export const authOptions: NextAuthOptions = {
-  adapter: PrismaAdapter(prisma),
+  adapter: prismaAdapter(),
 
   events: {
     async createUser({ user }) {
@@ -43,6 +78,8 @@ export const authOptions: NextAuthOptions = {
         },
       },
     }),
+
+    ...outlookProviders,
 
     CredentialsProvider({
       name: "credentials",
@@ -131,6 +168,21 @@ export const authOptions: NextAuthOptions = {
             },
           });
         }
+      }
+
+      // Reconnecting Outlook: store the fresh tokens and scopes.
+      if (account?.provider === OUTLOOK_PROVIDER && account.access_token) {
+        await prisma.account.updateMany({
+          where: { provider: OUTLOOK_PROVIDER, providerAccountId: account.providerAccountId },
+          data: {
+            access_token: account.access_token,
+            refresh_token: account.refresh_token ?? undefined,
+            expires_at: account.expires_at,
+            token_type: account.token_type,
+            scope: account.scope,
+            id_token: account.id_token,
+          },
+        });
       }
 
       return true;

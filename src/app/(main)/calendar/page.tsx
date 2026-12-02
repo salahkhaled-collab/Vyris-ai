@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { connectGoogle } from "@/lib/google-connect";
+import { connectOutlook } from "@/lib/outlook-connect";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ export default function CalendarPage() {
   const [events, setEvents] = useState<CalEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [outlookAvailable, setOutlookAvailable] = useState(false);
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -56,6 +58,7 @@ export default function CalendarPage() {
         const data = await res.json();
         if (!res.ok) {
           setError(data.message ?? "Could not load your calendar.");
+          setOutlookAvailable(Boolean(data.outlookAvailable));
         } else {
           setEvents(data.events);
           setError(null);
@@ -239,8 +242,16 @@ export default function CalendarPage() {
               <Panel className="p-6 text-sm text-muted">
                 {error}{" "}
                 <button onClick={() => connectGoogle("calendar")} className="text-brass underline">
-                  Connect
+                  {outlookAvailable ? "Connect Google" : "Connect"}
                 </button>
+                {outlookAvailable && (
+                  <>
+                    {" or "}
+                    <button onClick={() => connectOutlook()} className="text-brass underline">
+                      Connect Outlook
+                    </button>
+                  </>
+                )}
               </Panel>
             )}
 
