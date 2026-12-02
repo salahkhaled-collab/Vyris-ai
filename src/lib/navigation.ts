@@ -99,9 +99,9 @@ export const studentNavigation: NavGroup[] = [
     label: "Study",
     items: [
       { label: "Study", href: "/study", icon: GraduationCap },
-      { label: "Projects", href: "/projects", icon: FolderKanban },
+      { label: "Group projects", href: "/projects", icon: FolderKanban },
       { label: "Calendar", href: "/calendar", icon: Calendar },
-      { label: "Documents", href: "/documents", icon: FileText },
+      { label: "Notes", href: "/documents", icon: FileText },
       { label: "AI assistant", href: "/automation", icon: Bot },
     ],
   },

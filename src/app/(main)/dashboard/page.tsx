@@ -24,7 +24,7 @@ import { RisksCard } from "@/components/dashboard/RisksCard";
 import { ProjectsCard } from "@/components/dashboard/ProjectsCard";
 import { GetStartedCard } from "@/components/dashboard/GetStartedCard";
 import { CommitmentsCard } from "@/components/dashboard/CommitmentsCard";
-import { DeadlinesCard } from "@/components/dashboard/DeadlinesCard";
+import { StudentHome } from "@/components/study/StudentHome";
 import { TodayView, useGreeting } from "@/components/dashboard/TodayView";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { computeProgress } from "@/lib/okr";
@@ -227,9 +227,14 @@ function SortableWidget({
 
 // ── Page ─────────────────────────────────────────────────────────────────
 
+/** Home: a Student workspace gets its own study home; Work keeps the original dashboard. */
 export default function DashboardPage() {
-  const { dashboardLayout, setDashboardLayout, loading, workspace } = useUser();
-  const student = workspace?.mode === "STUDENT";
+  const { workspace } = useUser();
+  return workspace?.mode === "STUDENT" ? <StudentHome /> : <WorkDashboard />;
+}
+
+function WorkDashboard() {
+  const { dashboardLayout, setDashboardLayout, loading } = useUser();
   const [order, setOrder] = useState<string[]>(DEFAULT_ORDER);
   const [hidden, setHidden] = useState<string[]>([]);
   const [editing, setEditing] = useState(false);
@@ -307,7 +312,6 @@ export default function DashboardPage() {
     // Phones get the Today screen: the brief, the next meeting, who's waiting.
     return (
       <main className="flex-1 overflow-y-auto scroll-thin px-4 pt-4 space-y-4">
-        {student && <DeadlinesCard />}
         <TodayView variant="phone">
           <GetStartedCard />
         </TodayView>
@@ -328,7 +332,6 @@ export default function DashboardPage() {
       />
 
       <main className="flex-1 overflow-y-auto scroll-thin px-6 lg:px-10 py-6">
-        {student && <DeadlinesCard className="mb-4" />}
         <TodayView variant="desktop" below={<CommitmentsCard />}>
           <GetStartedCard />
         </TodayView>
