@@ -157,19 +157,23 @@ export default function PrivacyPolicyPage() {
 
               <h3 className="font-medium text-base text-ink-text mt-6">Microsoft (Outlook) account data</h3>
               <p>
-                If you choose Connect Outlook, Vyris asks Microsoft for read-only access, shown
-                on Microsoft&apos;s screen: your basic profile (User.Read), your email
-                (Mail.Read) to show your inbox, open a message, and summarise or sort it when
-                you ask, and your calendar (Calendars.Read) to show your schedule and prepare
-                you for meetings. Vyris cannot send, change or delete Outlook email or events.
+                Outlook can only be connected to a Vyris account you are already signed in to;
+                it can&apos;t be used to create an account or to sign in. If you choose Connect
+                Outlook, Vyris asks Microsoft for read-only access, shown on Microsoft&apos;s
+                screen: your basic profile (User.Read), your email (Mail.Read) to show your
+                inbox, open a message, and summarise or sort it, and your calendar
+                (Calendars.Read) to show your schedule. Vyris cannot send, change or delete
+                Outlook email or events.
               </p>
               <p className="mt-4">
-                As with Google, email and calendar content is read from Microsoft when you use a
-                feature and is not kept. We store the access and refresh tokens for your
-                Microsoft connection so the features keep working; they are deleted when you
-                delete your account. When you ask the assistant about an email, the text needed
-                for that request is sent to Groq, as described above, and is not used to train
-                AI models.
+                As with Google, the content of your email and calendar is read from Microsoft
+                when you use a feature; we do not keep a copy of it. We do store the access and
+                refresh tokens for your Microsoft connection, the sign-in token Microsoft returns
+                with them (which contains your name and email address), and, if you track a
+                promise from an email, the promise text and the conversation id. These are
+                deleted when you delete your account. When you sort or summarise your inbox or
+                ask the assistant about an email, the text needed for that request is sent to
+                Groq, as described above, and is not used to train AI models.
               </p>
 
               <h3 className="font-medium text-base text-ink-text mt-6">Content you create</h3>

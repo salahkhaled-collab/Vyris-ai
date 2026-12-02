@@ -9,6 +9,14 @@ import { loadAttention } from "@/lib/attention-server";
 import { loadRiskSignals } from "@/lib/risk-signals-server";
 import { getGoogleAccessToken, GoogleReconnectNeeded, withGoogleToken } from "@/lib/google-token";
 import { findUnansweredThreads, getMailboxAddressStrict } from "@/lib/gmail";
+import {
+  GRAPH_TIMEOUT_MS,
+  OutlookReconnectNeeded,
+  findOutlookUnansweredThreads,
+  getOutlookMailboxAddress,
+  mailSourceFor,
+  withMicrosoftToken,
+} from "@/lib/microsoft";
 import { calendarWindow, safeTimeZone } from "@/lib/calendar";
 import { companyHint, matchProjects } from "@/lib/meeting-brief";
 import { buildBrief, type BriefMeeting, type MorningBrief } from "@/lib/morning-brief";
@@ -76,11 +84,22 @@ export async function todaysMeetings(
     });
 }
 
-/** Emails waiting on the user's reply, or null if Gmail isn't connected or fails. */
+/** Emails waiting on the user's reply, or null if Gmail/Outlook isn't connected or fails. */
 export type InboxStatus = "ok" | "not_connected" | "failed" | "not_checked";
 
 export async function unansweredFor(userId: string, now: Date): Promise<{ list: Unanswered[] | null; status: InboxStatus }> {
   try {
+    // Outlook only when the user reads mail there (Gmail wins if both are
+    // connected; with Outlook off this is always "gmail", with no query).
+    if ((await mailSourceFor(userId)) === "outlook") {
+      const result = await withMicrosoftToken(userId, "mail", async (accessToken) => {
+        const me = await getOutlookMailboxAddress(accessToken);
+        if (!me) return null;
+        return withTimeout(findOutlookUnansweredThreads(accessToken, me, now), GRAPH_TIMEOUT_MS);
+      });
+      if ("error" in result) return { list: null, status: "not_connected" };
+      return result.value ? { list: result.value, status: "ok" } : { list: null, status: "failed" };
+    }
     // A rejected token is refreshed and retried once; if Google still says no,
     // the connection is marked broken and this reads as "not connected" (the
     // card then offers Connect) instead of failing again every morning.
@@ -92,7 +111,7 @@ export async function unansweredFor(userId: string, now: Date): Promise<{ list: 
     if ("error" in result) return { list: null, status: "not_connected" };
     return result.value ? { list: result.value, status: "ok" } : { list: null, status: "failed" };
   } catch (err) {
-    if (err instanceof GoogleReconnectNeeded) return { list: null, status: "not_connected" };
+    if (err instanceof GoogleReconnectNeeded || err instanceof OutlookReconnectNeeded) return { list: null, status: "not_connected" };
     console.error("[brief] unanswered-email check failed:", err);
     return { list: null, status: "failed" };
   }

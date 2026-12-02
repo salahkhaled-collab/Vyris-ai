@@ -11,6 +11,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { stripQuoted, type GmailThread, type InboxMessage } from "@/lib/gmail";
+import { MAX_DAYS_WAITING, MIN_DAYS_WAITING, pickUnanswered, type ThreadLastMessage, type Unanswered } from "@/lib/unanswered";
 
 /** Same per-message cap as Gmail threads, so summaries cost the same. */
 const MAX_THREAD_MESSAGE_CHARS = 4000;
@@ -32,7 +33,7 @@ export type OutlookNeed = "mail" | "calendar";
 const NEED_SCOPE: Record<OutlookNeed, string> = { mail: "mail.read", calendar: "calendars.read" };
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
-const GRAPH_TIMEOUT_MS = 15_000;
+export const GRAPH_TIMEOUT_MS = 15_000;
 
 export function isOutlookConfigured(): boolean {
   return Boolean(process.env.AZURE_AD_CLIENT_ID && process.env.AZURE_AD_CLIENT_SECRET);
@@ -117,7 +118,11 @@ export async function getMicrosoftAccessToken(
     return { accessToken: refreshed.access_token };
   } catch (err) {
     console.error("[outlook] token refresh failed:", (err as { error?: string })?.error ?? err);
-    if ((err as { error?: unknown } | null)?.error === "invalid_grant") {
+    // invalid_grant: revoked or expired. interaction_required / consent_required:
+    // Microsoft needs the user to sign in or consent again. Either way, only
+    // reconnecting helps, so stop retrying and ask for it.
+    const code = (err as { error?: unknown } | null)?.error;
+    if (code === "invalid_grant" || code === "interaction_required" || code === "consent_required") {
       await markOutlookConnectionBroken(userId);
       return { accessToken: null, error: "missing_scope" };
     }
@@ -203,9 +208,10 @@ export function toInboxMessageFromGraph(m: GraphMessage): InboxMessage {
     snippet: m.bodyPreview ?? "",
     unread: m.isRead === false,
     timestamp: m.receivedDateTime ?? new Date(0).toISOString(),
-    // Outlook's "Other" tab is its version of Gmail's Promotions: a low-priority
-    // signal for the built-in sorting rules.
-    labels: m.inferenceClassification === "other" ? ["CATEGORY_PROMOTIONS"] : [],
+    // Outlook's "Other" tab mixes newsletters with first-time human senders, so
+    // it maps to Gmail's gentler Updates signal, not Promotions (which would
+    // mark everything there low priority).
+    labels: m.inferenceClassification === "other" ? ["CATEGORY_UPDATES"] : [],
     bulk: false,
   };
 }
@@ -402,4 +408,226 @@ export async function getOutlookThreadForMessage(token: string, messageId: strin
       text: stripQuoted(m.body?.content ?? "").slice(0, MAX_THREAD_MESSAGE_CHARS),
     }));
   return { threadId: cid || messageId, subject: msg.subject?.trim() || "(No subject)", messages };
+}
+
+// ── Waiting on a reply (morning brief) ──────────────────────────────────────
+
+export interface OutlookInboxHit {
+  conversationId?: string;
+  subject?: string | null;
+  receivedDateTime?: string;
+  from?: GraphAddress;
+  inferenceClassification?: "focused" | "other";
+}
+
+export interface OutlookSentHit {
+  conversationId?: string;
+  sentDateTime?: string;
+}
+
+const DAY_MS = 86_400_000;
+
+/** Graph $filter dates: plain UTC ISO without milliseconds. */
+function graphDate(d: Date): string {
+  return d.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+/**
+ * Pure part of findOutlookUnansweredThreads. Picks conversations the way the
+ * Gmail search does (an inbox message from someone else, not in Outlook's
+ * "Other" tab, which is its Promotions, between 2 and 14 days old; most recent
+ * first; at most `max`) and returns each one's newest message. A sent reply
+ * newer than their last message makes that newest message "from me", so
+ * pickUnanswered drops the conversation.
+ */
+export function outlookLastMessages(
+  inbox: OutlookInboxHit[],
+  sent: OutlookSentHit[],
+  myAddress: string,
+  now: Date,
+  max = 10
+): ThreadLastMessage[] {
+  const me = myAddress.toLowerCase();
+  const oldestAllowed = now.getTime() - MAX_DAYS_WAITING * DAY_MS;
+  const newestAllowed = now.getTime() - MIN_DAYS_WAITING * DAY_MS;
+  const newestIn = new Map<string, { from: string; at: number }>();
+  const firstSubject = new Map<string, { subject: string; at: number }>();
+  const candidates = new Map<string, number>();
+
+  for (const m of inbox) {
+    const cid = m.conversationId;
+    const at = m.receivedDateTime ? new Date(m.receivedDateTime).getTime() : NaN;
+    if (!cid || Number.isNaN(at)) continue;
+    const { from, fromEmail } = displayFrom(m.from);
+    const prev = newestIn.get(cid);
+    if (!prev || prev.at < at) newestIn.set(cid, { from, at });
+    const subj = firstSubject.get(cid);
+    if (!subj || subj.at > at) firstSubject.set(cid, { subject: m.subject?.trim() ?? "", at });
+    const theirs = fromEmail !== me && m.inferenceClassification !== "other";
+    if (theirs && at >= oldestAllowed && at <= newestAllowed) candidates.set(cid, Math.max(candidates.get(cid) ?? 0, at));
+  }
+
+  const lastSent = new Map<string, number>();
+  for (const s of sent) {
+    const at = s.sentDateTime ? new Date(s.sentDateTime).getTime() : NaN;
+    if (!s.conversationId || Number.isNaN(at)) continue;
+    lastSent.set(s.conversationId, Math.max(lastSent.get(s.conversationId) ?? 0, at));
+  }
+
+  return Array.from(candidates.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, max)
+    .map(([cid]) => {
+      const got = newestIn.get(cid) as { from: string; at: number };
+      const mine = lastSent.get(cid);
+      const replied = mine !== undefined && mine > got.at;
+      return {
+        threadId: cid,
+        from: replied ? me : got.from,
+        subject: firstSubject.get(cid)?.subject ?? "",
+        at: new Date(replied ? (mine as number) : got.at),
+      };
+    });
+}
+
+/**
+ * Outlook version of gmail.findUnansweredThreads: the same Unanswered rows by
+ * the same rules (lib/unanswered). Two Graph calls, in parallel: the last 14
+ * days of the inbox and of Sent Items. A rejected token (401) throws a
+ * GraphError so withMicrosoftToken can refresh and retry.
+ */
+export async function findOutlookUnansweredThreads(token: string, myAddress: string, now: Date, max = 10): Promise<Unanswered[]> {
+  const since = graphDate(new Date(now.getTime() - MAX_DAYS_WAITING * DAY_MS));
+  const inboxParams = new URLSearchParams({
+    $filter: `receivedDateTime ge ${since}`,
+    $orderby: "receivedDateTime desc",
+    $select: "conversationId,subject,receivedDateTime,from,inferenceClassification",
+    $top: "100",
+  });
+  const sentParams = new URLSearchParams({
+    $filter: `sentDateTime ge ${since}`,
+    $orderby: "sentDateTime desc",
+    $select: "conversationId,sentDateTime",
+    $top: "200",
+  });
+  // Spaces as %20, as Graph's docs show for $filter (none of these values has a literal "+").
+  const qs = (p: URLSearchParams) => p.toString().replace(/\+/g, "%20");
+  const [inbox, sent] = await Promise.all([
+    graphFetch<{ value?: OutlookInboxHit[] }>(token, `/me/mailFolders/inbox/messages?${qs(inboxParams)}`),
+    graphFetch<{ value?: OutlookSentHit[] }>(token, `/me/mailFolders/sentitems/messages?${qs(sentParams)}`),
+  ]);
+  return pickUnanswered(outlookLastMessages(inbox.value ?? [], sent.value ?? [], myAddress, now, max), myAddress, now);
+}
+
+// ── Saving to projects and the assistant's search ───────────────────────────
+
+/**
+ * One message's metadata in the same shape Gmail's getMessageMeta gives:
+ * `from` is the sender's name (or address when there's no name) and
+ * `fromEmail` the bare address. Throws GraphError(404) if it isn't in this mailbox.
+ */
+export async function getOutlookMessageMeta(token: string, id: string): Promise<InboxMessage> {
+  const params = new URLSearchParams({ $select: LIST_FIELDS });
+  const m = await graphFetch<GraphMessage>(token, `/me/messages/${encodeURIComponent(id)}?${params.toString()}`);
+  const row = toInboxMessageFromGraph(m);
+  const name = m.from?.emailAddress?.name?.trim() ?? "";
+  return { ...row, from: name || row.fromEmail };
+}
+
+/** A Gmail-style search query translated for Microsoft Graph. */
+export interface OutlookQuery {
+  /** Only the Inbox folder ("in:inbox"); otherwise the whole mailbox. */
+  inbox: boolean;
+  /** The quoted KQL value for $search (words, from:, to:, cc:, subject:), or null. */
+  search: string | null;
+  /** is:unread -> false, is:read -> true, null when not asked. */
+  isRead: boolean | null;
+  /** newer_than: / after: as a lower bound on the received time. */
+  since: Date | null;
+}
+
+const KQL_PROPS = new Set(["from", "to", "cc", "subject"]);
+const NEWER_UNIT_MS: Record<string, number> = { h: 3_600_000, d: 86_400_000, m: 30 * 86_400_000, y: 365 * 86_400_000 };
+
+/**
+ * Translate the Gmail search syntax the assistant writes into Graph terms.
+ * Plain words and from:/to:/cc:/subject: become KQL for $search; in:inbox picks
+ * the Inbox folder; is:unread / is:read and newer_than: / after: become
+ * conditions on the results. Anything Graph can't express (label:, category:,
+ * older_than:, negations, …) is dropped rather than searched for as text.
+ */
+export function toOutlookQuery(q: string, now: Date = new Date()): OutlookQuery {
+  const out: OutlookQuery = { inbox: false, search: null, isRead: null, since: null };
+  const terms: string[] = [];
+  // Tokens: key:"quoted value", "quoted phrase", or a bare word, optionally negated.
+  const re = /(-?)(?:([A-Za-z_]+):)?(?:"([^"]*)"|(\S+))/g;
+  for (const m of q.matchAll(re)) {
+    if (m[1] === "-") continue;
+    const key = m[2]?.toLowerCase();
+    // Only letters, digits and a few address characters reach $search, so a
+    // value can never close the quoted expression or add KQL operators.
+    const words = (m[3] ?? m[4] ?? "")
+      .split(/\s+/)
+      .map((w) => w.replace(/[^\p{L}\p{N}@._+'-]/gu, ""))
+      .filter((w) => w && !/^(OR|AND|NOT|NEAR)$/.test(w));
+    if (words.length === 0) continue;
+    const value = words.join(" ");
+    if (!key) {
+      terms.push(...words);
+    } else if (KQL_PROPS.has(key)) {
+      terms.push(...words.map((w) => `${key}:${w}`));
+    } else if (key === "in" && value.toLowerCase() === "inbox") {
+      out.inbox = true;
+    } else if (key === "is" && /^(unread|read)$/i.test(value)) {
+      out.isRead = value.toLowerCase() === "read";
+    } else if (key === "newer_than") {
+      const n = /^(\d{1,4})([hdmy])$/i.exec(value);
+      if (n) out.since = new Date(now.getTime() - Number(n[1]) * NEWER_UNIT_MS[n[2].toLowerCase()]);
+    } else if (key === "after") {
+      const d = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/.exec(m[4] ?? "");
+      if (d) out.since = new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3])));
+    }
+    // Anything else (label:, category:, has:, older_than:, before:, …): ignored.
+  }
+  if (out.since && Number.isNaN(out.since.getTime())) out.since = null;
+  if (terms.length) out.search = `"${terms.slice(0, 20).join(" ")}"`;
+  return out;
+}
+
+/**
+ * Messages matching a Gmail-style query, newest first, in the inbox-row shape.
+ * Graph doesn't take $orderby with $search on messages (search results are
+ * already sorted by date), and /messages doesn't combine $filter with $search,
+ * so when there are words to search for, the read/date conditions are applied
+ * here on a larger page instead.
+ */
+export async function searchOutlookMessages(token: string, query: string, max = 10): Promise<InboxMessage[]> {
+  const limit = Math.min(Math.max(Math.round(max) || 1, 1), 50);
+  const q = toOutlookQuery(query);
+  const base = q.inbox ? "/me/mailFolders/inbox/messages" : "/me/messages";
+  const params = new URLSearchParams({ $select: LIST_FIELDS });
+
+  if (q.search) {
+    const narrowHere = q.isRead !== null || q.since !== null;
+    params.set("$search", q.search);
+    params.set("$top", String(narrowHere ? 50 : limit));
+    const data = await graphFetch<{ value?: GraphMessage[] }>(token, `${base}?${params.toString()}`);
+    return (data.value ?? [])
+      .filter((m) => q.isRead === null || (m.isRead ?? false) === q.isRead)
+      .filter((m) => !q.since || new Date(m.receivedDateTime ?? 0).getTime() >= q.since.getTime())
+      .map(toInboxMessageFromGraph)
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, limit);
+  }
+
+  // No words: a plain listing. With $filter and $orderby together, Graph wants
+  // the $orderby property (receivedDateTime) first in the $filter.
+  const filters: string[] = [];
+  if (q.isRead !== null || q.since) filters.push(`receivedDateTime ge ${(q.since ?? new Date(0)).toISOString()}`);
+  if (q.isRead !== null) filters.push(`isRead eq ${q.isRead}`);
+  if (filters.length) params.set("$filter", filters.join(" and "));
+  params.set("$orderby", "receivedDateTime desc");
+  params.set("$top", String(limit));
+  const data = await graphFetch<{ value?: GraphMessage[] }>(token, `${base}?${params.toString()}`);
+  return (data.value ?? []).map(toInboxMessageFromGraph);
 }
