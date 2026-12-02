@@ -129,6 +129,61 @@ export function groupAssignments<T extends { dueAt: Date | string; doneAt?: Date
   return out;
 }
 
+/** One suggested study session. */
+export interface PlanSession {
+  id: string;
+  title: string;
+  /** "overdue" sessions are catch-up work placed first, today. */
+  overdue: boolean;
+}
+
+/** shortcut: every assignment is assumed to need 2 hours; store an estimate per assignment if students ask for it. */
+export const PLAN_SESSIONS_PER_ASSIGNMENT = 2;
+export const PLAN_MAX_PER_DAY = 3;
+export const PLAN_DAYS = 7;
+
+/**
+ * Spread 1-hour study sessions over the next 7 days (index 0 = today in the
+ * user's zone). Work for each open assignment is placed on the days before
+ * its due day, latest first, so it finishes a day early; overdue work goes
+ * today. A day holds at most PLAN_MAX_PER_DAY sessions; what doesn't fit is
+ * counted in `unplanned`.
+ */
+export function planWeek<T extends { id: string; title: string; dueAt: Date | string; doneAt?: Date | string | null }>(
+  list: T[],
+  now: Date,
+  tz: string
+): { days: { start: Date; sessions: PlanSession[] }[]; unplanned: number } {
+  const t = zonedDate(now, tz);
+  const days = Array.from({ length: PLAN_DAYS }, (_, i) => ({
+    start: zonedMidnight(t.y, t.m, t.d + i, tz),
+    sessions: [] as PlanSession[],
+  }));
+  const end = zonedMidnight(t.y, t.m, t.d + PLAN_DAYS, tz).getTime();
+  const open = list
+    .filter((a) => !a.doneAt && new Date(a.dueAt).getTime() < end)
+    .sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime());
+  let unplanned = 0;
+  for (const a of open) {
+    const due = new Date(a.dueAt).getTime();
+    const overdue = due < now.getTime();
+    // Index of the day it's due on; plan up to the day before (today if due today or overdue).
+    const dueDay = days.findIndex((d, i) => i === PLAN_DAYS - 1 || due < days[i + 1].start.getTime());
+    let last = overdue ? 0 : Math.max(0, dueDay - 1);
+    for (let n = 0; n < PLAN_SESSIONS_PER_ASSIGNMENT; n++) {
+      let day = last;
+      while (day >= 0 && days[day].sessions.length >= PLAN_MAX_PER_DAY) day--;
+      if (day < 0) {
+        unplanned++;
+        continue;
+      }
+      days[day].sessions.push({ id: a.id, title: a.title, overdue });
+      last = Math.max(0, day - 1);
+    }
+  }
+  return { days, unplanned };
+}
+
 /** The morning notification line for a student, or null when nothing is due soon. */
 export function studySummary(counts: { overdue: number; today: number; week: number }): string | null {
   const parts: string[] = [];
