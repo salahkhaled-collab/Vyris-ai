@@ -148,6 +148,8 @@ model User {
   /// Hour (0-23, in timeZone) the morning notification goes out. Null = 7.
   pushHour        Int?
   onboarded       Boolean        @default(false)
+  /// Sign-up answers (see src/lib/onboarding.ts). Null for accounts made before them.
+  onboardingAnswers Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

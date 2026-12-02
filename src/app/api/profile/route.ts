@@ -6,6 +6,8 @@ import { getActiveWorkspace } from "@/lib/workspace";
 import { safeTimeZone } from "@/lib/calendar";
 import { Role, WorkspaceType } from "@prisma/client";
 import { isValidLayout } from "@/lib/dashboard-layout";
+import { cleanOnboardingAnswers } from "@/lib/onboarding";
+import { isOutlookConfigured } from "@/lib/microsoft";
 
 const VALID_ROLES: Role[] = ["CEO", "FOUNDER", "EXECUTIVE", "MANAGER", "OTHER"];
 const VALID_WORKSPACES: WorkspaceType[] = ["PERSONAL", "TEAM"];
@@ -21,11 +23,12 @@ export async function GET() {
   const ws = await getActiveWorkspace(session.user.id);
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { role: true, workspaceType: true, onboarded: true, dashboardLayout: true, timeZone: true },
+    select: { role: true, workspaceType: true, onboarded: true, dashboardLayout: true, timeZone: true, onboardingAnswers: true },
   });
 
   return NextResponse.json({
     ...user,
+    outlookAvailable: isOutlookConfigured(),
     workspace: { id: ws.workspaceId, name: ws.name, mode: ws.mode, isTeam: ws.isTeam, role: ws.role },
   });
 }
@@ -36,6 +39,7 @@ interface ProfilePatchBody {
   onboarded?: boolean;
   dashboardLayout?: string[];
   timeZone?: string;
+  onboardingAnswers?: Record<string, string>;
 }
 
 export async function PATCH(req: NextRequest) {
@@ -86,6 +90,27 @@ export async function PATCH(req: NextRequest) {
         await prisma.user.update({
           where: { id: session.user.id },
           data: { teamId: updated.teamId },
+        });
+      }
+    }
+  }
+
+  if (body.onboardingAnswers !== undefined) {
+    const answers = cleanOnboardingAnswers(body.onboardingAnswers);
+    if (!answers) {
+      return NextResponse.json({ error: "invalid_onboarding_answers" }, { status: 400 });
+    }
+    data.onboardingAnswers = answers;
+
+    // During sign-up only, "I'm a student" makes the first workspace a Student
+    // one. Never flips a workspace later, or one shared with a team.
+    const current = await prisma.user.findUnique({ where: { id: session.user.id }, select: { onboarded: true } });
+    if (!current?.onboarded && (answers.use === "student" || answers.use === "work")) {
+      const ws = await getActiveWorkspace(session.user.id);
+      if (ws.role === "OWNER" && !ws.isTeam) {
+        await prisma.workspace.update({
+          where: { id: ws.workspaceId },
+          data: { mode: answers.use === "student" ? "STUDENT" : "WORK" },
         });
       }
     }

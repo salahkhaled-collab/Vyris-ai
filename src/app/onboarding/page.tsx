@@ -28,8 +28,8 @@ export default function OnboardingWelcomePage() {
         <VyrisMark size="lg" className="mx-auto mb-6" />
         <h1 className="font-display text-3xl mb-3">Welcome to Vyris</h1>
         <p className="text-sm text-muted leading-relaxed mb-8">
-          One quick question so Vyris fits how you work: just you, or you and
-          a team. Then you&apos;ll connect your inbox and calendar.
+          A few quick questions so Vyris fits how you work or study. Then
+          you&apos;ll connect your inbox and calendar.
         </p>
         <Link
           href="/onboarding/workspace"
