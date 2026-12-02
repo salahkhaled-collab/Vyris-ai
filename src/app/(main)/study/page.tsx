@@ -68,6 +68,7 @@ export default function StudyPage() {
   const [due, setDue] = useState(tonight);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [addingCourse, setAddingCourse] = useState(false);
 
   useEffect(() => {
     Promise.all([send("/api/courses", "GET"), send("/api/assignments", "GET")])
@@ -80,7 +81,8 @@ export default function StudyPage() {
   }, []);
 
   async function addCourse() {
-    if (!courseName.trim()) return;
+    if (!courseName.trim() || addingCourse) return;
+    setAddingCourse(true);
     setError(null);
     try {
       const c: Course = await send("/api/courses", "POST", { name: courseName, code: courseCode.trim() || undefined });
@@ -89,6 +91,8 @@ export default function StudyPage() {
       setCourseCode("");
     } catch (e) {
       setError(errText(e));
+    } finally {
+      setAddingCourse(false);
     }
   }
 
@@ -120,7 +124,7 @@ export default function StudyPage() {
   }
 
   async function addAssignment() {
-    if (!title.trim() || !due) return;
+    if (!title.trim() || !due || saving) return;
     const at = new Date(due);
     if (Number.isNaN(at.getTime())) return setError("Pick a valid due date.");
     setError(null);
@@ -143,7 +147,6 @@ export default function StudyPage() {
   }
 
   async function toggleDone(a: StudyAssignment) {
-    const previous = assignments;
     const done = !a.doneAt;
     setError(null);
     setAssignments((prev) => prev.map((x) => (x.id === a.id ? { ...x, doneAt: done ? new Date().toISOString() : null } : x)));
@@ -151,20 +154,22 @@ export default function StudyPage() {
       const updated: StudyAssignment = await send(`/api/assignments/${a.id}`, "PATCH", { done });
       setAssignments((prev) => prev.map((x) => (x.id === a.id ? updated : x)));
     } catch (e) {
-      setAssignments(previous);
+      // Undo only this item, so other changes made meanwhile stay.
+      setAssignments((prev) => prev.map((x) => (x.id === a.id ? a : x)));
       setError(errText(e));
     }
   }
 
   async function deleteAssignment(id: string) {
     setConfirmId(null);
-    const previous = assignments;
+    const removed = assignments.find((a) => a.id === id);
     setError(null);
     setAssignments((prev) => prev.filter((a) => a.id !== id));
     try {
       await send(`/api/assignments/${id}`, "DELETE");
     } catch (e) {
-      setAssignments(previous);
+      // Put back only this item.
+      if (removed) setAssignments((prev) => (prev.some((a) => a.id === id) ? prev : [...prev, removed]));
       setError(errText(e));
     }
   }
@@ -239,6 +244,7 @@ export default function StudyPage() {
     <button
       key={value}
       onClick={() => setFilter(value)}
+      aria-pressed={filter === value}
       dir="auto"
       className={cn(
         "text-[11px] px-2.5 py-1 rounded-full whitespace-nowrap",
@@ -380,7 +386,7 @@ export default function StudyPage() {
                 />
                 <button
                   onClick={() => void addCourse()}
-                  disabled={!courseName.trim()}
+                  disabled={!courseName.trim() || addingCourse}
                   aria-label="Add course"
                   className="p-2 rounded-lg bg-brass text-white disabled:opacity-50 shrink-0"
                 >
@@ -448,7 +454,7 @@ export default function StudyPage() {
               </Panel>
 
               {courses.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5" aria-label="Filter by course">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by course">
                   {chip("all", "All")}
                   {courses.map((c) => chip(c.id, c.code || c.name))}
                   {chip("none", "No course")}

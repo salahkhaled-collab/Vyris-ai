@@ -87,9 +87,8 @@ export const settingsItem: NavItem = {
   icon: Settings,
 };
 /**
- * Student workspaces start as a basic shell (ADR 0001): the shared modules
- * only, until courses, assignments and the study planner exist. Same pages,
- * same look; only the menu differs.
+ * Student workspaces (ADR 0001): Study (courses and assignments) plus the
+ * shared modules. Same pages, same look; only the menu differs.
  */
 export const studentNavigation: NavGroup[] = [
   {

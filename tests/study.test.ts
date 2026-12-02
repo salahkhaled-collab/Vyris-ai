@@ -56,7 +56,7 @@ assert.deepEqual(morningPush(clear, "UTC"), morningPush(clear, "UTC", null), "Wo
 assert.equal(morningPush(clear, "UTC").title, "A clear day ahead");
 const student = morningPush(clear, "UTC", "Assignments: 2 due today.");
 assert.equal(student.body, "Assignments: 2 due today");
-assert.notEqual(student.title, "A clear day ahead");
+assert.equal(student.title, "Your assignments");
 
 // ── AI context ──
 const base = { generatedAt: now, page: null, workspace: null, notes: [], user: null };

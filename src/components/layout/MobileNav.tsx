@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signIn, signOut } from "next-auth/react";
-import { navigation, navigationFor, settingsItem } from "@/lib/navigation";
+import { navigation, navigationFor, settingsItem, studentNavigation } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { Mail, Menu, Sparkles, X } from "lucide-react";
 import { ASK_STATE_EVENT, closeAskVyris, openAskVyris } from "@/lib/ask-vyris";
@@ -17,7 +17,7 @@ const allItems = navigation.flatMap((g) => g.items);
 const todayItem = allItems.find((i) => i.href === "/dashboard");
 const inboxItem = allItems.find((i) => i.href === "/inbox");
 const projectsItem = allItems.find((i) => i.href === "/projects");
-const calendarItem = allItems.find((i) => i.href === "/calendar");
+const studyItem = studentNavigation.flatMap((g) => g.items).find((i) => i.href === "/study");
 
 export function MobileNav() {
   const pathname = usePathname();
@@ -28,8 +28,8 @@ export function MobileNav() {
   const drawerNavigation = navigationFor(workspace?.mode);
   const student = workspace?.mode === "STUDENT";
   // Phones: the daily screens plus the assistant in the middle. Everything else
-  // is under More. Student workspaces have no Inbox, so Calendar takes its place.
-  const secondItem = student ? calendarItem : inboxItem;
+  // is under More. Student workspaces have no Inbox, so Study takes its place.
+  const secondItem = student ? studyItem : inboxItem;
   const PRIMARY = [todayItem?.href, secondItem?.href, projectsItem?.href];
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export function MobileNav() {
         {secondItem && (
           <Link href={secondItem.href} onClick={closeAskVyris} className={tab(isActive(secondItem.href))} aria-current={isActive(secondItem.href) ? "page" : undefined}>
             {student ? <secondItem.icon className="w-[22px] h-[22px]" strokeWidth={1.75} /> : <Mail className="w-[22px] h-[22px]" strokeWidth={1.75} />}
-            {student ? "Calendar" : "Inbox"}
+            {student ? "Study" : "Inbox"}
           </Link>
         )}
         <button
@@ -107,9 +107,6 @@ export function MobileNav() {
 
           <div className="flex-1 overflow-y-auto scroll-thin px-3 py-4">
             {session?.user && <WorkspaceSwitcher className="mb-4 pb-2 border-b border-line" />}
-            {student && (
-              <p className="px-3 pb-3 text-xs text-muted">Student tools (courses, assignments, study plans) are coming. For now you have the essentials.</p>
-            )}
             {drawerNavigation.map((group) => (
               <div key={group.label} className="mb-4">
                 <div className="px-3 pb-1 text-[10px] uppercase tracking-[0.18em] text-muted">

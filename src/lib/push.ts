@@ -129,7 +129,14 @@ export function morningPush(brief: MorningBrief, timeZone: string, study: string
   if (waiting > 0 && !brief.focus.some((f) => f.kind === "reply")) parts.push(`${waiting} ${waiting === 1 ? "person is" : "people are"} waiting on your reply`);
 
   const n = brief.focus.length;
-  const title = n > 0 ? `Don't forget: ${n} thing${n === 1 ? "" : "s"} today` : meetings.length > 0 ? "Your day in Vyris" : "Your Vyris brief";
+  const title =
+    n > 0
+      ? `Don't forget: ${n} thing${n === 1 ? "" : "s"} today`
+      : meetings.length > 0
+        ? "Your day in Vyris"
+        : study
+          ? "Your assignments"
+          : "Your Vyris brief";
   const body = parts.length > 0 ? parts.join(" · ") : "Open Vyris to see today.";
   return { ...base, title, body: clip(body, 220) };
 }

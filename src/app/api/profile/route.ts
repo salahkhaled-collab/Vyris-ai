@@ -116,8 +116,10 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
-  if (body.onboarded !== undefined) {
-    data.onboarded = body.onboarded;
+  // Sign-up can only be finished, never reopened: reopening would let the
+  // sign-up-only workspace mode change run again.
+  if (body.onboarded === true) {
+    data.onboarded = true;
   }
 
   if (body.timeZone !== undefined) {

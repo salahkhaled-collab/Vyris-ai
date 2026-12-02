@@ -20,11 +20,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   const { done, ...rest } = body;
   // Keep the original finish time when "done" is sent again.
   const doneAt = done === undefined ? undefined : done ? existing.doneAt ?? new Date() : null;
-  const updated = await prisma.assignment.update({
-    where: { id: params.id },
+  // updateMany + ownership again, so a delete in between gives 404, not a 500.
+  const { count } = await prisma.assignment.updateMany({
+    where: { id: params.id, ...ownWhere(scope) },
     data: { ...rest, ...(doneAt !== undefined && { doneAt }) },
-    select: assignmentSelect,
   });
+  if (!count) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  const updated = await prisma.assignment.findUnique({ where: { id: params.id }, select: assignmentSelect });
   return NextResponse.json(updated);
 }
 
