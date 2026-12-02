@@ -11,6 +11,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { stripQuoted, type GmailThread, type InboxMessage } from "@/lib/gmail";
+import { MAX_DAYS_WAITING, MIN_DAYS_WAITING, pickUnanswered, type ThreadLastMessage, type Unanswered } from "@/lib/unanswered";
 
 /** Same per-message cap as Gmail threads, so summaries cost the same. */
 const MAX_THREAD_MESSAGE_CHARS = 4000;
@@ -32,7 +33,7 @@ export type OutlookNeed = "mail" | "calendar";
 const NEED_SCOPE: Record<OutlookNeed, string> = { mail: "mail.read", calendar: "calendars.read" };
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
-const GRAPH_TIMEOUT_MS = 15_000;
+export const GRAPH_TIMEOUT_MS = 15_000;
 
 export function isOutlookConfigured(): boolean {
   return Boolean(process.env.AZURE_AD_CLIENT_ID && process.env.AZURE_AD_CLIENT_SECRET);
@@ -407,4 +408,113 @@ export async function getOutlookThreadForMessage(token: string, messageId: strin
       text: stripQuoted(m.body?.content ?? "").slice(0, MAX_THREAD_MESSAGE_CHARS),
     }));
   return { threadId: cid || messageId, subject: msg.subject?.trim() || "(No subject)", messages };
+}
+
+// ── Waiting on a reply (morning brief) ──────────────────────────────────────
+
+export interface OutlookInboxHit {
+  conversationId?: string;
+  subject?: string | null;
+  receivedDateTime?: string;
+  from?: GraphAddress;
+  inferenceClassification?: "focused" | "other";
+}
+
+export interface OutlookSentHit {
+  conversationId?: string;
+  sentDateTime?: string;
+}
+
+const DAY_MS = 86_400_000;
+
+/** Graph $filter dates: plain UTC ISO without milliseconds. */
+function graphDate(d: Date): string {
+  return d.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+/**
+ * Pure part of findOutlookUnansweredThreads. Picks conversations the way the
+ * Gmail search does (an inbox message from someone else, not in Outlook's
+ * "Other" tab, which is its Promotions, between 2 and 14 days old; most recent
+ * first; at most `max`) and returns each one's newest message. A sent reply
+ * newer than their last message makes that newest message "from me", so
+ * pickUnanswered drops the conversation.
+ */
+export function outlookLastMessages(
+  inbox: OutlookInboxHit[],
+  sent: OutlookSentHit[],
+  myAddress: string,
+  now: Date,
+  max = 10
+): ThreadLastMessage[] {
+  const me = myAddress.toLowerCase();
+  const oldestAllowed = now.getTime() - MAX_DAYS_WAITING * DAY_MS;
+  const newestAllowed = now.getTime() - MIN_DAYS_WAITING * DAY_MS;
+  const newestIn = new Map<string, { from: string; at: number }>();
+  const firstSubject = new Map<string, { subject: string; at: number }>();
+  const candidates = new Map<string, number>();
+
+  for (const m of inbox) {
+    const cid = m.conversationId;
+    const at = m.receivedDateTime ? new Date(m.receivedDateTime).getTime() : NaN;
+    if (!cid || Number.isNaN(at)) continue;
+    const { from, fromEmail } = displayFrom(m.from);
+    const prev = newestIn.get(cid);
+    if (!prev || prev.at < at) newestIn.set(cid, { from, at });
+    const subj = firstSubject.get(cid);
+    if (!subj || subj.at > at) firstSubject.set(cid, { subject: m.subject?.trim() ?? "", at });
+    const theirs = fromEmail !== me && m.inferenceClassification !== "other";
+    if (theirs && at >= oldestAllowed && at <= newestAllowed) candidates.set(cid, Math.max(candidates.get(cid) ?? 0, at));
+  }
+
+  const lastSent = new Map<string, number>();
+  for (const s of sent) {
+    const at = s.sentDateTime ? new Date(s.sentDateTime).getTime() : NaN;
+    if (!s.conversationId || Number.isNaN(at)) continue;
+    lastSent.set(s.conversationId, Math.max(lastSent.get(s.conversationId) ?? 0, at));
+  }
+
+  return Array.from(candidates.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, max)
+    .map(([cid]) => {
+      const got = newestIn.get(cid) as { from: string; at: number };
+      const mine = lastSent.get(cid);
+      const replied = mine !== undefined && mine > got.at;
+      return {
+        threadId: cid,
+        from: replied ? me : got.from,
+        subject: firstSubject.get(cid)?.subject ?? "",
+        at: new Date(replied ? (mine as number) : got.at),
+      };
+    });
+}
+
+/**
+ * Outlook version of gmail.findUnansweredThreads: the same Unanswered rows by
+ * the same rules (lib/unanswered). Two Graph calls, in parallel: the last 14
+ * days of the inbox and of Sent Items. A rejected token (401) throws a
+ * GraphError so withMicrosoftToken can refresh and retry.
+ */
+export async function findOutlookUnansweredThreads(token: string, myAddress: string, now: Date, max = 10): Promise<Unanswered[]> {
+  const since = graphDate(new Date(now.getTime() - MAX_DAYS_WAITING * DAY_MS));
+  const inboxParams = new URLSearchParams({
+    $filter: `receivedDateTime ge ${since}`,
+    $orderby: "receivedDateTime desc",
+    $select: "conversationId,subject,receivedDateTime,from,inferenceClassification",
+    $top: "100",
+  });
+  const sentParams = new URLSearchParams({
+    $filter: `sentDateTime ge ${since}`,
+    $orderby: "sentDateTime desc",
+    $select: "conversationId,sentDateTime",
+    $top: "200",
+  });
+  // Spaces as %20, as Graph's docs show for $filter (none of these values has a literal "+").
+  const qs = (p: URLSearchParams) => p.toString().replace(/\+/g, "%20");
+  const [inbox, sent] = await Promise.all([
+    graphFetch<{ value?: OutlookInboxHit[] }>(token, `/me/mailFolders/inbox/messages?${qs(inboxParams)}`),
+    graphFetch<{ value?: OutlookSentHit[] }>(token, `/me/mailFolders/sentitems/messages?${qs(sentParams)}`),
+  ]);
+  return pickUnanswered(outlookLastMessages(inbox.value ?? [], sent.value ?? [], myAddress, now, max), myAddress, now);
 }
