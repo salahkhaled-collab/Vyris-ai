@@ -6,11 +6,21 @@ import { ExternalLink, Mail, X } from "lucide-react";
 interface SavedEmail {
   id: string;
   threadId: string;
+  messageId: string;
   subject: string;
   fromName: string;
   snippet: string;
   receivedAt: string;
   linkedById: string;
+  source?: "gmail" | "outlook";
+}
+
+/** Open the saved email in the service it came from. */
+function savedEmailUrl(e: SavedEmail): string {
+  if (e.source === "outlook") {
+    return `https://outlook.office.com/mail/deeplink/read/${encodeURIComponent(e.messageId)}`;
+  }
+  return `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(e.threadId)}`;
 }
 
 /** Emails saved to a project from the Inbox. Loads when the project is expanded. */
@@ -58,7 +68,7 @@ export function ProjectEmails({
           <li key={e.id} className="flex items-start gap-2 group">
             <div className="min-w-0 flex-1">
               <a
-                href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(e.threadId)}`}
+                href={savedEmailUrl(e)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-sm font-medium hover:underline inline-flex items-center gap-1"
