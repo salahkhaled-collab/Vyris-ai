@@ -103,14 +103,18 @@ function timeIn(iso: string, timeZone: string): string {
   }
 }
 
-/** The morning notification: a short "don't forget" for today, from the same brief as the email. */
-export function morningPush(brief: MorningBrief, timeZone: string): PushPayload {
+/**
+ * The morning notification: a short "don't forget" for today, from the same brief as the email.
+ * `study` is the Student Mode line from studySummary(); it goes first when present.
+ */
+export function morningPush(brief: MorningBrief, timeZone: string, study: string | null = null): PushPayload {
   const base = { url: "/dashboard", tag: "vyris-morning" };
-  if (brief.allClear) return { ...base, title: "A clear day ahead", body: "Nothing urgent, nothing late. Open Vyris to plan your focus." };
+  if (brief.allClear && !study) return { ...base, title: "A clear day ahead", body: "Nothing urgent, nothing late. Open Vyris to plan your focus." };
 
   const meetings = (brief.meetings ?? []).filter((m) => !m.allDay && m.kind !== "reminder");
   const reminders = (brief.meetings ?? []).filter((m) => m.kind === "reminder");
   const parts = brief.focus.map((f) => f.title);
+  if (study) parts.unshift(study.replace(/\.$/, ""));
   if (meetings.length > 0) {
     const first = meetings[0];
     const at = timeIn(first.start, timeZone);
