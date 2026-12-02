@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { GoogleReconnectNeeded, googleConnectMessage, withGoogleToken } from "@/lib/google-token";
 import { GmailError, extractBody, getHeader, type GmailHeader } from "@/lib/gmail";
+import { GraphError, OutlookReconnectNeeded, getOutlookMessage, mailSourceFor, withMicrosoftToken } from "@/lib/microsoft";
 export const dynamic = "force-dynamic";
 
 export async function GET(
@@ -19,6 +20,13 @@ export async function GET(
   }
 
   try {
+    if ((await mailSourceFor(session.user.id)) === "outlook") {
+      const result = await withMicrosoftToken(session.user.id, "mail", (token) => getOutlookMessage(token, id));
+      if ("error" in result) {
+        return NextResponse.json({ error: result.error, message: "Connect Outlook to view this email." }, { status: 401 });
+      }
+      return NextResponse.json(result.value);
+    }
     // Refreshes and retries once if Google rejects the token.
     const result = await withGoogleToken(session.user.id, "gmail", async (accessToken) => {
       const res = await fetch(
@@ -52,10 +60,10 @@ export async function GET(
       bodyText: text,
     });
   } catch (err) {
-    if (err instanceof GoogleReconnectNeeded) {
+    if (err instanceof GoogleReconnectNeeded || err instanceof OutlookReconnectNeeded) {
       return NextResponse.json({ error: "reconnect", message: err.message }, { status: 401 });
     }
-    if (err instanceof GmailError) {
+    if (err instanceof GmailError || err instanceof GraphError) {
       return NextResponse.json({ error: "gmail_api_error", message: "Could not load this email." }, { status: 502 });
     }
     console.error("Failed to fetch email body:", err);

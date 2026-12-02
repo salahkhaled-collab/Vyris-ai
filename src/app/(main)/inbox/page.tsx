@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { connectGoogle } from "@/lib/google-connect";
+import { connectOutlook } from "@/lib/outlook-connect";
 import DOMPurify from "dompurify";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
@@ -130,6 +131,7 @@ export default function InboxPage() {
   const [emails, setEmails] = useState<GmailMessage[] | null>(null);
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [outlookAvailable, setOutlookAvailable] = useState(false);
 
   const [showCompose, setShowCompose] = useState(false);
   const [sending, setSending] = useState(false);
@@ -173,6 +175,7 @@ export default function InboxPage() {
         if (!active) return;
         if (!res.ok) {
           setEmailError(data.message ?? "Could not load your inbox.");
+          setOutlookAvailable(Boolean(data.outlookAvailable));
           setEmails(null);
         } else {
           setEmails(data.messages);
@@ -637,8 +640,16 @@ export default function InboxPage() {
             <Panel className="p-6 text-sm text-muted">
               {emailError}{" "}
               <button onClick={() => connectGoogle("gmail")} className="text-brass underline">
-                Connect
+                {outlookAvailable ? "Connect Gmail" : "Connect"}
               </button>
+              {outlookAvailable && (
+                <>
+                  {" or "}
+                  <button onClick={() => connectOutlook()} className="text-brass underline">
+                    Connect Outlook
+                  </button>
+                </>
+              )}
             </Panel>
           )}
 

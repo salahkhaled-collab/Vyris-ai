@@ -46,7 +46,7 @@ export default function PrivacyPolicyPage() {
 
           <h1 className="font-display text-4xl mb-2 text-ink-text">Privacy Policy</h1>
           <p className="text-muted text-xs font-mono mb-10">
-            Last updated: 26 November 2026
+            Last updated: 2 December 2026
           </p>
 
           <div className="text-sm leading-relaxed text-[#c5c5d2] space-y-6">
@@ -155,6 +155,23 @@ export default function PrivacyPolicyPage() {
                 , including the Limited Use requirements.
               </p>
 
+              <h3 className="font-medium text-base text-ink-text mt-6">Microsoft (Outlook) account data</h3>
+              <p>
+                If you choose Connect Outlook, Vyris asks Microsoft for read-only access, shown
+                on Microsoft&apos;s screen: your basic profile (User.Read), your email
+                (Mail.Read) to show your inbox, open a message, and summarise or sort it when
+                you ask, and your calendar (Calendars.Read) to show your schedule and prepare
+                you for meetings. Vyris cannot send, change or delete Outlook email or events.
+              </p>
+              <p className="mt-4">
+                As with Google, email and calendar content is read from Microsoft when you use a
+                feature and is not kept. We store the access and refresh tokens for your
+                Microsoft connection so the features keep working; they are deleted when you
+                delete your account. When you ask the assistant about an email, the text needed
+                for that request is sent to Groq, as described above, and is not used to train
+                AI models.
+              </p>
+
               <h3 className="font-medium text-base text-ink-text mt-6">Content you create</h3>
               <p>
                 Projects, tasks, contacts, documents, and team messages you create
@@ -214,6 +231,19 @@ export default function PrivacyPolicyPage() {
                 <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="text-brass hover:underline">
                   Google Account permissions page
                 </a>.
+              </li>
+              <li className="relative pl-5">
+                <span className="absolute left-0 top-2 w-1.5 h-1.5 rounded-full bg-brass" />
+                You can revoke Vyris&apos;s access to your Microsoft account at any time: for a
+                personal account on the{" "}
+                <a href="https://account.live.com/consent/Manage" target="_blank" rel="noopener noreferrer" className="text-brass hover:underline">
+                  Microsoft app permissions page
+                </a>
+                , and for a work or school account on{" "}
+                <a href="https://myapps.microsoft.com" target="_blank" rel="noopener noreferrer" className="text-brass hover:underline">
+                  My Apps
+                </a>
+                .
               </li>
               <li className="relative pl-5">
                 <span className="absolute left-0 top-2 w-1.5 h-1.5 rounded-full bg-brass" />

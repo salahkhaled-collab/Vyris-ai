@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { getGoogleAccessToken } from "@/lib/google-token";
+import { OutlookReconnectNeeded, calendarSourceFor, isOutlookConfigured, listOutlookEvents, withMicrosoftToken } from "@/lib/microsoft";
 import { calendarWindow, safeTimeZone } from "@/lib/calendar";
 import { eventKind } from "@/lib/event-kind";
 
@@ -36,16 +37,6 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const { accessToken, error } = await getGoogleAccessToken(session.user.id, "calendar");
-
-  if (!accessToken) {
-    const message =
-      error === "no_refresh_token" || error === "refresh_failed"
-        ? "Your Google connection expired. Click Connect to reconnect."
-        : "Connect Google Calendar to see your schedule.";
-    return NextResponse.json({ error: error ?? "not_authenticated", message }, { status: 401 });
-  }
-
   // range=today (default, dashboard) | week (Meetings) | month (Calendar grid)
   const rangeParam = req.nextUrl.searchParams.get("range");
   const range = rangeParam === "week" || rangeParam === "month" ? rangeParam : "today";
@@ -53,35 +44,83 @@ export async function GET(req: NextRequest) {
   // Days and times are the user's, not the server's (UTC on Vercel).
   const tz = safeTimeZone(req.nextUrl.searchParams.get("tz"));
   const { start: startOfDay, end: rangeEnd } = calendarWindow(range, new Date(), tz);
+  const maxResults = range === "month" ? 250 : range === "week" ? 50 : 20;
+
+  // Outlook calendar: events are converted to the Google shape, then formatted below.
+  let outlookEvents: GoogleEvent[] | null = null;
+  if ((await calendarSourceFor(session.user.id)) === "outlook") {
+    try {
+      const result = await withMicrosoftToken(session.user.id, "calendar", (token) =>
+        listOutlookEvents(token, startOfDay, rangeEnd, maxResults)
+      );
+      if ("error" in result) {
+        return NextResponse.json(
+          { error: result.error, message: "Connect Outlook to see your schedule." },
+          { status: 401 }
+        );
+      }
+      outlookEvents = result.value;
+    } catch (err) {
+      if (err instanceof OutlookReconnectNeeded) {
+        return NextResponse.json({ error: "reconnect", message: err.message }, { status: 401 });
+      }
+      console.error("Outlook calendar error:", err);
+      return NextResponse.json(
+        { error: "calendar_api_error", message: "Could not load calendar events." },
+        { status: 502 }
+      );
+    }
+  }
+
+  let accessToken: string | null = null;
+  if (!outlookEvents) {
+    const google = await getGoogleAccessToken(session.user.id, "calendar");
+    if (!google.accessToken) {
+      const message =
+        google.error === "no_refresh_token" || google.error === "refresh_failed"
+          ? "Your Google connection expired. Click Connect to reconnect."
+          : "Connect Google Calendar to see your schedule.";
+      return NextResponse.json(
+        { error: google.error ?? "not_authenticated", message, outlookAvailable: isOutlookConfigured() },
+        { status: 401 }
+      );
+    }
+    accessToken = google.accessToken;
+  }
 
   const params = new URLSearchParams({
     timeMin: startOfDay.toISOString(),
     timeMax: rangeEnd.toISOString(),
     singleEvents: "true",
     orderBy: "startTime",
-    maxResults: range === "month" ? "250" : range === "week" ? "50" : "20",
+    maxResults: String(maxResults),
   });
 
   try {
-    const res = await fetch(
-      `https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`,
-      {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        cache: "no-store",
-      }
-    );
-
-    if (!res.ok) {
-      const body = await res.text();
-      console.error("Google Calendar API error:", res.status, body);
-      return NextResponse.json(
-        { error: "calendar_api_error", message: "Could not load calendar events." },
-        { status: 502 }
+    let events: GoogleEvent[];
+    if (outlookEvents) {
+      events = outlookEvents;
+    } else {
+      const res = await fetch(
+        `https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`,
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        }
       );
-    }
 
-    const data = await res.json();
-    const events: GoogleEvent[] = data.items ?? [];
+      if (!res.ok) {
+        const body = await res.text();
+        console.error("Google Calendar API error:", res.status, body);
+        return NextResponse.json(
+          { error: "calendar_api_error", message: "Could not load calendar events." },
+          { status: 502 }
+        );
+      }
+
+      const data = await res.json();
+      events = data.items ?? [];
+    }
 
     const formatted = events.map((e) => {
       const startRaw = e.start?.dateTime ?? e.start?.date;
