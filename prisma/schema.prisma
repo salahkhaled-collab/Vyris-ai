@@ -105,6 +105,8 @@ model Workspace {
   aiConversations AiConversation[]
   memories        Memory[]
   commitments     Commitment[]
+  courses         Course[]
+  assignments     Assignment[]
 }
 
 model WorkspaceMember {
@@ -128,6 +130,8 @@ model User {
   memories          Memory[]
   snapshots         WorkspaceSnapshot[]
   commitments       Commitment[]
+  courses           Course[]
+  assignments       Assignment[]
   activityDays      UserActivityDay[]
   feedback          Feedback[]
   pushSubscriptions PushSubscription[]
@@ -138,16 +142,16 @@ model User {
   image             String?
   password          String? //new
 
-  role            Role?
-  accessLevel     AccessLevel    @default(MEMBER)
-  dashboardLayout String[]       @default([])
-  workspaceType   WorkspaceType?
+  role              Role?
+  accessLevel       AccessLevel    @default(MEMBER)
+  dashboardLayout   String[]       @default([])
+  workspaceType     WorkspaceType?
   /// IANA zone from the user's browser, e.g. "Africa/Cairo". Decides which
   /// calendar day the daily numbers belong to.
-  timeZone        String?
+  timeZone          String?
   /// Hour (0-23, in timeZone) the morning notification goes out. Null = 7.
-  pushHour        Int?
-  onboarded       Boolean        @default(false)
+  pushHour          Int?
+  onboarded         Boolean        @default(false)
   /// Sign-up answers (see src/lib/onboarding.ts). Null for accounts made before them.
   onboardingAnswers Json?
 
@@ -794,4 +798,43 @@ model PushSubscription {
   lastSentAt DateTime?
 
   @@index([userId])
+}
+
+/// Student Mode: a course the user takes. Private to its owner, inside one
+/// workspace (always set from the server-side scope, never the request).
+model Course {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  /// Optional short code, e.g. "CS 101".
+  code        String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  assignments Assignment[]
+
+  @@index([userId, workspaceId])
+}
+
+/// Student Mode: something due. Same privacy as Course.
+model Assignment {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Deleting a course keeps its assignments, just without a course.
+  courseId    String?
+  course      Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  title       String
+  dueAt       DateTime
+  notes       String?
+  doneAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId, workspaceId, dueAt])
+  @@index([courseId])
 }

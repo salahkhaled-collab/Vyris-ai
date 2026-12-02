@@ -31,9 +31,6 @@ export function Sidebar() {
       {session?.user && <WorkspaceSwitcher className="px-3 pb-2 border-b border-line" />}
 
       <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto scroll-thin">
-        {workspace?.mode === "STUDENT" && (
-          <p className="px-3 pt-3 pb-1 text-xs text-muted">Student tools (courses, assignments, study plans) are coming. For now you have the essentials.</p>
-        )}
         {navigation.map((group) => {
           if (group.items.length === 0) return null;
           return (

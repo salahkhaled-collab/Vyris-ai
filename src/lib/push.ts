@@ -103,14 +103,18 @@ function timeIn(iso: string, timeZone: string): string {
   }
 }
 
-/** The morning notification: a short "don't forget" for today, from the same brief as the email. */
-export function morningPush(brief: MorningBrief, timeZone: string): PushPayload {
+/**
+ * The morning notification: a short "don't forget" for today, from the same brief as the email.
+ * `study` is the Student Mode line from studySummary(); it goes first when present.
+ */
+export function morningPush(brief: MorningBrief, timeZone: string, study: string | null = null): PushPayload {
   const base = { url: "/dashboard", tag: "vyris-morning" };
-  if (brief.allClear) return { ...base, title: "A clear day ahead", body: "Nothing urgent, nothing late. Open Vyris to plan your focus." };
+  if (brief.allClear && !study) return { ...base, title: "A clear day ahead", body: "Nothing urgent, nothing late. Open Vyris to plan your focus." };
 
   const meetings = (brief.meetings ?? []).filter((m) => !m.allDay && m.kind !== "reminder");
   const reminders = (brief.meetings ?? []).filter((m) => m.kind === "reminder");
   const parts = brief.focus.map((f) => f.title);
+  if (study) parts.unshift(study.replace(/\.$/, ""));
   if (meetings.length > 0) {
     const first = meetings[0];
     const at = timeIn(first.start, timeZone);
@@ -125,7 +129,14 @@ export function morningPush(brief: MorningBrief, timeZone: string): PushPayload 
   if (waiting > 0 && !brief.focus.some((f) => f.kind === "reply")) parts.push(`${waiting} ${waiting === 1 ? "person is" : "people are"} waiting on your reply`);
 
   const n = brief.focus.length;
-  const title = n > 0 ? `Don't forget: ${n} thing${n === 1 ? "" : "s"} today` : meetings.length > 0 ? "Your day in Vyris" : "Your Vyris brief";
+  const title =
+    n > 0
+      ? `Don't forget: ${n} thing${n === 1 ? "" : "s"} today`
+      : meetings.length > 0
+        ? "Your day in Vyris"
+        : study
+          ? "Your assignments"
+          : "Your Vyris brief";
   const body = parts.length > 0 ? parts.join(" · ") : "Open Vyris to see today.";
   return { ...base, title, body: clip(body, 220) };
 }

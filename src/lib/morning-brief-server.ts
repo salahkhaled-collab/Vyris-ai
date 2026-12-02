@@ -120,6 +120,8 @@ export async function unansweredFor(userId: string, now: Date): Promise<{ list: 
 export interface LoadedBrief {
   brief: MorningBrief;
   timeZone: string;
+  /** The active workspace the brief was built for. */
+  workspaceId: string;
   /** Why "waiting on your reply" is missing, so the card doesn't say "connect Gmail" after a timeout. */
   inbox: InboxStatus;
 }
@@ -151,6 +153,7 @@ export async function loadBrief(
 
   return {
     timeZone,
+    workspaceId: scope.workspaceId,
     inbox: unanswered.status,
     brief: buildBrief({
       report,

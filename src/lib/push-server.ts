@@ -9,7 +9,8 @@ import webpush from "web-push";
 import { prisma } from "@/lib/prisma";
 import { loadBrief } from "@/lib/morning-brief-server";
 import { isDue, morningPush, type PushPayload } from "@/lib/push";
-import { safeTimeZone } from "@/lib/calendar";
+import { safeTimeZone, zonedDate, zonedMidnight } from "@/lib/calendar";
+import { groupAssignments, studySummary } from "@/lib/study";
 import { SITE_URL } from "@/lib/site-url";
 
 export function pushPublicKey(): string | null {
@@ -68,8 +69,23 @@ export async function sendToUser(userId: string, payload: PushPayload, opts: { r
 
 /** Today's reminder for one user, from the same brief as the morning email. */
 export async function sendMorningPush(userId: string, now: Date, opts: { record?: boolean } = {}): Promise<SendResult> {
-  const { brief, timeZone } = await loadBrief(userId, now, { withInbox: true });
-  return sendToUser(userId, morningPush(brief, timeZone), opts);
+  const { brief, timeZone, workspaceId } = await loadBrief(userId, now, { withInbox: true });
+  const study = await studyLine(userId, workspaceId, now, timeZone).catch(() => null);
+  return sendToUser(userId, morningPush(brief, timeZone, study), opts);
+}
+
+/** "Assignments: 1 overdue, 2 due today." in a Student Mode workspace; null in Work mode or when nothing is due this week. */
+export async function studyLine(userId: string, workspaceId: string, now: Date, timeZone: string): Promise<string | null> {
+  const t = zonedDate(now, timeZone);
+  // One query; the mode filter makes it empty for a Work workspace.
+  // shortcut: counts stop at 500 open assignments, raise `take` if a student ever gets near that.
+  const open = await prisma.assignment.findMany({
+    where: { userId, workspaceId, doneAt: null, dueAt: { lt: zonedMidnight(t.y, t.m, t.d + 8, timeZone) }, workspace: { mode: "STUDENT" } },
+    select: { dueAt: true },
+    take: 500,
+  });
+  const g = groupAssignments(open, now, timeZone);
+  return studySummary({ overdue: g.overdue.length, today: g.today.length, week: g.week.length });
 }
 
 /**

@@ -1,7 +1,7 @@
 "use client";
 
 import { track } from "@/lib/analytics";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { connectGoogle } from "@/lib/google-connect";
 import { connectOutlook } from "@/lib/outlook-connect";
@@ -23,6 +23,16 @@ export default function OnboardingQuestionsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const lastAdvance = useRef(0);
+
+  // Coming back with the browser's Back button from Google/Microsoft restores
+  // this page from cache with the buttons still disabled; re-enable them.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => e.persisted && setSaving(false);
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
   useEffect(() => {
     fetch("/api/profile")
       .then((res) => res.json())
@@ -37,6 +47,8 @@ export default function OnboardingQuestionsPage() {
   const askSchoolName = question?.id === "studyLevel";
 
   function choose(q: OnboardingQuestion, optionId: string) {
+    // A double-click must not also answer the next screen's question.
+    if (Date.now() - lastAdvance.current < 400) return;
     // Changing work/student resets the path-specific answers.
     setAnswers((a) =>
       q.id === "use" && a.use !== optionId
@@ -45,7 +57,10 @@ export default function OnboardingQuestionsPage() {
     );
     setError(null);
     // The school-name screen waits for Continue so the name can be typed.
-    if (q.id !== "studyLevel") setStep((s) => s + 1);
+    if (q.id !== "studyLevel") {
+      lastAdvance.current = Date.now();
+      setStep((s) => s + 1);
+    }
   }
 
   /** Save everything and mark sign-up done. Returns false (and shows why) on failure. */
