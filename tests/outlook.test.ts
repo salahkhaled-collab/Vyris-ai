@@ -45,7 +45,7 @@ const outlookAccount = () => ({ id: "ms1", userId: "u1", provider: "azure-ad", s
     });
     assert.deepEqual(row, {
       id: "m1", threadId: "c1", from: "Dr Sara <Sara@Uni.edu>", fromEmail: "sara@uni.edu", subject: "Lab report",
-      snippet: "Hi", unread: true, timestamp: "2026-12-01T10:00:00Z", labels: ["CATEGORY_PROMOTIONS"], bulk: false,
+      snippet: "Hi", unread: true, timestamp: "2026-12-01T10:00:00Z", labels: ["CATEGORY_UPDATES"], bulk: false,
     });
     assert.equal(M.toInboxMessageFromGraph({ id: "m2", subject: null }).subject, "(No subject)");
   });

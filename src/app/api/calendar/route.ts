@@ -160,7 +160,7 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ events: formatted });
+    return NextResponse.json({ events: formatted, source: outlookEvents ? "outlook" : "google" });
   } catch (err) {
     console.error("Failed to fetch calendar events:", err);
     return NextResponse.json(

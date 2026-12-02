@@ -12,6 +12,8 @@ const MESSAGES: Record<string, string> = {
   Callback: "Sign-in failed. Please try again.",
   SessionRequired: "Please sign in to continue.",
   CredentialsSignin: "Invalid email or password.",
+  OutlookConnectOnly:
+    "Outlook can't be used to sign in. Sign in to Vyris first, then connect Outlook from the Inbox or Calendar page.",
 };
 
 export function AuthErrorNotice() {

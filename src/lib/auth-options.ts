@@ -1,4 +1,4 @@
-import { type NextAuthOptions } from "next-auth";
+import { getServerSession, type NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import AzureADProvider from "next-auth/providers/azure-ad";
@@ -170,10 +170,31 @@ export const authOptions: NextAuthOptions = {
         }
       }
 
-      // Reconnecting Outlook: store the fresh tokens and scopes.
+      // Outlook is connect-only: it links to the account you're signed in to.
+      // Signing UP or IN with Microsoft is refused, because Microsoft's email
+      // claim isn't verified (it must never decide which Vyris user you are) and
+      // its casing can differ from ours, which would create a duplicate user.
+      if (account?.provider === OUTLOOK_PROVIDER) {
+        const current = await getServerSession(authOptions).catch(() => null);
+        const currentId = current?.user?.id ?? null;
+        if (!currentId) return "/login?error=OutlookConnectOnly";
+        const linked = await prisma.account.findUnique({
+          where: { provider_providerAccountId: { provider: OUTLOOK_PROVIDER, providerAccountId: account.providerAccountId } },
+          select: { userId: true },
+        });
+        // Already linked to someone else: refuse, and never touch their tokens.
+        if (linked && linked.userId !== currentId) return "/inbox?error=OutlookInUse";
+      }
+
+      // Reconnecting Outlook: store the fresh tokens and scopes (own row only).
       if (account?.provider === OUTLOOK_PROVIDER && account.access_token) {
+        const current = await getServerSession(authOptions).catch(() => null);
         await prisma.account.updateMany({
-          where: { provider: OUTLOOK_PROVIDER, providerAccountId: account.providerAccountId },
+          where: {
+            provider: OUTLOOK_PROVIDER,
+            providerAccountId: account.providerAccountId,
+            userId: current?.user?.id ?? "__none__",
+          },
           data: {
             access_token: account.access_token,
             refresh_token: account.refresh_token ?? undefined,

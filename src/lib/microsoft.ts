@@ -117,7 +117,11 @@ export async function getMicrosoftAccessToken(
     return { accessToken: refreshed.access_token };
   } catch (err) {
     console.error("[outlook] token refresh failed:", (err as { error?: string })?.error ?? err);
-    if ((err as { error?: unknown } | null)?.error === "invalid_grant") {
+    // invalid_grant: revoked or expired. interaction_required / consent_required:
+    // Microsoft needs the user to sign in or consent again. Either way, only
+    // reconnecting helps, so stop retrying and ask for it.
+    const code = (err as { error?: unknown } | null)?.error;
+    if (code === "invalid_grant" || code === "interaction_required" || code === "consent_required") {
       await markOutlookConnectionBroken(userId);
       return { accessToken: null, error: "missing_scope" };
     }
@@ -203,9 +207,10 @@ export function toInboxMessageFromGraph(m: GraphMessage): InboxMessage {
     snippet: m.bodyPreview ?? "",
     unread: m.isRead === false,
     timestamp: m.receivedDateTime ?? new Date(0).toISOString(),
-    // Outlook's "Other" tab is its version of Gmail's Promotions: a low-priority
-    // signal for the built-in sorting rules.
-    labels: m.inferenceClassification === "other" ? ["CATEGORY_PROMOTIONS"] : [],
+    // Outlook's "Other" tab mixes newsletters with first-time human senders, so
+    // it maps to Gmail's gentler Updates signal, not Promotions (which would
+    // mark everything there low priority).
+    labels: m.inferenceClassification === "other" ? ["CATEGORY_UPDATES"] : [],
     bulk: false,
   };
 }
