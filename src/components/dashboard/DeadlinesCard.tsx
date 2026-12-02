@@ -52,10 +52,13 @@ export function dueDate(iso: string): string {
 }
 
 /** Student dashboard: what's due soon, with a way into /study. */
-export function DeadlinesCard({ className }: { className?: string }) {
-  const [items, setItems] = useState<StudyAssignment[] | null>(null);
+export function DeadlinesCard({ className, assignments }: { className?: string; assignments?: StudyAssignment[] | null }) {
+  const [fetched, setItems] = useState<StudyAssignment[] | null>(null);
   const [failed, setFailed] = useState(false);
+  // A parent that already loaded the list passes it in (null while loading); otherwise fetch it here.
+  const items = assignments !== undefined ? assignments : fetched;
   useEffect(() => {
+    if (assignments !== undefined) return;
     fetch("/api/assignments")
       .then((r) => {
         if (!r.ok) throw new Error(String(r.status));
@@ -63,7 +66,7 @@ export function DeadlinesCard({ className }: { className?: string }) {
       })
       .then((d: { assignments?: StudyAssignment[] }) => setItems(d.assignments ?? []))
       .catch(() => setFailed(true));
-  }, []);
+  }, [assignments]);
 
   const now = new Date();
   const g = items ? groupAssignments(items, now, browserZone()) : null;
