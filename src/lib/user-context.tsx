@@ -43,7 +43,7 @@ const defaultProfile: UserProfile = {
 const UserContext = createContext<UserContextValue | null>(null);
 
 /** Browser hint of the last open workspace (name and mode only; no data). */
-const WORKSPACE_HINT_KEY = "vyris.workspace";
+export const WORKSPACE_HINT_KEY = "vyris.workspace";
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const { status } = useSession();

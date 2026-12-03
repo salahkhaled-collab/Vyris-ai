@@ -13,8 +13,9 @@ import { useUser } from "@/lib/user-context";
 export function Sidebar() {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const { workspace } = useUser();
-  const navigation = navigationFor(workspace?.mode);
+  const { workspace, loading } = useUser();
+  // Mode not known yet: show no menu for that moment rather than the wrong one.
+  const navigation = !workspace && loading ? [] : navigationFor(workspace?.mode);
 
   return (
     <aside className="hidden lg:flex w-64 flex-col bg-panel border-r border-line">
@@ -23,7 +24,7 @@ export function Sidebar() {
         <div>
           <div className="font-display text-lg tracking-wide">Vyris</div>
           <div className="text-[10px] uppercase tracking-[0.18em] text-muted">
-            Chief of Staff
+            {workspace?.mode === "STUDENT" ? "Study assistant" : "Chief of Staff"}
           </div>
         </div>
       </div>
