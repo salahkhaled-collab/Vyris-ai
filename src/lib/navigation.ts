@@ -13,6 +13,7 @@ import {
   Users,
   FileText,
   GraduationCap,
+  Box,
   type LucideIcon,
 } from "lucide-react";
 
@@ -99,6 +100,7 @@ export const studentNavigation: NavGroup[] = [
     label: "Study",
     items: [
       { label: "Study", href: "/study", icon: GraduationCap },
+      { label: "3D room", href: "/study/room", icon: Box },
       { label: "Group projects", href: "/projects", icon: FolderKanban },
       { label: "Calendar", href: "/calendar", icon: Calendar },
       { label: "Notes", href: "/documents", icon: FileText },
