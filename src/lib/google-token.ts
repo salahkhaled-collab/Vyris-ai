@@ -103,6 +103,8 @@ function isUnauthorized(err: unknown): boolean {
  * Sign-in itself keeps working (it only needs the base scopes).
  */
 export async function markGoogleConnectionBroken(userId: string): Promise<void> {
+  // Internal id only (no email): lets the logs show whether the same user is marked broken again day after day.
+  console.warn(`[google] connection marked broken for user ${userId}`);
   await prisma.account
     .updateMany({
       where: { userId, provider: "google" },
@@ -133,6 +135,7 @@ export async function withGoogleToken<T>(
   } catch (err) {
     if (!isUnauthorized(err)) throw err;
   }
+  console.warn(`[google] token rejected for user ${userId}; refreshing once`);
   const retry = await getGoogleAccessToken(userId, need, { forceRefresh: true });
   if (!retry.accessToken) {
     // The refresh failed for good (an invalid_grant already cleared the scopes).
