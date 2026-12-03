@@ -92,7 +92,8 @@ function nextTaskStatus(s: TaskStatus): TaskStatus {
 }
 
 export default function ProjectsPage() {
-  const { workspaceType } = useUser();
+  const { workspaceType, workspace } = useUser();
+  const student = workspace?.mode === "STUDENT";
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -387,7 +388,7 @@ export default function ProjectsPage() {
 
   return (
     <>
-      <Topbar eyebrow="Operations" title="Projects" statusText={`${activeCount} active`} />
+      <Topbar eyebrow={student ? "Study" : "Operations"} title={student ? "Group projects" : "Projects"} statusText={`${activeCount} active`} />
 
       <main className="flex-1 overflow-y-auto scroll-thin px-4 lg:px-10 pt-3 pb-8 lg:py-8 space-y-4 lg:space-y-6">
         <div className="flex items-center justify-between">
@@ -398,7 +399,7 @@ export default function ProjectsPage() {
               className="ml-auto lg:ml-0 flex items-center gap-2 px-4 py-2 rounded-full lg:rounded-lg text-sm font-medium bg-brass text-white"
             >
               <Plus className="w-4 h-4" strokeWidth={2} />
-              New project
+              {student ? "New group project" : "New project"}
             </button>
           )}
         </div>
@@ -461,7 +462,7 @@ export default function ProjectsPage() {
 
         {!loading && projects.length === 0 && !creating && (
           <Panel className="p-10 text-center">
-            <div className="text-sm font-medium mb-1">No projects yet</div>
+            <div className="text-sm font-medium mb-1">{student ? "No group projects yet" : "No projects yet"}</div>
             <div className="text-xs text-muted">Create your first project to start tracking tasks.</div>
           </Panel>
         )}

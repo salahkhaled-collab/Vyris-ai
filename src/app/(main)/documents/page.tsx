@@ -23,7 +23,8 @@ function formatSize(bytes: number): string {
 }
 
 export default function DocumentsPage() {
-  const { workspaceType } = useUser();
+  const { workspaceType, workspace } = useUser();
+  const student = workspace?.mode === "STUDENT";
   const [docs, setDocs] = useState<Doc[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -73,7 +74,7 @@ export default function DocumentsPage() {
 
   return (
     <>
-      <Topbar eyebrow="Intelligence" title="Documents" statusText={`${docs.length} files`} />
+      <Topbar eyebrow={student ? "Study" : "Intelligence"} title={student ? "Notes" : "Documents"} statusText={`${docs.length} files`} />
 
       <main className="flex-1 overflow-y-auto scroll-thin px-6 lg:px-10 py-8 space-y-6">
         <Panel className="p-6">
