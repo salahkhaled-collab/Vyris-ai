@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
+import Link from "next/link";
 import { Topbar } from "@/components/layout/Topbar";
 import { AI_ACTION_EVENT } from "@/components/ai/PendingActions";
 import { Panel } from "@/components/ui/Panel";
@@ -24,6 +25,7 @@ import {
   AlertTriangle,
   Clock,
   CalendarDays,
+  Box,
 } from "lucide-react";
 
 type ProjectStatus = "ACTIVE" | "PAUSED" | "DONE";
@@ -141,6 +143,15 @@ export default function ProjectsPage() {
   }, []);
 
   useEffect(load, []);
+
+  // "2D view" from a project space links here as #project-<id>: open that project.
+  useEffect(() => {
+    const m = window.location.hash.match(/^#project-(.+)$/);
+    if (!m || loading) return;
+    const id = decodeURIComponent(m[1]);
+    if (projects.some((p) => p.id === id)) openProject(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
 
   // Show projects and tasks the assistant created as soon as they're approved.
   useEffect(() => {
@@ -640,6 +651,13 @@ export default function ProjectsPage() {
                             {project.teamId ? "Make private" : "Share with team"}
                           </button>
                         )}
+                        <Link
+                          href={`/projects/${project.id}/space`}
+                          className="flex items-center gap-1 text-[11px] text-brass hover:underline whitespace-nowrap"
+                        >
+                          <Box className="w-3.5 h-3.5" strokeWidth={1.75} />
+                          3D space
+                        </Link>
                         {project.owner.id === myId && (
                           <button
                             onClick={() => startRename(project)}
