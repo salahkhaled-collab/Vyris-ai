@@ -9,7 +9,8 @@
 
 import { completeWithPythonLlm, type PythonMessage } from "@/lib/ai/python-client";
 import { VYRIS_TOOLS, runTool, type VyrisToolName } from "@/lib/ai/tools";
-import { VYRIS_SYSTEM_PROMPT } from "@/lib/ai/system-prompt";
+import { VYRIS_STUDENT_PROMPT, VYRIS_SYSTEM_PROMPT } from "@/lib/ai/system-prompt";
+import { prisma } from "@/lib/prisma";
 import { buildSystemPromptWithContext } from "@/lib/ai/context";
 import { getScope } from "@/lib/task-access";
 import {
@@ -74,7 +75,10 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
   const done = (reply: string): AssistantTurnResult => ({ reply, pendingActions });
   const deadline = Date.now() + TURN_BUDGET_MS;
   const scope = await getScope(input.userId);
-  const system = await buildSystemPromptWithContext(VYRIS_SYSTEM_PROMPT, {
+  const ws = await prisma.workspace
+    .findUnique({ where: { id: scope.workspaceId }, select: { mode: true } })
+    .catch(() => null); // a failed lookup falls back to the work prompt
+  const system = await buildSystemPromptWithContext(ws?.mode === "STUDENT" ? VYRIS_STUDENT_PROMPT : VYRIS_SYSTEM_PROMPT, {
     userId: input.userId,
     scope,
     page: input.page ?? null,
