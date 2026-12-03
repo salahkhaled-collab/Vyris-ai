@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { connectGoogle } from "@/lib/google-connect";
 import { connectOutlook } from "@/lib/outlook-connect";
+import { WORKSPACE_HINT_KEY } from "@/lib/user-context";
 import {
   LANGUAGE_QUESTION,
   SCHOOL_NAME_MAX,
@@ -82,6 +83,16 @@ export default function OnboardingQuestionsPage() {
         throw new Error(data.message ?? `Could not save (${res.status}). Try again.`);
       }
       track("onboarding_complete");
+      // The server just set the workspace mode; update the browser's hint too, or
+      // the next page shows the old (Work) menu until the profile loads.
+      try {
+        const hint = JSON.parse(localStorage.getItem(WORKSPACE_HINT_KEY) ?? "null");
+        if (hint && hint.role === "OWNER" && !hint.isTeam) {
+          localStorage.setItem(WORKSPACE_HINT_KEY, JSON.stringify({ ...hint, mode: answers.use === "student" ? "STUDENT" : "WORK" }));
+        }
+      } catch {
+        // storage unavailable: the profile load corrects it a moment later
+      }
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not finish setup. Try again.");
@@ -173,9 +184,11 @@ export default function OnboardingQuestionsPage() {
           <>
             <h1 className="font-display text-3xl mb-2">Connect your email and calendar</h1>
             <p className="text-sm text-muted mb-8">
-              Vyris reads your inbox and calendar to find promises, replies you owe and what&apos;s next.
+              {answers.use === "student"
+                ? "Vyris reads your email and calendar to spot deadlines, class changes and emails you need to answer."
+                : "Vyris reads your inbox and calendar to find promises, replies you owe and what's next."}
               {isTeam && " After this, you can invite your team."}
-              {outlookFirst && !outlookAvailable && " Outlook is almost ready: skip for now and connect it later from the Inbox page."}
+              {outlookFirst && !outlookAvailable && " Outlook is almost ready: skip for now and connect it later from the Calendar page."}
             </p>
             <div className="space-y-3">
               {connectButtons.map((b, i) => (

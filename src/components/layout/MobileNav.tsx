@@ -24,8 +24,10 @@ export function MobileNav() {
   const { data: session } = useSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
-  const { workspace } = useUser();
-  const drawerNavigation = navigationFor(workspace?.mode);
+  const { workspace, loading } = useUser();
+  // Mode not known yet: hide mode-specific tabs for that moment rather than show the wrong ones.
+  const pending = !workspace && loading;
+  const drawerNavigation = pending ? [] : navigationFor(workspace?.mode);
   const student = workspace?.mode === "STUDENT";
   // Phones: the daily screens plus the assistant in the middle. Everything else
   // is under More. Student workspaces have no Inbox, so Study takes its place.
@@ -57,7 +59,7 @@ export function MobileNav() {
             Today
           </Link>
         )}
-        {secondItem && (
+        {secondItem && !pending && (
           <Link href={secondItem.href} onClick={closeAskVyris} className={tab(isActive(secondItem.href))} aria-current={isActive(secondItem.href) ? "page" : undefined}>
             {student ? <secondItem.icon className="w-[22px] h-[22px]" strokeWidth={1.75} /> : <Mail className="w-[22px] h-[22px]" strokeWidth={1.75} />}
             {student ? "Study" : "Inbox"}
@@ -74,10 +76,10 @@ export function MobileNav() {
           </span>
           <span className={askOpen ? "text-ink-text" : "text-brass"}>Ask Vyris</span>
         </button>
-        {projectsItem && (
+        {projectsItem && !pending && (
           <Link href={projectsItem.href} onClick={closeAskVyris} className={tab(isActive(projectsItem.href))} aria-current={isActive(projectsItem.href) ? "page" : undefined}>
             <projectsItem.icon className="w-[22px] h-[22px]" strokeWidth={1.75} />
-            Projects
+            {student ? "Groups" : "Projects"}
           </Link>
         )}
         <button

@@ -229,7 +229,8 @@ function SortableWidget({
 
 /** Home: a Student workspace gets its own study home; Work keeps the original dashboard. */
 export default function DashboardPage() {
-  const { workspace } = useUser();
+  const { workspace, loading } = useUser();
+  if (!workspace && loading) return <main className="flex-1" />; // mode not known yet
   return workspace?.mode === "STUDENT" ? <StudentHome /> : <WorkDashboard />;
 }
 
