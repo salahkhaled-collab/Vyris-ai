@@ -25,8 +25,8 @@ import {
 
 export const MAX_HISTORY_MESSAGES = 10;
 const MAX_TOOL_ROUNDS = 5;
-// Room for a whole doc inside a create_doc call (body up to ~400 words plus JSON).
-const MAX_TOKENS = 2500;
+// The free AI plan counts this cap against its per-minute limit (2500 made every chat hit it), so keep it small.
+const MAX_TOKENS = 1200;
 const MAX_TOOL_RESULT_CHARS = 12_000;
 /**
  * Whole-turn budget: the chat routes allow 60s. Tools (which can send email)
