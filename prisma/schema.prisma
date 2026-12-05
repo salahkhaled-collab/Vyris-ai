@@ -987,6 +987,8 @@ model Doc {
   /// Plain text of content, for search, previews and the AI.
   text        String        @default("") @db.Text
   visibility  DocVisibility @default(PRIVATE)
+  /// Yjs state for live co-editing (increment 3). Null until the doc is first opened in a live session; content stays the readable copy.
+  ydoc        Bytes?
   updatedById String?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
