@@ -31,6 +31,7 @@ export const config = {
     "/calendar/:path*",
     "/contacts/:path*",
     "/documents/:path*",
+    "/docs/:path*",
     "/study/:path*",
     "/strategy/:path*",
     "/settings/:path*",

@@ -920,8 +920,9 @@ model Comment {
   id          String        @id @default(cuid())
   workspaceId String
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  projectId   String
-  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Null for comments on a private doc that is not in a project.
+  projectId   String?
+  project     Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   targetKind  CommentTarget
   targetId    String
   authorId    String
