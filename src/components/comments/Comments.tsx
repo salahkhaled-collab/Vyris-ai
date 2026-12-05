@@ -20,8 +20,8 @@ interface Member {
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** Comments on a task or project (ADR 0003), with @mentions of workspace members. */
-export function Comments({ targetKind, targetId }: { targetKind: "TASK" | "PROJECT"; targetId: string }) {
+/** Comments on a task, project or doc (ADR 0003), with @mentions of workspace members. */
+export function Comments({ targetKind, targetId }: { targetKind: "TASK" | "PROJECT" | "DOC"; targetId: string }) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [meId, setMeId] = useState<string | null>(null);

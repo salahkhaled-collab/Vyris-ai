@@ -44,3 +44,64 @@ export function docText(node: unknown, max = 100_000): string {
 
 /** A minimal valid Tiptap document. */
 export const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] };
+
+export const DOC_KINDS = ["DOC", "NOTE"] as const;
+export const DOC_VISIBILITIES = ["PRIVATE", "PROJECT"] as const;
+export const DOC_PREVIEW_CHARS = 160;
+export const CONFLICT_MESSAGE = "Someone else changed this document. Reload to see their version.";
+
+/** What GET/PATCH /api/docs/[id] return (plus canManage, added by toDocJson). */
+export const docSelect = {
+  id: true,
+  title: true,
+  kind: true,
+  visibility: true,
+  projectId: true,
+  project: { select: { id: true, title: true } },
+  owner: { select: { id: true, name: true } },
+  content: true,
+  updatedAt: true,
+  updatedById: true,
+} as const;
+
+/** Trimmed title of at most DOC_TITLE_MAX characters; empty or missing becomes "Untitled". */
+export function cleanDocTitle(v: unknown): string {
+  return (typeof v === "string" ? v.trim().slice(0, DOC_TITLE_MAX).trim() : "") || "Untitled";
+}
+
+/** Tiptap JSON is accepted only as { type: "doc", ... } within DOC_CONTENT_MAX_BYTES serialized. */
+export function checkDocContent(v: unknown): { ok: true } | { ok: false; status: 400 | 413; error: string; message: string } {
+  if (!v || typeof v !== "object" || Array.isArray(v) || (v as { type?: unknown }).type !== "doc") {
+    return { ok: false, status: 400, error: "invalid_content", message: "The document content is not valid." };
+  }
+  if (Buffer.byteLength(JSON.stringify(v), "utf8") > DOC_CONTENT_MAX_BYTES) {
+    return { ok: false, status: 413, error: "content_too_large", message: "This document is too large to save." };
+  }
+  return { ok: true };
+}
+
+/** The editor's baseUpdatedAt as a Date, or null when missing or not a valid ISO time. */
+export function parseBaseUpdatedAt(v: unknown): Date | null {
+  if (typeof v !== "string" || !v) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** True when the doc changed since the editor loaded it (base is the updatedAt it loaded). */
+export function isEditConflict(current: Date, base: Date): boolean {
+  return current.getTime() !== base.getTime();
+}
+
+/** A new version snapshot (and an "edited" event) is due when the author has none in the window. */
+export function versionDue(lastByAuthor: Date | null, now: Date = new Date()): boolean {
+  return !lastByAuthor || now.getTime() - lastByAuthor.getTime() >= VERSION_EVERY_MS;
+}
+
+/** projectId for activity events and comments: private docs stay out of project feeds. */
+export function docEventProject(doc: { visibility: string; projectId: string | null }): string | null {
+  return doc.visibility === "PROJECT" ? doc.projectId : null;
+}
+
+export function docPreview(text: string): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, DOC_PREVIEW_CHARS);
+}

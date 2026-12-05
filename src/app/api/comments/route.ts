@@ -6,6 +6,7 @@ import { scopeFilter, type Scope } from "@/lib/ai/scope";
 import { getScope, taskAccessWhere } from "@/lib/task-access";
 import { workspaceMembersWhere } from "@/lib/workspace";
 import { logActivity } from "@/lib/activity";
+import { docAccessWhere, docEventProject } from "@/lib/docs";
 import {
   commentSelect,
   filterMentions,
@@ -16,14 +17,21 @@ import {
 
 const COMMENT_LIST_CAP = 200;
 
-/** The target's project when the caller can see the target, else null. */
-async function targetProject(scope: Scope, kind: CommentTargetKind, id: string): Promise<string | null> {
+/**
+ * The target's project when the caller can see the target, else null (not found).
+ * A private doc has no project for comments and activity: { projectId: null }.
+ */
+async function targetProject(scope: Scope, kind: CommentTargetKind, id: string): Promise<{ projectId: string | null } | null> {
   if (kind === "TASK") {
     const t = await prisma.task.findFirst({ where: { id, ...taskAccessWhere(scope) }, select: { projectId: true } });
-    return t?.projectId ?? null;
+    return t ? { projectId: t.projectId } : null;
+  }
+  if (kind === "DOC") {
+    const d = await prisma.doc.findFirst({ where: { id, ...docAccessWhere(scope) }, select: { visibility: true, projectId: true } });
+    return d ? { projectId: docEventProject(d) } : null;
   }
   const p = await prisma.project.findFirst({ where: { id, ...scopeFilter(scope) }, select: { id: true } });
-  return p?.id ?? null;
+  return p ? { projectId: p.id } : null;
 }
 
 export async function GET(req: NextRequest) {
@@ -32,7 +40,7 @@ export async function GET(req: NextRequest) {
   const targetKind = req.nextUrl.searchParams.get("targetKind");
   const targetId = req.nextUrl.searchParams.get("targetId");
   if (!isCommentTarget(targetKind) || !targetId) {
-    return NextResponse.json({ error: "invalid_target", message: "Comment on a task or a project." }, { status: 400 });
+    return NextResponse.json({ error: "invalid_target", message: "Comment on a task, a project or a doc." }, { status: 400 });
   }
   const scope = await getScope(session.user.id);
   if (!(await targetProject(scope, targetKind, targetId))) {
@@ -54,8 +62,9 @@ export async function POST(req: NextRequest) {
   if ("error" in input) return NextResponse.json(input, { status: 400 });
 
   const scope = await getScope(session.user.id);
-  const projectId = await targetProject(scope, input.targetKind, input.targetId);
-  if (!projectId) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  const target = await targetProject(scope, input.targetKind, input.targetId);
+  if (!target) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  const { projectId } = target;
 
   // Only people in this workspace can be mentioned.
   const members = input.mentions.length

@@ -42,7 +42,7 @@ assert.equal((parseCommentBody("x".repeat(COMMENT_MAX + 1)) as any).error, "body
 const c = parseCommentCreate({ targetKind: "TASK", targetId: "t1", body: "ok @Sara", mentions: ["u1", "u1", 3, "", "u2"] });
 assert.ok(!("error" in c));
 assert.deepEqual(c.mentions, ["u1", "u2"], "deduped, non-strings dropped");
-assert.equal((parseCommentCreate({ targetKind: "DOC", targetId: "t1", body: "x" }) as any).error, "invalid_target");
+assert.equal((parseCommentCreate({ targetKind: "BOARD", targetId: "t1", body: "x" }) as any).error, "invalid_target");
 assert.equal((parseCommentCreate({ targetKind: "PROJECT", body: "x" }) as any).error, "invalid_target");
 assert.deepEqual(filterMentions(["u1", "outsider", "u2"], ["u2", "u1", "u3"]), ["u1", "u2"]);
 assert.deepEqual(filterMentions(["u1"], []), [], "personal workspace with nobody else");

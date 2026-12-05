@@ -4,7 +4,7 @@
 
 export const COMMENT_MAX = 4000;
 export const MAX_MENTIONS = 20;
-export const COMMENT_TARGETS = ["TASK", "PROJECT"] as const;
+export const COMMENT_TARGETS = ["TASK", "PROJECT", "DOC"] as const;
 export type CommentTargetKind = (typeof COMMENT_TARGETS)[number];
 
 type Err = { error: string; message: string };
@@ -35,9 +35,9 @@ export function parseCommentCreate(
   b: unknown
 ): { targetKind: CommentTargetKind; targetId: string; body: string; mentions: string[] } | Err {
   const o = (typeof b === "object" && b !== null ? b : {}) as Record<string, unknown>;
-  if (!isCommentTarget(o.targetKind)) return { error: "invalid_target", message: "Comment on a task or a project." };
+  if (!isCommentTarget(o.targetKind)) return { error: "invalid_target", message: "Comment on a task, a project or a doc." };
   if (typeof o.targetId !== "string" || !o.targetId || o.targetId.length > 100) {
-    return { error: "invalid_target", message: "Comment on a task or a project." };
+    return { error: "invalid_target", message: "Comment on a task, a project or a doc." };
   }
   const body = parseCommentBody(o.body);
   if (typeof body !== "string") return body;

@@ -5,11 +5,13 @@ import { prisma } from "@/lib/prisma";
 import { scopeFilter } from "@/lib/ai/scope";
 import { getScope, taskAccessWhere } from "@/lib/task-access";
 import { cleanCoord, layoutSpace } from "@/lib/spaces/layout";
+import { docAccessWhere } from "@/lib/docs";
 
 const MAX_TASKS = 300;
 const MAX_FILES = 100;
+const MAX_DOCS = 100;
 
-/** A project's 3D space: its tasks and files the caller can see, with card positions. */
+/** A project's 3D space: its tasks, files and shared docs the caller can see, with card positions. */
 export async function GET(_req: NextRequest, { params }: { params: { projectId: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -21,7 +23,7 @@ export async function GET(_req: NextRequest, { params }: { params: { projectId: 
   });
   if (!project) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  const [tasks, files, saved] = await Promise.all([
+  const [tasks, files, docs, saved] = await Promise.all([
     prisma.task.findMany({
       where: { projectId: project.id, ...taskAccessWhere(scope) },
       orderBy: { createdAt: "asc" },
@@ -42,6 +44,13 @@ export async function GET(_req: NextRequest, { params }: { params: { projectId: 
       take: MAX_FILES,
       select: { id: true, filename: true, mimeType: true, sizeBytes: true, createdAt: true },
     }),
+    // Only PROJECT docs: a private doc never shows in a shared space, even to its owner.
+    prisma.doc.findMany({
+      where: { projectId: project.id, visibility: "PROJECT", ...docAccessWhere(scope) },
+      orderBy: { createdAt: "asc" },
+      take: MAX_DOCS,
+      select: { id: true, title: true, kind: true, updatedAt: true },
+    }),
     prisma.spaceItem.findMany({
       where: { projectId: project.id, workspaceId: scope.workspaceId },
       select: { kind: true, refId: true, x: true, y: true },
@@ -52,11 +61,12 @@ export async function GET(_req: NextRequest, { params }: { params: { projectId: 
     project,
     tasks,
     files,
-    cards: layoutSpace(tasks, files, saved),
+    docs,
+    cards: layoutSpace(tasks, files, saved, docs),
   });
 }
 
-/** Save where one card sits. Body: { kind: "TASK" | "FILE", refId, x, y }. */
+/** Save where one card sits. Body: { kind: "TASK" | "FILE" | "DOC", refId, x, y }. */
 export async function PUT(req: NextRequest, { params }: { params: { projectId: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -67,7 +77,7 @@ export async function PUT(req: NextRequest, { params }: { params: { projectId: s
   const refId = body?.refId;
   const x = cleanCoord(body?.x);
   const y = cleanCoord(body?.y);
-  if ((kind !== "TASK" && kind !== "FILE") || typeof refId !== "string" || refId.length > 64 || x === null || y === null) {
+  if ((kind !== "TASK" && kind !== "FILE" && kind !== "DOC") || typeof refId !== "string" || refId.length > 64 || x === null || y === null) {
     return NextResponse.json({ error: "invalid_body", message: "Send kind, refId, x and y." }, { status: 400 });
   }
 
@@ -77,11 +87,16 @@ export async function PUT(req: NextRequest, { params }: { params: { projectId: s
   });
   if (!project) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  // The card must be a task or file of this project that the caller can see.
+  // The card must be a task, file or shared doc of this project that the caller can see.
   const visible =
     kind === "TASK"
       ? await prisma.task.findFirst({ where: { id: refId, projectId: project.id, ...taskAccessWhere(scope) }, select: { id: true } })
-      : await prisma.document.findFirst({ where: { id: refId, projectId: project.id, ...scopeFilter(scope) }, select: { id: true } });
+      : kind === "FILE"
+        ? await prisma.document.findFirst({ where: { id: refId, projectId: project.id, ...scopeFilter(scope) }, select: { id: true } })
+        : await prisma.doc.findFirst({
+            where: { id: refId, projectId: project.id, visibility: "PROJECT", ...docAccessWhere(scope) },
+            select: { id: true },
+          });
   if (!visible) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
   await prisma.spaceItem.upsert({

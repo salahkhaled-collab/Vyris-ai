@@ -31,16 +31,25 @@ interface SpaceFile {
   mimeType: string;
   sizeBytes: number;
 }
+interface SpaceDoc {
+  id: string;
+  title: string;
+  kind: "DOC" | "NOTE";
+  updatedAt: string;
+}
 interface SpaceData {
   project: { id: string; title: string };
   tasks: SpaceTask[];
   files: SpaceFile[];
-  cards: { key: string; kind: "TASK" | "FILE"; refId: string; x: number; y: number }[];
+  /** Absent from older API versions. */
+  docs?: SpaceDoc[];
+  cards: { key: string; kind: "TASK" | "FILE" | "DOC"; refId: string; x: number; y: number }[];
 }
 
 const fmtDue = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : null;
 const fmtSize = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+const docName = (d: SpaceDoc) => d.title.trim() || "Untitled";
 const who = (t: SpaceTask) => (t.assignee ?? t.owner).name ?? "Unassigned";
 
 export default function ProjectSpacePage({ params }: { params: { id: string } }) {
@@ -64,6 +73,8 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
 
   const tasks = new Map((data?.tasks ?? []).map((t) => [cardKey("TASK", t.id), t]));
   const files = new Map((data?.files ?? []).map((f) => [cardKey("FILE", f.id), f]));
+  const docList = data?.docs ?? [];
+  const docs = new Map(docList.map((d) => [cardKey("DOC", d.id), d]));
 
   const canvasCards: CanvasCard[] = (data?.cards ?? []).flatMap((c) => {
     const t = tasks.get(c.key);
@@ -72,7 +83,9 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
       return [{ key: c.key, x: c.x, y: c.y, title: t.title, subtitle: [who(t), due && `due ${due}`].filter(Boolean).join(" · "), color: STATUS_COLOR[t.status], done: t.status === "DONE" }];
     }
     const f = files.get(c.key);
-    return f ? [{ key: c.key, x: c.x, y: c.y, title: f.filename, subtitle: `File · ${fmtSize(f.sizeBytes)}`, color: STATUS_COLOR.FILE }] : [];
+    if (f) return [{ key: c.key, x: c.x, y: c.y, title: f.filename, subtitle: `File · ${fmtSize(f.sizeBytes)}`, color: STATUS_COLOR.FILE }];
+    const d = docs.get(c.key);
+    return d ? [{ key: c.key, x: c.x, y: c.y, title: docName(d), subtitle: `Doc · edited ${fmtDue(d.updatedAt)}`, color: STATUS_COLOR.DOC }] : [];
   });
 
   const select = useCallback(
@@ -124,7 +137,7 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
   }
 
   // Keyboard: arrow keys move through the list; Enter/Space flies to the card.
-  const order = data ? [...STATUS_ORDER.flatMap((s) => data.tasks.filter((t) => t.status === s).map((t) => cardKey("TASK", t.id))), ...data.files.map((f) => cardKey("FILE", f.id))] : [];
+  const order = data ? [...STATUS_ORDER.flatMap((s) => data.tasks.filter((t) => t.status === s).map((t) => cardKey("TASK", t.id))), ...data.files.map((f) => cardKey("FILE", f.id)), ...docList.map((d) => cardKey("DOC", d.id))] : [];
   function onListKey(e: React.KeyboardEvent) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
@@ -138,14 +151,15 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
 
   const selTask = selected ? tasks.get(selected) : undefined;
   const selFile = selected ? files.get(selected) : undefined;
-  const empty = data && data.tasks.length === 0 && data.files.length === 0;
+  const selDoc = selected ? docs.get(selected) : undefined;
+  const empty = data && data.tasks.length === 0 && data.files.length === 0 && docList.length === 0;
 
   return (
     <>
       <Topbar
         eyebrow="Project space"
         title={data?.project.title ?? "Space"}
-        statusText={data ? `${data.tasks.length} tasks · ${data.files.length} files` : undefined}
+        statusText={data ? `${data.tasks.length} tasks · ${data.files.length} files${docList.length ? ` · ${docList.length} docs` : ""}` : undefined}
       />
       <main className="flex-1 min-h-0 flex !pb-0">
         {/* Item list: the keyboard and screen-reader way through the space. */}
@@ -206,6 +220,26 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
               })}
             </div>
           )}
+          {docList.length > 0 && (
+            <div className="py-2">
+              <div className="px-4 text-[10px] uppercase tracking-[0.14em] text-muted mb-1">Docs</div>
+              {docList.map((d) => {
+                const k = cardKey("DOC", d.id);
+                return (
+                  <button
+                    key={k}
+                    data-key={k}
+                    onClick={() => select(k, true)}
+                    aria-pressed={selected === k}
+                    dir="auto"
+                    className={cn("w-full text-left px-4 py-1.5 text-xs truncate", selected === k ? "bg-brass-soft text-brass" : "hover:bg-panel-2")}
+                  >
+                    {docName(d)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="flex-1 relative min-w-0">
@@ -219,7 +253,7 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
             <div className="h-full grid place-items-center px-4">
               <Panel className="p-8 text-center max-w-sm">
                 <div className="font-display text-lg mb-1">Nothing in this space yet</div>
-                <p className="text-xs text-muted mb-4">Add tasks or files to the project and they appear here as cards you can arrange.</p>
+                <p className="text-xs text-muted mb-4">Add tasks, files or docs to the project and they appear here as cards you can arrange.</p>
                 <Link href={`/projects#project-${encodeURIComponent(params.id)}`} className="inline-flex px-4 py-2 rounded-lg text-xs font-medium bg-brass text-white">
                   Back to the project
                 </Link>
@@ -231,6 +265,7 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
               <SpaceCanvas
                 cards={canvasCards}
                 hasFiles={data.files.length > 0}
+                hasDocs={docList.length > 0}
                 selectedKey={selected}
                 focus={focus}
                 onSelect={(k) => select(k)}
@@ -247,7 +282,7 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
             </div>
           )}
 
-          {(selTask || selFile) && (
+          {(selTask || selFile || selDoc) && (
             <Panel className="absolute top-3 right-3 z-20 w-[min(90%,20rem)] p-4" role="dialog" aria-label="Item details">
               {selTask && (
                 <>
@@ -284,6 +319,15 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
                   <a href={`/api/documents/${selFile.id}`} className="inline-flex mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-brass text-white">
                     Download
                   </a>
+                </>
+              )}
+              {selDoc && (
+                <>
+                  <div dir="auto" className="text-sm font-medium break-words">{docName(selDoc)}</div>
+                  <div className="text-xs text-muted mt-1">{selDoc.kind === "NOTE" ? "Note" : "Doc"} · edited {fmtDue(selDoc.updatedAt)}</div>
+                  <Link href={`/docs/${encodeURIComponent(selDoc.id)}`} className="inline-flex mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-brass text-white">
+                    Open
+                  </Link>
                 </>
               )}
               <button onClick={() => select(null)} className="block mt-3 text-xs text-muted hover:text-ink-text">

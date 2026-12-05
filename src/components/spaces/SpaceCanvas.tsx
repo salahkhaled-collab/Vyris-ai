@@ -1,7 +1,7 @@
 "use client";
 
 // 3D view of one project's work (ADR 0002, phase 1). Loaded with next/dynamic
-// (no SSR) so three.js ships only to this page. Cards are real tasks and files;
+// (no SSR) so three.js ships only to this page. Cards are real tasks, files and docs;
 // this component only draws them and reports clicks and moves.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
@@ -127,6 +127,7 @@ function FocusRig({ controls, focus }: { controls: React.MutableRefObject<any>; 
 export default function SpaceCanvas({
   cards,
   hasFiles,
+  hasDocs = false,
   selectedKey,
   focus,
   onSelect,
@@ -134,6 +135,7 @@ export default function SpaceCanvas({
 }: {
   cards: CanvasCard[];
   hasFiles: boolean;
+  hasDocs?: boolean;
   selectedKey: string | null;
   focus: [number, number] | null;
   onSelect: (key: string | null) => void;
@@ -141,7 +143,7 @@ export default function SpaceCanvas({
 }) {
   const controls = useRef<any>(null);
   const [dragging, setDragging] = useState(false);
-  const headers = useMemo(() => columnHeaders(hasFiles), [hasFiles]);
+  const headers = useMemo(() => columnHeaders(hasFiles, hasDocs), [hasFiles, hasDocs]);
   // Frame every card on first load: centre on them and back off far enough to fit the widest row.
   const view = useMemo(() => {
     const xs = cards.map((c) => c.x);

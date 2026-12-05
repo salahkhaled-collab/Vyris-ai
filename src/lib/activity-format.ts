@@ -11,7 +11,7 @@
 export type FeedEvent = {
   id: string;
   verb: string;
-  targetKind: "TASK" | "PROJECT" | "FILE" | "COMMENT";
+  targetKind: "TASK" | "PROJECT" | "FILE" | "COMMENT" | "DOC";
   targetId: string;
   projectId: string | null;
   summary: string;
@@ -20,7 +20,7 @@ export type FeedEvent = {
   project: { id: string; title: string } | null;
 };
 
-const KIND_WORD: Record<FeedEvent["targetKind"], string> = { TASK: "task", PROJECT: "project", FILE: "file", COMMENT: "comment" };
+const KIND_WORD: Record<FeedEvent["targetKind"], string> = { TASK: "task", PROJECT: "project", FILE: "file", COMMENT: "comment", DOC: "doc" };
 const QUOTED: Record<string, string> = {
   created: "created",
   completed: "completed",
@@ -28,6 +28,7 @@ const QUOTED: Record<string, string> = {
   shared: "shared",
   uploaded: "uploaded",
   deleted: "deleted",
+  edited: "edited",
 };
 const PHRASE: Record<string, string> = { status: "updated", assigned: "assigned", commented: "commented on" };
 
@@ -45,8 +46,8 @@ export function initials(name: string | null | undefined): string {
 export function eventSentence(e: Pick<FeedEvent, "verb" | "targetKind" | "summary" | "actor">): string {
   const who = actorName(e);
   if (QUOTED[e.verb]) {
-    // Tasks read naturally without the kind word; projects and files say what they are.
-    const kind = e.targetKind === "TASK" ? "" : `${KIND_WORD[e.targetKind]} `;
+    // Tasks and edits read naturally without the kind word; projects, files and docs say what they are.
+    const kind = e.targetKind === "TASK" || e.verb === "edited" ? "" : `${KIND_WORD[e.targetKind]} `;
     return `${who} ${QUOTED[e.verb]} ${kind}'${e.summary}'`;
   }
   // The summary of a comment event is the comment itself, so quote it rather than say "commented on <text>".
@@ -63,6 +64,8 @@ export function eventHref(e: Pick<FeedEvent, "verb" | "targetKind" | "targetId" 
       return `/tasks?task=${encodeURIComponent(e.targetId)}`;
     case "PROJECT":
       return `/projects#project-${e.targetId}`;
+    case "DOC":
+      return `/docs/${encodeURIComponent(e.targetId)}`;
     case "FILE":
       return "/documents";
     default:

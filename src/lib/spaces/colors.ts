@@ -6,4 +6,5 @@ export const STATUS_COLOR: Record<string, string> = {
   BLOCKED: "#b42318",
   DONE: "#2f7d54",
   FILE: "#1e1a15",
+  DOC: "#5b5146",
 };
