@@ -115,6 +115,16 @@ export const studentNavigation: NavGroup[] = [
   },
 ];
 
+/** Collapsed sidebar groups are kept by label; toggling adds or removes one. */
+export function toggleGroup(closed: string[], label: string): string[] {
+  return closed.includes(label) ? closed.filter((l) => l !== label) : [...closed, label];
+}
+
+/** A group is open unless closed, and always open while it holds the current page. */
+export function isGroupOpen(closed: string[], group: { label: string; items: { href: string }[] }, pathname: string): boolean {
+  return !closed.includes(group.label) || group.items.some((i) => i.href === pathname);
+}
+
 /** The menu for a workspace mode. Work (and unknown, while loading) keeps the original menu. */
 export function navigationFor(mode: "WORK" | "STUDENT" | null | undefined): NavGroup[] {
   return mode === "STUDENT" ? studentNavigation : navigation;

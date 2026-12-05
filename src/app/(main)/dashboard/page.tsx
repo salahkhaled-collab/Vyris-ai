@@ -6,7 +6,7 @@ import { Panel } from "@/components/ui/Panel";
 import { useUser } from "@/lib/user-context";
 import { cn } from "@/lib/utils";
 import {
-  GripVertical, Target, GitBranch, AlertTriangle, TrendingUp, FolderKanban, Plus, X,
+  GripVertical, Target, GitBranch, AlertTriangle, TrendingUp, FolderKanban, Plus, X, ListChecks, Activity,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -28,8 +28,11 @@ import { StudentHome } from "@/components/study/StudentHome";
 import { TodayView, useGreeting } from "@/components/dashboard/TodayView";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { computeProgress } from "@/lib/okr";
+import { MyTasksBody, TeamActivityBody } from "@/components/dashboard/OverviewCards";
 
 const WIDGET_META: Record<string, { label: string; icon: typeof Target; href: string }> = {
+  mytasks:    { label: "My tasks", icon: ListChecks, href: "/tasks" },
+  activity:   { label: "Team activity", icon: Activity, href: "/activity" },
   objectives: { label: "Objectives", icon: Target, href: "/strategy" },
   decisions:  { label: "Open Decisions", icon: GitBranch, href: "/decisions" },
   risks:      { label: "Risks", icon: AlertTriangle, href: "/risks" },
@@ -161,6 +164,8 @@ function ProjectsWidget() {
 }
 
 const WIDGET_BODY: Record<string, () => JSX.Element> = {
+  mytasks: () => <MyTasksBody />,
+  activity: () => <TeamActivityBody />,
   objectives: ObjectivesWidget,
   decisions: DecisionsWidget,
   risks: RisksCard,

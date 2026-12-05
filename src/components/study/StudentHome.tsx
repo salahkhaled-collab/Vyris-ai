@@ -8,6 +8,7 @@ import { Panel } from "@/components/ui/Panel";
 import { useGreeting } from "@/components/dashboard/TodayView";
 import { DeadlinesCard, type StudyAssignment } from "@/components/dashboard/DeadlinesCard";
 import { WeekPlan } from "@/components/study/WeekPlan";
+import { MyTasksBody, TeamActivityBody } from "@/components/dashboard/OverviewCards";
 
 interface CourseSummary {
   id: string;
@@ -68,6 +69,20 @@ export function StudentHome() {
               {assignments && <WeekPlan assignments={assignments} />}
             </div>
             <div className="space-y-4">
+              <Panel className="p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-display text-lg">My tasks</h3>
+                  <Link href="/tasks" className="text-xs text-brass font-medium hover:underline">All tasks →</Link>
+                </div>
+                <MyTasksBody limit={5} />
+              </Panel>
+              <Panel className="p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-display text-lg">Group activity</h3>
+                  <Link href="/activity" className="text-xs text-brass font-medium hover:underline">All activity →</Link>
+                </div>
+                <TeamActivityBody limit={5} />
+              </Panel>
               <Panel className="overflow-hidden">
                 <div className="px-5 py-3 border-b border-line flex items-center justify-between">
                   <h3 className="font-display text-lg">Courses</h3>
