@@ -7,6 +7,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Editor, JSONContent } from "@tiptap/react";
+import type { HocuspocusProvider } from "@hocuspocus/provider";
+import type { Collab } from "@/components/docs/RichTextEditor";
 import { ArrowLeft, History, Lock, Trash2, Users, X } from "lucide-react";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
@@ -43,6 +45,25 @@ interface Version {
 const NOT_FOUND = "This document doesn't exist or isn't shared with you.";
 const BTN = "px-3 py-1.5 rounded-lg text-xs font-medium";
 
+// Live co-editing (ADR 0003 increment 3). "pending" until the realtime server
+// syncs (live) or can't be reached in time / isn't configured (solo autosave).
+// offline: live editing is switched on but this browser can't reach the server; the doc is read-only
+// (saving through the normal API could be overwritten by the live copy).
+type Mode = "pending" | "live" | "solo" | "offline";
+type LinkStatus = "connecting" | "connected" | "disconnected";
+const LIVE_CONNECT_TIMEOUT_MS = 8000;
+const LINK_LABEL: Record<LinkStatus, string> = {
+  connected: "Live",
+  connecting: "Connecting…",
+  disconnected: "Offline – changes will sync when back",
+};
+interface RealtimePass {
+  enabled: boolean;
+  url?: string;
+  token?: string;
+  user?: { id: string; name: string; color: string };
+}
+
 async function fetchDoc(id: string): Promise<FullDoc> {
   const r = await fetch(`/api/docs/${encodeURIComponent(id)}`, { cache: "no-store" });
   if (r.status === 404) throw new Error(NOT_FOUND);
@@ -62,7 +83,14 @@ export default function DocPage({ params }: { params: { id: string } }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<Mode>("pending");
+  const [collab, setCollab] = useState<Collab | null>(null);
+  const [retry, setRetry] = useState(0);
+  const [link, setLink] = useState<LinkStatus>("connecting");
+  const [others, setOthers] = useState<{ name: string; color: string }[]>([]);
 
+  const modeRef = useRef<Mode>("pending");
+  const providerRef = useRef<HocuspocusProvider | null>(null);
   const editorRef = useRef<Editor | null>(null);
   const titleRef = useRef("");
   const leaving = useRef(false);
@@ -83,15 +111,26 @@ export default function DocPage({ params }: { params: { id: string } }) {
           base: d.updatedAt,
           onState: setState,
           send: async (changes: Pending, base: string) => {
-            const body = JSON.stringify({ ...changes, baseUpdatedAt: base });
-            const res = await fetch(`/api/docs/${encodeURIComponent(d.id)}`, {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body,
-              // keepalive lets a save finish while the tab closes (browsers cap it near 64 KB).
-              keepalive: leaving.current && body.length < 60_000,
-            });
-            const data = await res.json().catch(() => ({}));
+            const put = (b: string) => {
+              const body = JSON.stringify({ ...changes, baseUpdatedAt: b });
+              return fetch(`/api/docs/${encodeURIComponent(d.id)}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body,
+                // keepalive lets a save finish while the tab closes (browsers cap it near 64 KB).
+                keepalive: leaving.current && body.length < 60_000,
+              });
+            };
+            let res = await put(base);
+            let data = await res.json().catch(() => ({}));
+            // Live: the realtime server's saves move updatedAt all the time, so a title-only change retries once on the newest one.
+            if (res.status === 409 && modeRef.current === "live" && changes.content === undefined) {
+              const cur = await fetchDoc(d.id).catch(() => null);
+              if (cur) {
+                res = await put(cur.updatedAt);
+                data = await res.json().catch(() => ({}));
+              }
+            }
             if (res.status === 409) {
               setConflictBy(data.updatedBy?.name ?? null);
               return "conflict";
@@ -110,6 +149,95 @@ export default function DocPage({ params }: { params: { id: string } }) {
     };
   }, [params.id]);
 
+  // Try live co-editing; fall back to solo autosave if it's off or doesn't sync in time.
+  useEffect(() => {
+    let active = true;
+    let provider: HocuspocusProvider | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const url = `/api/docs/${encodeURIComponent(params.id)}/realtime`;
+    const pass = async (): Promise<RealtimePass> => {
+      const r = await fetch(url, { method: "POST", cache: "no-store" });
+      return r.ok ? r.json() : { enabled: false };
+    };
+    const offline = () => {
+      clearTimeout(timer);
+      provider?.destroy();
+      provider = null;
+      providerRef.current = null;
+      if (!active) return;
+      modeRef.current = "offline";
+      setCollab(null);
+      setMode("offline");
+    };
+    const solo = () => {
+      clearTimeout(timer);
+      provider?.destroy();
+      provider = null;
+      providerRef.current = null;
+      if (!active) return;
+      modeRef.current = "solo";
+      setCollab(null);
+      setMode("solo");
+    };
+
+    void (async () => {
+      const cfg = await pass().catch((): RealtimePass => ({ enabled: false }));
+      if (!active) return;
+      if (!cfg.enabled || !cfg.url || !cfg.token || !cfg.user) return solo();
+      const { HocuspocusProvider } = await import("@hocuspocus/provider");
+      if (!active) return;
+      const user = { name: cfg.user.name, color: cfg.user.color };
+      let first: string | null = cfg.token;
+      let synced = false;
+      timer = setTimeout(() => !synced && offline(), LIVE_CONNECT_TIMEOUT_MS);
+      const p: HocuspocusProvider = new HocuspocusProvider({
+        url: cfg.url,
+        name: params.id,
+        // Passes last 10 minutes: every connect after the first asks for a fresh one.
+        token: async () => {
+          if (first) {
+            const t = first;
+            first = null;
+            return t;
+          }
+          return (await pass().catch((): RealtimePass => ({ enabled: false }))).token ?? "";
+        },
+        onSynced: ({ state }) => {
+          if (!state || synced || !active) return;
+          synced = true;
+          clearTimeout(timer);
+          providerRef.current = p;
+          modeRef.current = "live";
+          setCollab({ provider: p, user });
+          setMode("live");
+        },
+        onStatus: ({ status }) => active && setLink(status as LinkStatus),
+        // Live editing is on: before the first sync a failure means read-only (offline), never solo saving,
+        // because the live copy could overwrite solo saves. After it, the provider keeps reconnecting.
+        onAuthenticationFailed: () => !synced && offline(),
+        onClose: () => !synced && offline(),
+        onAwarenessChange: ({ states }) => {
+          if (!active) return;
+          const seen = new Map<string, { name: string; color: string }>();
+          for (const s of states) {
+            const u = s.user as { name?: string; color?: string } | undefined;
+            if (s.clientId === p.document.clientID || !u?.name) continue;
+            seen.set(u.name, { name: u.name, color: u.color ?? "#9c8f7d" });
+          }
+          setOthers([...seen.values()]);
+        },
+      });
+      provider = p;
+    })();
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      provider?.destroy();
+      providerRef.current = null;
+    };
+  }, [params.id, retry]);
+
   // Save when the tab is hidden or closed.
   useEffect(() => {
     const away = () => {
@@ -124,8 +252,9 @@ export default function DocPage({ params }: { params: { id: string } }) {
     };
     // Large docs can't be sent reliably while the tab closes, so ask before leaving with unsaved changes.
     const warn = (e: BeforeUnloadEvent) => {
-      if (!saver.current?.hasPending()) return;
-      void saver.current.flush();
+      const unsynced = (providerRef.current?.unsyncedChanges ?? 0) > 0;
+      if (!saver.current?.hasPending() && !unsynced) return;
+      void saver.current?.flush();
       e.preventDefault();
       e.returnValue = "";
     };
@@ -139,7 +268,10 @@ export default function DocPage({ params }: { params: { id: string } }) {
     };
   }, []);
 
-  const onChange = useCallback((json: JSONContent) => saver.current?.change({ content: json }), []);
+  // Live: the body syncs and is saved by the realtime server, so only solo mode autosaves content.
+  const onChange = useCallback((json: JSONContent) => {
+    if (modeRef.current !== "live") saver.current?.change({ content: json });
+  }, []);
   const onBlur = useCallback(() => void saver.current?.flush(), []);
   const onReady = useCallback((e: Editor) => (editorRef.current = e), []);
 
@@ -148,7 +280,8 @@ export default function DocPage({ params }: { params: { id: string } }) {
     setDoc(d);
     setTitle(d.title);
     titleRef.current = d.title;
-    editorRef.current?.commands.setContent(d.content ?? "", false);
+    // Live: the body already shows everyone's edits; restore pushes its content separately.
+    if (modeRef.current !== "live") editorRef.current?.commands.setContent(d.content ?? "", false);
   }
 
   async function loadTheirs() {
@@ -170,7 +303,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
     try {
       const d = await fetchDoc(params.id);
       setConflictBy(undefined);
-      const content = editorRef.current?.getJSON();
+      const content = modeRef.current === "live" ? undefined : editorRef.current?.getJSON();
       await saver.current?.resolve(d.updatedAt, { title: titleRef.current, ...(content ? { content } : {}) });
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Couldn't save.");
@@ -243,6 +376,19 @@ export default function DocPage({ params }: { params: { id: string } }) {
                 <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.9} />
                 Documents
               </Link>
+              {mode === "live" && (
+                <span className="flex flex-wrap items-center gap-2 text-muted" aria-live="polite">
+                  <span className={cn(link === "disconnected" && "text-red-500")}>{LINK_LABEL[link]}</span>
+                  {others.length > 0 && (
+                    <span className="flex items-center gap-1.5">
+                      {others.map((o) => (
+                        <span key={o.name} className="w-2 h-2 rounded-full" style={{ backgroundColor: o.color }} aria-hidden />
+                      ))}
+                      <span dir="auto">{others.map((o) => o.name).join(", ")} editing</span>
+                    </span>
+                  )}
+                </span>
+              )}
               <span className={cn("ms-auto", state === "error" || state === "conflict" ? "text-red-500" : "text-muted")} aria-live="polite">
                 {saveLabel(state) ||
                   (doc && `Edited ${timeAgo(doc.updatedAt)}${doc.updatedBy?.name ? ` by ${doc.updatedBy.name}` : ""}`)}
@@ -339,7 +485,19 @@ export default function DocPage({ params }: { params: { id: string } }) {
                   aria-label="Title"
                   className="w-full bg-transparent font-display text-3xl mb-4 placeholder:text-muted focus:outline-none"
                 />
-                <RichTextEditor content={initial} onChange={onChange} onBlur={onBlur} onReady={onReady} />
+                {mode === "offline" && (
+                  <div className="mb-3 rounded-lg border border-line bg-panel-2 px-3 py-2 text-xs text-ink-text" role="status">
+                    Live editing can't connect right now, so this document is read-only.{" "}
+                    <button onClick={() => { setMode("pending"); setRetry((n) => n + 1); }} className="text-brass font-medium hover:underline">
+                      Retry
+                    </button>
+                  </div>
+                )}
+                {mode === "pending" ? (
+                  <div className="min-h-[50vh] text-sm text-muted">Loading editor...</div>
+                ) : (
+                  <RichTextEditor key={mode} content={initial} editable={mode !== "offline"} collab={collab} onChange={onChange} onBlur={onBlur} onReady={onReady} />
+                )}
               </Panel>
             )}
 
@@ -356,6 +514,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
           <aside className="lg:w-80 shrink-0 border-t lg:border-t-0 lg:border-l border-line bg-panel lg:overflow-y-auto scroll-thin" aria-label="Version history">
             <VersionHistory
               docId={doc.id}
+              live={mode === "live"}
               onClose={() => setHistoryOpen(false)}
               beforeRestore={async () => {
                 await saver.current?.flush();
@@ -363,6 +522,8 @@ export default function DocPage({ params }: { params: { id: string } }) {
               onRestored={async () => {
                 const d = await fetchDoc(params.id);
                 showServer(d);
+                // Live: put the restored text into the shared doc so every open editor (and the server's copy) switches to it.
+                if (modeRef.current === "live") editorRef.current?.commands.setContent(d.content ?? "");
                 setConflictBy(undefined);
                 saver.current?.resolve(d.updatedAt);
               }}
@@ -406,11 +567,13 @@ function ShareControl({ doc, onChange }: { doc: FullDoc; onChange: (projectId: s
 
 function VersionHistory({
   docId,
+  live,
   onClose,
   beforeRestore,
   onRestored,
 }: {
   docId: string;
+  live: boolean;
   onClose: () => void;
   beforeRestore: () => Promise<void>;
   onRestored: () => Promise<void>;
@@ -489,7 +652,11 @@ function VersionHistory({
           </div>
           {confirm ? (
             <div className="mt-3 text-xs space-y-2">
-              <p>Replace the current text with this version? Anyone with the doc sees the change.</p>
+              <p>
+                {live
+                  ? "Replace the current text with this version? The editor changes right away for everyone editing now."
+                  : "Replace the current text with this version? Anyone with the doc sees the change."}
+              </p>
               <div className="flex gap-2">
                 <button onClick={() => void restore()} disabled={restoring} className={cn(BTN, "bg-brass text-white disabled:opacity-60")}>
                   {restoring ? "Restoring..." : "Restore"}

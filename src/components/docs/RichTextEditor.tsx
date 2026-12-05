@@ -7,6 +7,9 @@ import { EditorContent, Extension, useEditor, type Editor, type JSONContent } fr
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Link from "@tiptap/extension-link";
+import Collaboration from "@tiptap/extension-collaboration";
+import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
+import type { HocuspocusProvider } from "@hocuspocus/provider";
 import { Bold, Heading1, Heading2, Italic, Link2, List, ListOrdered, Quote } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +37,18 @@ const PROSE = cn(
   "[&_.is-editor-empty:first-child]:before:content-[attr(data-placeholder)] [&_.is-editor-empty:first-child]:before:text-muted [&_.is-editor-empty:first-child]:before:float-left [&_.is-editor-empty:first-child]:before:h-0 [&_.is-editor-empty:first-child]:before:pointer-events-none"
 );
 
+// Other people's carets and name labels (rendered by CollaborationCursor, colour set inline per user).
+const CURSOR_CSS = `
+.collaboration-cursor__caret{position:relative;margin-left:-1px;margin-right:-1px;border-left:1px solid;border-right:1px solid;word-break:normal;pointer-events:none}
+.collaboration-cursor__label{position:absolute;top:-1.4em;left:-1px;font-size:11px;font-weight:500;line-height:normal;white-space:nowrap;color:#fff;padding:1px 6px;border-radius:4px 4px 4px 0;user-select:none}
+`;
+
+/** Live co-editing: the synced provider and how this person appears to others. */
+export interface Collab {
+  provider: HocuspocusProvider;
+  user: { name: string; color: string };
+}
+
 export interface RichTextEditorProps {
   content: JSONContent | null;
   editable?: boolean;
@@ -42,18 +57,25 @@ export interface RichTextEditorProps {
   onBlur?: () => void;
   /** Gives the page the editor so it can replace content (reload, restore). */
   onReady?: (editor: Editor) => void;
+  /** When set, the body comes from the shared Y.Doc instead of `content`. */
+  collab?: Collab | null;
 }
 
-export default function RichTextEditor({ content, editable = true, placeholder = "Start writing...", onChange, onBlur, onReady }: RichTextEditorProps) {
+export default function RichTextEditor({ content, editable = true, placeholder = "Start writing...", onChange, onBlur, onReady, collab }: RichTextEditorProps) {
   const editor = useEditor({
     immediatelyRender: false,
     editable,
-    content: content ?? "",
+    // Live: the server seeds the Y.Doc from the saved content, so the editor starts empty.
+    content: collab ? undefined : content ?? "",
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+      // Collaboration brings its own undo, so StarterKit's history is off when live.
+      StarterKit.configure({ heading: { levels: [1, 2, 3] }, ...(collab ? { history: false as const } : {}) }),
       Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" } }),
       Placeholder.configure({ placeholder }),
       AutoDir,
+      ...(collab
+        ? [Collaboration.configure({ document: collab.provider.document }), CollaborationCursor.configure({ provider: collab.provider, user: collab.user })]
+        : []),
     ],
     editorProps: { attributes: { class: PROSE, dir: "auto", "aria-label": "Document body", role: "textbox", "aria-multiline": "true" } },
     onUpdate: ({ editor }) => onChange?.(editor.getJSON()),
@@ -68,6 +90,7 @@ export default function RichTextEditor({ content, editable = true, placeholder =
   if (!editor) return <div className="min-h-[50vh] text-sm text-muted">Loading editor...</div>;
   return (
     <div>
+      {collab && <style>{CURSOR_CSS}</style>}
       {editable && <Toolbar editor={editor} />}
       <EditorContent editor={editor} />
     </div>

@@ -17,6 +17,7 @@ import {
   VERSION_EVERY_MS,
 } from "@/lib/docs";
 import { loadDoc, notFound, requireScope } from "@/lib/docs-server";
+import { realtimeConfig } from "@/lib/realtime-config";
 
 type Params = { params: { id: string } };
 
@@ -40,7 +41,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   const doc = await prisma.doc.findFirst({
     where: { id: params.id, ...docAccessWhere(scope) },
-    select: { id: true, ownerId: true, title: true, visibility: true, projectId: true, updatedAt: true },
+    select: { id: true, ownerId: true, title: true, visibility: true, projectId: true, updatedAt: true, ydoc: true },
   });
   if (!doc) return notFound();
 
@@ -77,10 +78,20 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     base = parseBaseUpdatedAt(b.baseUpdatedAt);
     if (!base) return NextResponse.json({ error: "missing_base", message: "Send baseUpdatedAt with edits." }, { status: 400 });
     if (b.content !== undefined) {
+      // Once a doc has live state and live editing is switched on, content changes only go through the
+      // realtime server; a REST save here could be overwritten by its in-memory copy.
+      if (doc.ydoc && realtimeConfig({ REALTIME_SECRET: process.env.REALTIME_SECRET, NEXT_PUBLIC_REALTIME_URL: process.env.NEXT_PUBLIC_REALTIME_URL })) {
+        return NextResponse.json(
+          { error: "live_session", message: "This document uses live editing. Reload the page to edit it live." },
+          { status: 409 }
+        );
+      }
       const check = checkDocContent(b.content);
       if (!check.ok) return NextResponse.json({ error: check.error, message: check.message }, { status: check.status });
       data.content = b.content as Prisma.InputJsonValue;
       data.text = docText(b.content);
+      // A non-live save replaces the live state: the realtime server rebuilds it from content.
+      data.ydoc = null;
     }
     if (b.title !== undefined) data.title = cleanDocTitle(b.title);
     data.updatedById = scope.userId;
