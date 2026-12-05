@@ -27,12 +27,20 @@ export async function POST(req: NextRequest, { params }: { params: { projectId: 
     return NextResponse.json({ error: "too_many", message: "This space has too many connections." }, { status: 400 });
   }
 
-  const link = await prisma.spaceLink.upsert({
-    where: { projectId_fromKey_toKey: { projectId: project.id, fromKey: ends[0], toKey: ends[1] } },
-    create: { workspaceId: scope.workspaceId, projectId: project.id, fromKey: ends[0], toKey: ends[1], createdById: scope.userId },
-    update: {},
-    select: { id: true, fromKey: true, toKey: true },
-  });
+  const where = { projectId_fromKey_toKey: { projectId: project.id, fromKey: ends[0], toKey: ends[1] } };
+  const select = { id: true, fromKey: true, toKey: true };
+  const link = await prisma.spaceLink
+    .upsert({
+      where,
+      create: { workspaceId: scope.workspaceId, projectId: project.id, fromKey: ends[0], toKey: ends[1], createdById: scope.userId },
+      update: {},
+      select,
+    })
+    // Two clicks at once: the other request created it first; return that one.
+    .catch(async (e: { code?: string }) => {
+      if (e?.code === "P2002") return prisma.spaceLink.findUniqueOrThrow({ where, select });
+      throw e;
+    });
   return NextResponse.json({ link });
 }
 

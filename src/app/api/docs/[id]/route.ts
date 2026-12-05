@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { cardKey } from "@/lib/spaces/layout";
+import { linksTouching } from "@/lib/spaces/links";
 import { scopeFilter } from "@/lib/ai/scope";
 import { logActivity } from "@/lib/activity";
 import {
@@ -160,6 +162,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   await prisma.$transaction([
     prisma.comment.deleteMany({ where: { targetKind: "DOC", targetId: doc.id } }),
     prisma.spaceItem.deleteMany({ where: { kind: "DOC", refId: doc.id } }),
+    prisma.spaceLink.deleteMany({ where: linksTouching([cardKey("DOC", doc.id)]) }),
     prisma.doc.delete({ where: { id: doc.id } }),
   ]);
   await logActivity(scope, { verb: "deleted", targetKind: "DOC", targetId: doc.id, projectId: null, summary: doc.title });

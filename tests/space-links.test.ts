@@ -29,3 +29,10 @@ assert.ok(p2.x > p1.x && p2.y > p1.y, "order kept");
 assert.doesNotThrow(() => minimapProjector([], 100, 50)({ x: 0, y: 0 }));
 
 console.log("space-links: ok");
+
+// Review fixes: deleting an item removes its connections; the minimap fits the cards, not the origin.
+import { linksTouching } from "@/lib/spaces/links";
+assert.deepEqual(linksTouching(["TASK:a"]), { OR: [{ fromKey: { in: ["TASK:a"] } }, { toKey: { in: ["TASK:a"] } }] });
+const far = minimapProjector([{ x: 100, y: 100 }, { x: 110, y: 104 }], 168, 112);
+assert.ok(far({ x: 100, y: 100 }).x < 20 && far({ x: 110, y: 104 }).x > 148, "far-away cards use the whole minimap");
+console.log("space-links review fixes: ok");
