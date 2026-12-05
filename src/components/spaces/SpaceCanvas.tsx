@@ -5,7 +5,7 @@
 // this component only draws them and reports clicks and moves.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
-import { Html, MapControls, RoundedBox } from "@react-three/drei";
+import { Html, Line, MapControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { columnHeaders } from "@/lib/spaces/layout";
 
@@ -27,6 +27,13 @@ export interface CanvasCard {
 }
 
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+/** A connection line between two cards (by key). */
+export interface CanvasLink {
+  id: string;
+  a: string;
+  b: string;
+}
 
 function Card({
   card,
@@ -132,7 +139,9 @@ export default function SpaceCanvas({
   focus,
   onSelect,
   onMove,
+  links = [],
 }: {
+  links?: CanvasLink[];
   cards: CanvasCard[];
   hasFiles: boolean;
   hasDocs?: boolean;
@@ -144,6 +153,7 @@ export default function SpaceCanvas({
   const controls = useRef<any>(null);
   const [dragging, setDragging] = useState(false);
   const headers = useMemo(() => columnHeaders(hasFiles, hasDocs), [hasFiles, hasDocs]);
+  const byKey = useMemo(() => new Map(cards.map((c) => [c.key, c])), [cards]);
   // Frame every card on first load: centre on them and back off far enough to fit the widest row.
   const view = useMemo(() => {
     const xs = cards.map((c) => c.x);
@@ -186,6 +196,26 @@ export default function SpaceCanvas({
           <div className="text-[12px] uppercase tracking-[0.14em] text-muted whitespace-nowrap select-none">{h.label}</div>
         </Html>
       ))}
+      {/* Connections: drawn just above the floor, under the cards. */}
+      {links.map((l) => {
+        const a = byKey.get(l.a);
+        const b = byKey.get(l.b);
+        if (!a || !b) return null;
+        const on = selectedKey === l.a || selectedKey === l.b;
+        return (
+          <Line
+            key={l.id}
+            points={[
+              [a.x, 0.03, a.y],
+              [b.x, 0.03, b.y],
+            ]}
+            color={SELECT}
+            lineWidth={on ? 3 : 1.6}
+            transparent
+            opacity={on ? 0.85 : 0.4}
+          />
+        );
+      })}
       {cards.map((c) => (
         <Card key={c.key} card={c} selected={c.key === selectedKey} onSelect={onSelect} onMove={onMove} setDragging={setDragging} />
       ))}

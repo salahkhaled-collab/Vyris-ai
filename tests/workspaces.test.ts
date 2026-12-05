@@ -61,7 +61,7 @@ const req = (body: unknown) => ({ json: async () => body }) as any;
     assert.equal(navigationFor("WORK"), navigation);
     assert.equal(navigationFor(null), navigation, "while loading, show the original");
     const student = navigationFor("STUDENT").flatMap((g: any) => g.items.map((i: any) => i.href));
-    assert.deepEqual(student, ["/dashboard", "/study", "/study/room", "/projects", "/tasks", "/activity", "/calendar", "/documents", "/boards", "/automation"]);
+    assert.deepEqual(student, ["/dashboard", "/study", "/projects", "/tasks", "/activity", "/calendar", "/documents", "/boards", "/automation"]);
   });
 
   // ── Route isolation ──────────────────────────────────────────────────────
