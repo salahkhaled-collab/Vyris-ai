@@ -10,6 +10,9 @@ import { ownedFilter, scopeFilter, type Scope } from "./scope";
 import { workspaceMembersWhere } from "@/lib/workspace";
 import { taskAccessWhere } from "@/lib/task-access";
 import { docAccessWhere } from "@/lib/docs";
+import { MAX_AI_STICKIES, STICKY_COLORS } from "@/lib/board-templates";
+
+const STICKY_COLOR_NAMES = Object.keys(STICKY_COLORS);
 import type { VyrisToolName } from "./tools";
 
 export const WRITE_TOOLS = new Set<string>([
@@ -30,6 +33,7 @@ export const WRITE_TOOLS = new Set<string>([
   "complete_commitment",
   "add_comment",
   "create_doc",
+  "add_board_stickies",
 ]);
 
 export function isWriteTool(name: string): name is VyrisToolName {
@@ -85,6 +89,22 @@ export function normalizeActionInput(
     const v = typeof out[field] === "string" ? (out[field] as string).trim().toUpperCase() : "";
     if (!allowed.includes(v)) return { ok: false, error: `${field} must be one of ${allowed.join(", ")}.` };
     out[field] = v;
+  }
+  if (tool === "add_board_stickies") {
+    const list = out.stickies;
+    if (!Array.isArray(list) || list.length === 0) return { ok: false, error: "Give at least one sticky." };
+    if (list.length > MAX_AI_STICKIES) return { ok: false, error: `At most ${MAX_AI_STICKIES} stickies at once.` };
+    const clean: { text: string; color?: string }[] = [];
+    for (const item of list) {
+      const text = typeof (item as { text?: unknown })?.text === "string" ? ((item as { text: string }).text).trim() : "";
+      const color = (item as { color?: unknown })?.color;
+      if (!text || text.length > 200) return { ok: false, error: "Each sticky needs text of at most 200 characters." };
+      if (color !== undefined && color !== null && !(typeof color === "string" && STICKY_COLOR_NAMES.includes(color))) {
+        return { ok: false, error: `Sticky colour must be one of ${STICKY_COLOR_NAMES.join(", ")}.` };
+      }
+      clean.push(typeof color === "string" ? { text, color } : { text });
+    }
+    out.stickies = clean;
   }
   return { ok: true, input: out };
 }
@@ -223,6 +243,10 @@ export function summarizeAction(
         : names.project ? `project ${q(names.project)}` : "a project";
       return `Comment on ${on}`;
     }
+    case "add_board_stickies": {
+      const n = Array.isArray(input.stickies) ? input.stickies.length : 0;
+      return `Add ${n} stick${n === 1 ? "y" : "ies"} to board ${names.doc ? q(names.doc) : ""} in a frame ${q(str(input.title, 60))}`.replace("  ", " ");
+    }
     case "create_doc":
       return `Create doc ${q(str(input.title))}${project ? `, shared with ${q(project)}` : ", private"}`;
     default:
@@ -256,6 +280,11 @@ export async function describeAction(tool: string, input: Record<string, unknown
       if (p) names.project = p.title;
     } else if (targetId && targetKind === "DOC") {
       const d = await prisma.doc.findFirst({ where: { id: targetId, ...docAccessWhere(scope) }, select: { title: true } });
+      if (d) names.doc = d.title;
+    }
+    const docId = str(input.docId, 100);
+    if (docId) {
+      const d = await prisma.doc.findFirst({ where: { id: docId, kind: "BOARD", ...docAccessWhere(scope) }, select: { title: true } });
       if (d) names.doc = d.title;
     }
     const riskId = str(input.riskId, 100);

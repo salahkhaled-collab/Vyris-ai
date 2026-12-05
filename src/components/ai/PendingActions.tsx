@@ -41,7 +41,8 @@ export function PendingActions({ actions }: { actions: PendingActionView[] }) {
         return;
       }
       set(a.id, { status: "done" });
-      window.dispatchEvent(new CustomEvent(AI_ACTION_EVENT, { detail: { tool: a.tool } }));
+      const docId = typeof a.input.docId === "string" ? a.input.docId : undefined;
+      window.dispatchEvent(new CustomEvent(AI_ACTION_EVENT, { detail: { tool: a.tool, docId } }));
     } catch {
       set(a.id, { status: "error", message: "Couldn't reach Vyris." });
     }

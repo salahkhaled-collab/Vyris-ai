@@ -88,11 +88,18 @@ export const EMPTY_BOARD = { type: "board", elements: [] as string[] };
 export function boardText(content: unknown, max = 100_000): string {
   const els = (content as { elements?: unknown })?.elements;
   if (!Array.isArray(els)) return "";
-  return els
+  const texts = els
     .filter((e): e is { type: string; text: string; isDeleted?: boolean } => !!e && typeof e === "object" && (e as { type?: unknown }).type === "text" && typeof (e as { text?: unknown }).text === "string" && !(e as { isDeleted?: boolean }).isDeleted)
-    .map((e) => e.text)
-    .join("\n")
-    .slice(0, max);
+    .map((e) => e.text);
+  // Stickies the assistant added that the editor hasn't placed yet still count for search and the AI.
+  const pending = (content as { pending?: unknown })?.pending;
+  if (Array.isArray(pending)) {
+    for (const p of pending) {
+      const t = (p as { label?: { text?: unknown } } | null)?.label?.text;
+      if (typeof t === "string" && t) texts.push(t);
+    }
+  }
+  return texts.join("\n").slice(0, max);
 }
 export const DOC_VISIBILITIES = ["PRIVATE", "PROJECT"] as const;
 export const DOC_PREVIEW_CHARS = 160;
