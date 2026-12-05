@@ -8,6 +8,7 @@
 // Server-only. Throws if the model call fails; callers turn that into a 502.
 
 import { completeWithPythonLlm, type PythonMessage } from "@/lib/ai/python-client";
+import { rateLimitWait } from "@/lib/inbox-ai";
 import { VYRIS_TOOLS, runTool, type VyrisToolName } from "@/lib/ai/tools";
 import { VYRIS_STUDENT_PROMPT, VYRIS_SYSTEM_PROMPT } from "@/lib/ai/system-prompt";
 import { prisma } from "@/lib/prisma";
@@ -33,6 +34,11 @@ const MAX_TOOL_RESULT_CHARS = 12_000;
 export const TURN_BUDGET_MS = 40_000;
 /** Don't start another model call with less time than this left. */
 const MIN_CALL_MS = 8_000;
+
+/** Retry a rate-limited call only if, after waiting, a full call still fits in the turn. */
+export function canRetryAfter(waitMs: number, leftMs: number): boolean {
+  return waitMs <= 30_000 && leftMs - waitMs >= MIN_CALL_MS;
+}
 const KNOWN_TOOLS = new Set<string>(VYRIS_TOOLS.map((t) => t.name));
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -93,13 +99,19 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
     if (left < MIN_CALL_MS) {
       return done("That took longer than I can spend on one reply. Ask again to continue.");
     }
-    const completion = await completeWithPythonLlm({
-      system,
-      messages,
-      tools: VYRIS_TOOLS,
-      maxTokens: MAX_TOKENS,
-      timeoutMs: left,
-    });
+    const call = () =>
+      completeWithPythonLlm({ system, messages, tools: VYRIS_TOOLS, maxTokens: MAX_TOKENS, timeoutMs: deadline - Date.now() });
+    let completion;
+    try {
+      completion = await call();
+    } catch (err) {
+      // Free AI plans limit tokens per minute; a turn that reads then writes can hit it
+      // mid-way. Wait it out once when the reply can still finish in time.
+      const wait = rateLimitWait(err);
+      if (wait === null || !canRetryAfter(wait * 1000, deadline - Date.now())) throw err;
+      await new Promise((res) => setTimeout(res, wait * 1000));
+      completion = await call();
+    }
 
     if (completion.toolCalls.length === 0) return done(completion.text);
 
