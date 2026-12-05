@@ -51,3 +51,10 @@ assert.equal(canRetryAfter(24_000, 38_000), true);
 assert.equal(canRetryAfter(24_000, 30_000), false);
 assert.equal(canRetryAfter(45_000, 120_000), false);
 console.log("ai retry: ok");
+
+// Optional ids in the new tools accept null (strict providers reject null for a plain "string").
+const schemaOf = (n: string) => (VYRIS_TOOLS.find((t) => t.name === n)!.input_schema as { properties: Record<string, { type: unknown }> }).properties;
+assert.deepEqual(schemaOf("create_doc").projectId.type, ["string", "null"]);
+assert.deepEqual(schemaOf("get_docs").projectId.type, ["string", "null"]);
+assert.deepEqual(schemaOf("get_activity").sinceISO.type, ["string", "null"]);
+console.log("ai nullable: ok");
