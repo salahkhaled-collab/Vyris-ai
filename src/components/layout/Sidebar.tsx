@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { navigationFor, settingsItem, toggleGroup, isGroupOpen } from "@/lib/navigation";
 import { VyrisMark } from "@/components/ui/VyrisMark";
@@ -25,6 +25,13 @@ export function Sidebar() {
       if (Array.isArray(v)) setClosed(v.filter((x) => typeof x === "string"));
     } catch {}
   }, []);
+  // Hide the whole sidebar (desktop); remembered like the folded groups.
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => setHidden(localStorage.getItem("vyris.sidebar.hidden") === "1"), []);
+  const setSidebarHidden = (h: boolean) => {
+    setHidden(h);
+    localStorage.setItem("vyris.sidebar.hidden", h ? "1" : "0");
+  };
   const toggle = (label: string) =>
     setClosed((c) => {
       const next = toggleGroup(c, label);
@@ -32,16 +39,36 @@ export function Sidebar() {
       return next;
     });
 
+  if (hidden)
+    return (
+      <button
+        onClick={() => setSidebarHidden(false)}
+        title="Show sidebar"
+        aria-label="Show sidebar"
+        className="hidden lg:flex fixed top-1/2 -translate-y-1/2 left-0 z-40 w-6 h-12 items-center justify-center rounded-r-lg bg-panel border border-l-0 border-line text-muted hover:text-ink-text shadow-sm"
+      >
+        <PanelLeftOpen className="w-3.5 h-3.5" strokeWidth={1.75} />
+      </button>
+    );
+
   return (
     <aside className="hidden lg:flex w-64 flex-col bg-panel border-r border-line">
       <div className="px-6 py-6 flex items-center gap-3">
         <VyrisMark size="md" />
-        <div>
+        <div className="flex-1 min-w-0">
           <div className="font-display text-lg tracking-wide">Vyris</div>
           <div className="text-[10px] uppercase tracking-[0.18em] text-muted">
             {workspace?.mode === "STUDENT" ? "Study assistant" : "Chief of Staff"}
           </div>
         </div>
+        <button
+          onClick={() => setSidebarHidden(true)}
+          title="Hide sidebar"
+          aria-label="Hide sidebar"
+          className="p-1 -mr-2 rounded-md text-muted hover:text-ink-text hover:bg-black/[0.04]"
+        >
+          <PanelLeftClose className="w-4 h-4" strokeWidth={1.75} />
+        </button>
       </div>
 
       {session?.user && <WorkspaceSwitcher className="px-3 pb-2 border-b border-line" />}
