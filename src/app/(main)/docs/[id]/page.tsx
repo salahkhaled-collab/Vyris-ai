@@ -424,7 +424,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
                 <button
                   onClick={() =>
                     openAskVyris({
-                      prompt: `Read the ${doc.kind === "BOARD" ? "board" : "doc"} "${doc.title}" (id ${doc.id}). Summarize it, list open questions and suggest tasks.`,
+                      prompt: `Read the ${doc.kind === "BOARD" ? "board" : "doc"} with id ${doc.id}. Summarize it, list open questions and suggest tasks.`,
                     })
                   }
                   className={cn(BTN, "flex items-center gap-1.5 bg-panel-2")}

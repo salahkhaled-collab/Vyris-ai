@@ -40,3 +40,7 @@ assert.equal(summarizeAction("create_doc", { title: "Weekly summary" }), 'Create
 assert.equal(summarizeAction("create_doc", { title: "Plan" }, { project: "Launch" }), 'Create doc "Plan", shared with "Launch"');
 
 console.log("ai-workspace: ok");
+
+// Review fix: a long field that isn't text is refused (it would bypass every cap).
+assert.equal(normalizeActionInput("create_doc", { title: "x", body: { huge: "y".repeat(50_000) } }).ok, false);
+console.log("ai-workspace review fixes: ok");

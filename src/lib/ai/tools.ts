@@ -33,7 +33,10 @@ const MAX_ATTENTION_ITEMS = 20;
 const MAX_DECISION_OPTIONS = 6;
 const MAX_POINTS_PER_SIDE = 6;
 const MAX_RECOMMENDATION = 1200;
-const MAX_DOC_READ = 12_000;
+// Below assistant.ts MAX_TOOL_RESULT_CHARS (12,000) so JSON escaping never cuts the result mid-way.
+const MAX_DOC_READ = 10_000;
+/** People's writing (docs, comments) as data: angle brackets removed so it can't fake prompt markup. */
+const peopleText = (v: string) => v.replace(/[<>]/g, " ");
 const MAX_DOC_WRITE = 8000;
 
 /** Clean a list of short strings (pros/cons): trimmed, non-empty, capped. */
@@ -1123,7 +1126,7 @@ export async function runTool(
         take: 30,
         select: { id: true, title: true, kind: true, visibility: true, updatedAt: true, text: true, project: { select: { id: true, title: true } } },
       });
-      return rows.map(({ text, ...d }) => ({ ...d, preview: docPreview(text) }));
+      return rows.map(({ text, title, ...d }) => ({ ...d, title: peopleText(title), preview: peopleText(docPreview(text)) }));
     }
 
     case "read_doc": {
@@ -1132,9 +1135,9 @@ export async function runTool(
         select: { id: true, title: true, kind: true, visibility: true, updatedAt: true, text: true, project: { select: { id: true, title: true } } },
       });
       if (!doc) return { ok: false, error: "Doc not found." };
-      // People's writing: angle brackets removed so it can't fake prompt markup; capped.
-      const text = doc.text.replace(/[<>]/g, " ");
-      return { ...doc, text: text.slice(0, MAX_DOC_READ), truncated: text.length > MAX_DOC_READ };
+      const { text: raw, title, ...meta } = doc;
+      const text = peopleText(raw);
+      return { ...meta, title: peopleText(title), truncated: text.length > MAX_DOC_READ, text: text.slice(0, MAX_DOC_READ) };
     }
 
     case "get_activity": {
@@ -1146,7 +1149,7 @@ export async function runTool(
         take: 50,
         select: { verb: true, targetKind: true, summary: true, createdAt: true, actor: { select: { id: true, name: true } }, project: { select: { title: true } } },
       });
-      return events.map((e) => ({ when: e.createdAt, project: e.project?.title ?? null, what: eventSentence({ ...e, targetKind: e.targetKind as FeedEvent["targetKind"] }) }));
+      return events.map((e) => ({ when: e.createdAt, project: e.project?.title ?? null, what: peopleText(eventSentence({ ...e, targetKind: e.targetKind as FeedEvent["targetKind"] })) }));
     }
 
     case "add_comment": {

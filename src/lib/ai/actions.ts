@@ -74,6 +74,7 @@ export function normalizeActionInput(
   const long = LONG_FIELDS[tool] ?? {};
   for (const [field, max] of Object.entries(long)) {
     const v = input[field];
+    if (v !== undefined && v !== null && typeof v !== "string") return { ok: false, error: `${field} must be text.` };
     if (typeof v === "string" && v.length > max) return { ok: false, error: `${field} is longer than ${max} characters. Shorten it.` };
   }
   const rest = Object.fromEntries(Object.entries(input).filter(([k]) => !(k in long)));

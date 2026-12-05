@@ -52,7 +52,6 @@ export function contentMatchesKind(kind: string, content: unknown): boolean {
   return ((content as { type?: unknown } | null)?.type === "board") === (kind === "BOARD");
 }
 
-/** A minimal valid Tiptap document. */
 /**
  * Plain text (as an AI writes it) to Tiptap JSON: "# "/"## " headings, "- " bullets,
  * other lines paragraphs. Blank lines separate blocks.
@@ -77,6 +76,7 @@ export function textToDoc(text: string): { type: "doc"; content: unknown[] } {
   return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
 }
 
+/** A minimal valid Tiptap document. */
 export const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] };
 
 export const DOC_KINDS = ["DOC", "NOTE", "BOARD"] as const;

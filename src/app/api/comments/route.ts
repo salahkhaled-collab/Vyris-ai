@@ -2,18 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
-import { scopeFilter, type Scope } from "@/lib/ai/scope";
-import { getScope, taskAccessWhere } from "@/lib/task-access";
+import { getScope } from "@/lib/task-access";
 import { workspaceMembersWhere } from "@/lib/workspace";
 import { logActivity } from "@/lib/activity";
 import { targetProject } from "@/lib/comment-target";
-import { docAccessWhere, docEventProject } from "@/lib/docs";
 import {
   commentSelect,
   filterMentions,
   isCommentTarget,
   parseCommentCreate,
-  type CommentTargetKind,
 } from "@/lib/comments";
 
 const COMMENT_LIST_CAP = 200;
