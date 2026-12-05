@@ -108,6 +108,8 @@ model Workspace {
   courses         Course[]
   assignments     Assignment[]
   spaceItems      SpaceItem[]
+  comments        Comment[]
+  activityEvents  ActivityEvent[]
 }
 
 model WorkspaceMember {
@@ -133,6 +135,8 @@ model User {
   commitments       Commitment[]
   courses           Course[]
   assignments       Assignment[]
+  comments          Comment[]           @relation("CommentAuthor")
+  activityEvents    ActivityEvent[]     @relation("ActivityActor")
   activityDays      UserActivityDay[]
   feedback          Feedback[]
   pushSubscriptions PushSubscription[]
@@ -275,10 +279,12 @@ model Project {
   teamId String?
   team   Team?   @relation(fields: [teamId], references: [id])
 
-  tasks      Task[]
-  documents  Document[]
-  emails     ProjectEmail[]
-  spaceItems SpaceItem[]
+  tasks          Task[]
+  documents      Document[]
+  emails         ProjectEmail[]
+  spaceItems     SpaceItem[]
+  comments       Comment[]
+  activityEvents ActivityEvent[]
 
   /// Workspace this record lives in (ADR 0001). Nullable until the backfill
   /// is verified; always set from the server-side scope, never the request.
@@ -558,8 +564,19 @@ model Task {
   strategicBetId String?
   strategicBet   StrategicBet? @relation(fields: [strategicBetId], references: [id], onDelete: SetNull)
 
+  /// ADR 0003. Existing tasks get MEDIUM.
+  priority   TaskPriority     @default(MEDIUM)
+  /// A subtask points at its parent task in the same project; deleting the parent deletes its subtasks.
+  parentId   String?
+  parent     Task?            @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks   Task[]           @relation("Subtasks")
+  /// "This task waits on those tasks" (same project only, enforced in the API).
+  dependsOn  TaskDependency[] @relation("TaskWaits")
+  blockingOf TaskDependency[] @relation("TaskBlocks")
+
   @@index([assigneeId])
   @@index([projectId])
+  @@index([parentId])
   @@index([ownerId])
   @@index([objectiveId])
   @@index([strategicBetId])
@@ -865,4 +882,73 @@ model SpaceItem {
 
   @@unique([projectId, kind, refId])
   @@index([workspaceId])
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+/// ADR 0003: task waits on another task of the same project.
+model TaskDependency {
+  taskId      String
+  task        Task     @relation("TaskWaits", fields: [taskId], references: [id], onDelete: Cascade)
+  dependsOnId String
+  dependsOn   Task     @relation("TaskBlocks", fields: [dependsOnId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@id([taskId, dependsOnId])
+  @@index([dependsOnId])
+}
+
+enum CommentTarget {
+  TASK
+  PROJECT
+}
+
+/// ADR 0003: one comment system for tasks and projects (documents later).
+/// Visible to whoever can see the target. No foreign key on targetId: two tables.
+model Comment {
+  id          String        @id @default(cuid())
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  targetKind  CommentTarget
+  targetId    String
+  authorId    String
+  author      User          @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  body        String        @db.Text
+  /// User ids mentioned with @, checked to be workspace members.
+  mentions    String[]      @default([])
+  createdAt   DateTime      @default(now())
+  editedAt    DateTime?
+
+  @@index([targetKind, targetId, createdAt])
+  @@index([projectId])
+}
+
+/// ADR 0003: meaningful changes for the activity feed (never views or keystrokes).
+model ActivityEvent {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Null for things outside a project; those are shown only to the actor.
+  projectId   String?
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  actorId     String
+  actor       User      @relation("ActivityActor", fields: [actorId], references: [id], onDelete: Cascade)
+  /// created | completed | reopened | assigned | commented | shared | uploaded | status
+  verb        String
+  /// TASK | PROJECT | FILE | COMMENT
+  targetKind  String
+  targetId    String
+  /// Short human text, e.g. the task title, kept so the feed survives deletes.
+  summary     String
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([projectId, createdAt])
 }

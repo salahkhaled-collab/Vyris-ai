@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
+import { Comments } from "@/components/comments/Comments";
 import { Topbar } from "@/components/layout/Topbar";
 import { AI_ACTION_EVENT } from "@/components/ai/PendingActions";
 import { Panel } from "@/components/ui/Panel";
 import { cn } from "@/lib/utils";
 import { ProjectEmails } from "@/components/projects/ProjectEmails";
+import { ActivityFeed } from "@/components/activity/ActivityFeed";
 import { useUser } from "@/lib/user-context";
 import { buildAttentionReport, overdueCutoff, type AttentionItem } from "@/lib/attention";
 import { nextStep, percentDone } from "@/lib/project-view";
@@ -651,13 +653,29 @@ export default function ProjectsPage() {
                             {project.teamId ? "Make private" : "Share with team"}
                           </button>
                         )}
-                        <Link
-                          href={`/projects/${project.id}/space`}
-                          className="flex items-center gap-1 text-[11px] text-brass hover:underline whitespace-nowrap"
-                        >
-                          <Box className="w-3.5 h-3.5" strokeWidth={1.75} />
-                          3D space
-                        </Link>
+                        {/* View switch: List is this inline view; Board and Calendar open the Tasks page for this project. */}
+                        <nav aria-label="Project view" className="flex items-center gap-0.5 rounded-full bg-panel-2 p-0.5">
+                          <span aria-current="page" className="text-[11px] px-2.5 py-0.5 rounded-full bg-panel text-ink-text">
+                            List
+                          </span>
+                          {(
+                            [
+                              ["Board", `/tasks?projectId=${project.id}&view=board`],
+                              ["Calendar", `/tasks?projectId=${project.id}&view=calendar`],
+                            ] as const
+                          ).map(([label, href]) => (
+                            <Link key={label} href={href} className="text-[11px] px-2.5 py-0.5 rounded-full text-muted hover:text-ink-text">
+                              {label}
+                            </Link>
+                          ))}
+                          <Link
+                            href={`/projects/${project.id}/space`}
+                            className="flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full text-brass hover:underline whitespace-nowrap"
+                          >
+                            <Box className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            3D
+                          </Link>
+                        </nav>
                         {project.owner.id === myId && (
                           <button
                             onClick={() => startRename(project)}
@@ -860,6 +878,19 @@ export default function ProjectsPage() {
                       </button>
                     </div>
                     <ProjectEmails projectId={project.id} myId={myId} isOwner={project.owner.id === myId} />
+                    <div className="px-5 py-3 border-t border-line">
+                      <div className="flex items-center justify-between mb-2">
+                        <h4 className="text-[11px] uppercase tracking-[0.14em] text-muted">Recent activity</h4>
+                        <Link href={`/activity?projectId=${project.id}`} className="text-[11px] text-brass hover:underline">
+                          All activity
+                        </Link>
+                      </div>
+                      <ActivityFeed projectId={project.id} compact limit={5} />
+                    </div>
+                    <div className="mt-4">
+                      <div className="text-xs font-medium mb-2">Discussion</div>
+                      <Comments targetKind="PROJECT" targetId={project.id} />
+                    </div>
                   </div>
                 )}
               </Panel>

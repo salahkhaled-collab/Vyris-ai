@@ -3,9 +3,11 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/task-access";
+import { logActivity } from "@/lib/activity";
 import { ProjectStatus } from "@prisma/client";
 
 const VALID_STATUSES: ProjectStatus[] = ["ACTIVE", "PAUSED", "DONE"];
+const STATUS_WORD: Record<ProjectStatus, string> = { ACTIVE: "Active", PAUSED: "Paused", DONE: "Done" };
 
 interface PatchBody {
   title?: string;
@@ -74,6 +76,17 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     include: { tasks: true, owner: { select: { id: true, name: true, image: true } } },
   });
 
+  // Activity: only real changes, after the write succeeded.
+  const scope = await getScope(session.user.id);
+  const log = (verb: "shared" | "status", summary: string) =>
+    logActivity(scope, { verb, targetKind: "PROJECT", targetId: updated.id, projectId: updated.id, summary });
+  if (updated.title !== project.title) await log("status", `project '${project.title}': renamed to '${updated.title}'`);
+  if (updated.status !== project.status) await log("status", `project '${updated.title}' to ${STATUS_WORD[updated.status]}`);
+  if (updated.teamId !== project.teamId) {
+    if (updated.teamId) await log("shared", updated.title);
+    else await log("status", `project '${updated.title}': made private`);
+  }
+
   return NextResponse.json(updated);
 }
 
@@ -93,5 +106,13 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   }
 
   await prisma.project.delete({ where: { id: params.id } });
+  // projectId null: the delete cascades the project's events, and this one must survive (only the actor sees it).
+  await logActivity(await getScope(session.user.id), {
+    verb: "deleted",
+    targetKind: "PROJECT",
+    targetId: project.id,
+    projectId: null,
+    summary: project.title,
+  });
   return NextResponse.json({ deleted: true });
 }

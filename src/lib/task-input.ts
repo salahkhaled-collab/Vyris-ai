@@ -1,10 +1,12 @@
-import type { TaskStatus } from "@prisma/client";
+import type { TaskPriority, TaskStatus } from "@prisma/client";
 
 /** Pure checks for task input from the API, so bad input is a 400, never a crash. */
 
 export const MAX_TASK_TITLE = 300;
 export const MAX_BLOCKED_REASON = 500;
 const STATUSES: TaskStatus[] = ["TODO", "IN_PROGRESS", "BLOCKED", "DONE"];
+export const PRIORITIES: TaskPriority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
+const BAD_PRIORITY = { error: "invalid_priority", message: "Unknown task priority." };
 
 type Err = { error: string; message: string };
 
@@ -27,6 +29,7 @@ export type TaskPatch = {
   dueDate?: Date | null;
   assigneeId?: string | null;
   blockedReason?: string | null;
+  priority?: TaskPriority;
 };
 
 export function parseTaskPatch(body: unknown): TaskPatch | Err {
@@ -62,10 +65,21 @@ export function parseTaskPatch(body: unknown): TaskPatch | Err {
     }
     out.blockedReason = b.blockedReason === null ? null : (b.blockedReason as string).trim().slice(0, MAX_BLOCKED_REASON) || null;
   }
+  if (b.priority !== undefined) {
+    if (!PRIORITIES.includes(b.priority as TaskPriority)) return BAD_PRIORITY;
+    out.priority = b.priority as TaskPriority;
+  }
   return out;
 }
 
-export type TaskCreate = { title: string; dueDate: Date | null; assigneeId: string | null };
+export type TaskCreate = {
+  title: string;
+  dueDate: Date | null;
+  assigneeId: string | null;
+  priority: TaskPriority;
+  /** Makes this a subtask; the route checks it is a top-level task of the same project. */
+  parentId: string | null;
+};
 
 export function parseTaskCreate(body: unknown): TaskCreate | Err {
   const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
@@ -76,5 +90,15 @@ export function parseTaskCreate(body: unknown): TaskCreate | Err {
   if (b.assigneeId !== undefined && b.assigneeId !== null && (typeof b.assigneeId !== "string" || b.assigneeId.length > 100)) {
     return { error: "invalid_assignee", message: "Unknown assignee." };
   }
-  return { title: title.slice(0, MAX_TASK_TITLE), dueDate: due, assigneeId: (b.assigneeId as string | null | undefined) || null };
+  if (b.priority !== undefined && !PRIORITIES.includes(b.priority as TaskPriority)) return BAD_PRIORITY;
+  if (b.parentId !== undefined && b.parentId !== null && (typeof b.parentId !== "string" || b.parentId.length > 100)) {
+    return { error: "invalid_parent", message: "Unknown parent task." };
+  }
+  return {
+    title: title.slice(0, MAX_TASK_TITLE),
+    dueDate: due,
+    assigneeId: (b.assigneeId as string | null | undefined) || null,
+    priority: (b.priority as TaskPriority | undefined) ?? "MEDIUM",
+    parentId: (b.parentId as string | null | undefined) || null,
+  };
 }

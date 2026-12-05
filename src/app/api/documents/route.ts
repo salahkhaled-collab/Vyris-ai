@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { scopeFilter } from "@/lib/ai/scope";
 import { getScope } from "@/lib/task-access";
+import { logActivity } from "@/lib/activity";
 
 // Keeping this conservative since files are stored as bytes directly
 //8MB
@@ -96,6 +97,8 @@ export async function POST(req: NextRequest) {
       teamId: true,
     },
   });
+
+  await logActivity(scope, { verb: "uploaded", targetKind: "FILE", targetId: doc.id, projectId: doc.teamId ? doc.projectId : null, summary: doc.filename });
 
   return NextResponse.json(doc);
 }
