@@ -52,6 +52,30 @@ export function contentMatchesKind(kind: string, content: unknown): boolean {
   return ((content as { type?: unknown } | null)?.type === "board") === (kind === "BOARD");
 }
 
+/**
+ * Plain text (as an AI writes it) to Tiptap JSON: "# "/"## " headings, "- " bullets,
+ * other lines paragraphs. Blank lines separate blocks.
+ */
+export function textToDoc(text: string): { type: "doc"; content: unknown[] } {
+  const content: unknown[] = [];
+  let bullets: unknown[] | null = null;
+  const para = (t: string) => (t ? { type: "paragraph", content: [{ type: "text", text: t }] } : { type: "paragraph" });
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const b = /^[-*•]\s+(.*)$/.exec(line);
+    if (b) {
+      if (!bullets) content.push({ type: "bulletList", content: (bullets = []) });
+      bullets.push({ type: "listItem", content: [para(b[1])] });
+      continue;
+    }
+    bullets = null;
+    if (!line) continue;
+    const h = /^(#{1,3})\s+(.*)$/.exec(line);
+    content.push(h ? { type: "heading", attrs: { level: h[1].length }, content: [{ type: "text", text: h[2] }] } : para(line));
+  }
+  return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
+}
+
 /** A minimal valid Tiptap document. */
 export const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] };
 

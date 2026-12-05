@@ -43,6 +43,24 @@ function getPageContext(pathname: string): string {
 
 // Suggested prompts per page
 function getPageSuggestions(pathname: string): string[] {
+  if (pathname.startsWith("/tasks"))
+    return [
+      "Which of my tasks are blocked, and what would unblock them?",
+      "What should I finish first this week?",
+      "Plan the next tasks for my most urgent project",
+    ];
+  if (pathname.startsWith("/activity"))
+    return [
+      "Summarize what happened this week",
+      "Who is waiting on me?",
+      "Write a short stand-up update from recent activity",
+    ];
+  if (pathname.startsWith("/documents") || pathname.startsWith("/docs"))
+    return [
+      "Summarize my latest doc",
+      "Turn my latest notes into tasks",
+      "Suggest improvements to my latest doc",
+    ];
   if (pathname.startsWith("/projects"))
     return [
       "Create a new project called Marketing Q4",

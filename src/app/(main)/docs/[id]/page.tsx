@@ -10,7 +10,8 @@ import type { Editor, JSONContent } from "@tiptap/react";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
 import type { Collab } from "@/components/docs/RichTextEditor";
 import { isBoardContent } from "@/lib/board";
-import { ArrowLeft, History, Lock, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, History, Lock, Sparkles, Trash2, Users, X } from "lucide-react";
+import { openAskVyris } from "@/lib/ask-vyris";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
 import { Comments } from "@/components/comments/Comments";
@@ -419,6 +420,17 @@ export default function DocPage({ params }: { params: { id: string } }) {
                 >
                   <History className="w-3.5 h-3.5" strokeWidth={1.9} />
                   Version history
+                </button>
+                <button
+                  onClick={() =>
+                    openAskVyris({
+                      prompt: `Read the ${doc.kind === "BOARD" ? "board" : "doc"} with id ${doc.id}. Summarize it, list open questions and suggest tasks.`,
+                    })
+                  }
+                  className={cn(BTN, "flex items-center gap-1.5 bg-panel-2")}
+                >
+                  <Sparkles className="w-3.5 h-3.5" strokeWidth={1.9} />
+                  Ask Vyris
                 </button>
                 {doc.canManage &&
                   (confirmDelete ? (
