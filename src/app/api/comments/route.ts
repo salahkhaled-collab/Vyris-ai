@@ -6,6 +6,7 @@ import { scopeFilter, type Scope } from "@/lib/ai/scope";
 import { getScope, taskAccessWhere } from "@/lib/task-access";
 import { workspaceMembersWhere } from "@/lib/workspace";
 import { logActivity } from "@/lib/activity";
+import { targetProject } from "@/lib/comment-target";
 import { docAccessWhere, docEventProject } from "@/lib/docs";
 import {
   commentSelect,
@@ -17,22 +18,6 @@ import {
 
 const COMMENT_LIST_CAP = 200;
 
-/**
- * The target's project when the caller can see the target, else null (not found).
- * A private doc has no project for comments and activity: { projectId: null }.
- */
-async function targetProject(scope: Scope, kind: CommentTargetKind, id: string): Promise<{ projectId: string | null } | null> {
-  if (kind === "TASK") {
-    const t = await prisma.task.findFirst({ where: { id, ...taskAccessWhere(scope) }, select: { projectId: true } });
-    return t ? { projectId: t.projectId } : null;
-  }
-  if (kind === "DOC") {
-    const d = await prisma.doc.findFirst({ where: { id, ...docAccessWhere(scope) }, select: { visibility: true, projectId: true } });
-    return d ? { projectId: docEventProject(d) } : null;
-  }
-  const p = await prisma.project.findFirst({ where: { id, ...scopeFilter(scope) }, select: { id: true } });
-  return p ? { projectId: p.id } : null;
-}
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);

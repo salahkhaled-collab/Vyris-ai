@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { ownedFilter, scopeFilter, type Scope } from "./scope";
 import { workspaceMembersWhere } from "@/lib/workspace";
 import { taskAccessWhere } from "@/lib/task-access";
+import { docAccessWhere } from "@/lib/docs";
 import type { VyrisToolName } from "./tools";
 
 export const WRITE_TOOLS = new Set<string>([
@@ -27,6 +28,8 @@ export const WRITE_TOOLS = new Set<string>([
   "create_objective",
   "track_commitment",
   "complete_commitment",
+  "add_comment",
+  "create_doc",
 ]);
 
 export function isWriteTool(name: string): name is VyrisToolName {
@@ -35,6 +38,11 @@ export function isWriteTool(name: string): name is VyrisToolName {
 
 /** Longest text any proposed field may carry; longer proposals are refused, so nothing is hidden from the user. */
 export const MAX_FIELD_CHARS = 1000;
+/** Fields that carry a whole text (a comment, a doc body); still shown in full before approval. */
+const LONG_FIELDS: Record<string, Record<string, number>> = {
+  add_comment: { body: 4000 },
+  create_doc: { body: 8000 },
+};
 
 const ENUMS: Record<string, Record<string, readonly string[]>> = {
   update_task_status: { status: ["TODO", "IN_PROGRESS", "BLOCKED", "DONE"] },
@@ -43,6 +51,7 @@ const ENUMS: Record<string, Record<string, readonly string[]>> = {
   update_risk_status: { status: ["OPEN", "MITIGATING", "RESOLVED"] },
   track_commitment: { direction: ["MINE", "THEIRS"] },
   complete_commitment: { status: ["DONE", "DROPPED"] },
+  add_comment: { targetKind: ["TASK", "PROJECT", "DOC"] },
 };
 
 function tooLong(v: unknown): boolean {
@@ -62,7 +71,13 @@ export function normalizeActionInput(
   tool: string,
   input: Record<string, unknown>
 ): { ok: true; input: Record<string, unknown> } | { ok: false; error: string } {
-  if (tooLong(input)) return { ok: false, error: `A field is longer than ${MAX_FIELD_CHARS} characters. Shorten it.` };
+  const long = LONG_FIELDS[tool] ?? {};
+  for (const [field, max] of Object.entries(long)) {
+    const v = input[field];
+    if (typeof v === "string" && v.length > max) return { ok: false, error: `${field} is longer than ${max} characters. Shorten it.` };
+  }
+  const rest = Object.fromEntries(Object.entries(input).filter(([k]) => !(k in long)));
+  if (tooLong(rest)) return { ok: false, error: `A field is longer than ${MAX_FIELD_CHARS} characters. Shorten it.` };
   const out: Record<string, unknown> = { ...input };
   for (const [field, allowed] of Object.entries(ENUMS[tool] ?? {})) {
     if (out[field] === undefined || out[field] === null || out[field] === "") continue;
@@ -147,7 +162,7 @@ const STATUS_LABEL: Record<string, string> = {
 export function summarizeAction(
   tool: string,
   input: Record<string, unknown>,
-  names: { task?: string; project?: string; risk?: string; decision?: string; person?: string; commitment?: string } = {}
+  names: { task?: string; project?: string; risk?: string; decision?: string; person?: string; commitment?: string; doc?: string } = {}
 ): string {
   const task = names.task ? q(names.task) : "a task";
   const project = names.project ?? str(input.projectTitle);
@@ -200,6 +215,15 @@ export function summarizeAction(
     }
     case "complete_commitment":
       return `Mark promise ${names.commitment ? q(names.commitment) : ""} as ${STATUS_LABEL[str(input.status)] ?? str(input.status)}`.replace("  ", " ");
+    case "add_comment": {
+      const kind = str(input.targetKind).toUpperCase();
+      const on = kind === "TASK" ? (names.task ? `task ${q(names.task)}` : "a task")
+        : kind === "DOC" ? (names.doc ? `doc ${q(names.doc)}` : "a doc")
+        : names.project ? `project ${q(names.project)}` : "a project";
+      return `Comment on ${on}`;
+    }
+    case "create_doc":
+      return `Create doc ${q(str(input.title))}${project ? `, shared with ${q(project)}` : ", private"}`;
     default:
       return `Run ${tool}`;
   }
@@ -219,6 +243,19 @@ export async function describeAction(tool: string, input: Record<string, unknown
     if (projectId) {
       const p = await prisma.project.findFirst({ where: { id: projectId, ...where }, select: { title: true } });
       if (p) names.project = p.title;
+    }
+    // add_comment names its target by kind + id.
+    const targetId = str(input.targetId, 100);
+    const targetKind = str(input.targetKind).toUpperCase();
+    if (targetId && targetKind === "TASK") {
+      const t = await prisma.task.findFirst({ where: { id: targetId, ...taskAccessWhere(scope) }, select: { title: true } });
+      if (t) names.task = t.title;
+    } else if (targetId && targetKind === "PROJECT") {
+      const p = await prisma.project.findFirst({ where: { id: targetId, ...where }, select: { title: true } });
+      if (p) names.project = p.title;
+    } else if (targetId && targetKind === "DOC") {
+      const d = await prisma.doc.findFirst({ where: { id: targetId, ...docAccessWhere(scope) }, select: { title: true } });
+      if (d) names.doc = d.title;
     }
     const riskId = str(input.riskId, 100);
     if (riskId) {
