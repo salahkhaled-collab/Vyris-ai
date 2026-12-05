@@ -34,7 +34,7 @@ interface SpaceFile {
 interface SpaceDoc {
   id: string;
   title: string;
-  kind: "DOC" | "NOTE";
+  kind: "DOC" | "NOTE" | "BOARD";
   updatedAt: string;
 }
 interface SpaceData {
@@ -324,7 +324,7 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
               {selDoc && (
                 <>
                   <div dir="auto" className="text-sm font-medium break-words">{docName(selDoc)}</div>
-                  <div className="text-xs text-muted mt-1">{selDoc.kind === "NOTE" ? "Note" : "Doc"} · edited {fmtDue(selDoc.updatedAt)}</div>
+                  <div className="text-xs text-muted mt-1">{selDoc.kind === "NOTE" ? "Note" : selDoc.kind === "BOARD" ? "Board" : "Doc"} · edited {fmtDue(selDoc.updatedAt)}</div>
                   <Link href={`/docs/${encodeURIComponent(selDoc.id)}`} className="inline-flex mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-brass text-white">
                     Open
                   </Link>

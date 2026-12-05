@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import type { Editor, JSONContent } from "@tiptap/react";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
 import type { Collab } from "@/components/docs/RichTextEditor";
+import { isBoardContent } from "@/lib/board";
 import { ArrowLeft, History, Lock, Trash2, Users, X } from "lucide-react";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { SAVE_DELAY_MS, createAutosave, docTitle, saveLabel, timeAgo, type DocKind, type DocVisibility, type Pending, type SaveState } from "@/lib/doc-editor";
 
 // Tiptap loads only on this page, in the browser.
+const BoardEditor = dynamic(() => import("@/components/docs/BoardEditor"), { ssr: false });
 const RichTextEditor = dynamic(() => import("@/components/docs/RichTextEditor"), {
   ssr: false,
   loading: () => <div className="min-h-[50vh] text-sm text-muted">Loading editor...</div>,
@@ -367,7 +369,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
 
   return (
     <>
-      <Topbar eyebrow={doc?.kind === "NOTE" ? "Note" : "Doc"} title={doc ? docTitle({ title, kind: doc.kind }) : "Loading..."} />
+      <Topbar eyebrow={doc?.kind === "NOTE" ? "Note" : doc?.kind === "BOARD" ? "Board" : "Doc"} title={doc ? docTitle({ title, kind: doc.kind }) : "Loading..."} />
       <main className="flex-1 min-h-0 overflow-y-auto scroll-thin lg:overflow-hidden lg:flex">
         <div className="flex-1 min-w-0 lg:overflow-y-auto scroll-thin px-4 lg:px-10 py-6">
           <div className="max-w-3xl mx-auto space-y-4">
@@ -481,7 +483,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
                   }}
                   maxLength={200}
                   dir="auto"
-                  placeholder={doc.kind === "NOTE" ? "Untitled note" : "Untitled doc"}
+                  placeholder={doc.kind === "NOTE" ? "Untitled note" : doc.kind === "BOARD" ? "Untitled board" : "Untitled doc"}
                   aria-label="Title"
                   className="w-full bg-transparent font-display text-3xl mb-4 placeholder:text-muted focus:outline-none"
                 />
@@ -496,7 +498,16 @@ export default function DocPage({ params }: { params: { id: string } }) {
                 {mode === "pending" ? (
                   <div className="min-h-[50vh] text-sm text-muted">Loading editor...</div>
                 ) : (
-                  <RichTextEditor key={mode} content={initial} editable={mode !== "offline"} collab={collab} onChange={onChange} onBlur={onBlur} onReady={onReady} />
+                  doc.kind === "BOARD" ? (
+                    <BoardEditor
+                      key={mode}
+                      content={isBoardContent(initial) ? initial : null}
+                      editable={mode !== "offline"}
+                      onChange={(c) => saver.current?.change({ content: c as unknown as JSONContent })}
+                    />
+                  ) : (
+                    <RichTextEditor key={mode} content={initial} editable={mode !== "offline"} collab={collab} onChange={onChange} onBlur={onBlur} onReady={onReady} />
+                  )
                 )}
               </Panel>
             )}
@@ -648,7 +659,11 @@ function VersionHistory({
             {preview.title}
           </div>
           <div className="rounded-xl border border-line p-3 max-h-[50vh] overflow-y-auto scroll-thin">
-            <RichTextEditor key={preview.id} content={preview.content} editable={false} />
+            {isBoardContent(preview.content) ? (
+              <BoardEditor key={preview.id} content={preview.content} editable={false} height="45vh" />
+            ) : (
+              <RichTextEditor key={preview.id} content={preview.content} editable={false} />
+            )}
           </div>
           {confirm ? (
             <div className="mt-3 text-xs space-y-2">

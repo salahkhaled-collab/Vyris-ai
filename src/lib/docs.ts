@@ -42,10 +42,34 @@ export function docText(node: unknown, max = 100_000): string {
   return out.join("").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
 }
 
+/** Plain text of either kind of content (rich-text doc or whiteboard). */
+export function contentText(content: unknown): string {
+  return (content as { type?: unknown } | null)?.type === "board" ? boardText(content) : docText(content);
+}
+
+/** A board must keep board content and a doc/note must keep rich-text content. */
+export function contentMatchesKind(kind: string, content: unknown): boolean {
+  return ((content as { type?: unknown } | null)?.type === "board") === (kind === "BOARD");
+}
+
 /** A minimal valid Tiptap document. */
 export const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] };
 
-export const DOC_KINDS = ["DOC", "NOTE"] as const;
+export const DOC_KINDS = ["DOC", "NOTE", "BOARD"] as const;
+
+/** An empty whiteboard (Excalidraw scene: elements only; no app state or embedded files are stored). */
+export const EMPTY_BOARD = { type: "board", elements: [] as string[] };
+
+/** Text written on a board (text elements), for search, previews and the AI. */
+export function boardText(content: unknown, max = 100_000): string {
+  const els = (content as { elements?: unknown })?.elements;
+  if (!Array.isArray(els)) return "";
+  return els
+    .filter((e): e is { type: string; text: string; isDeleted?: boolean } => !!e && typeof e === "object" && (e as { type?: unknown }).type === "text" && typeof (e as { text?: unknown }).text === "string" && !(e as { isDeleted?: boolean }).isDeleted)
+    .map((e) => e.text)
+    .join("\n")
+    .slice(0, max);
+}
 export const DOC_VISIBILITIES = ["PRIVATE", "PROJECT"] as const;
 export const DOC_PREVIEW_CHARS = 160;
 export const CONFLICT_MESSAGE = "Someone else changed this document. Reload to see their version.";
@@ -71,7 +95,9 @@ export function cleanDocTitle(v: unknown): string {
 
 /** Tiptap JSON is accepted only as { type: "doc", ... } within DOC_CONTENT_MAX_BYTES serialized. */
 export function checkDocContent(v: unknown): { ok: true } | { ok: false; status: 400 | 413; error: string; message: string } {
-  if (!v || typeof v !== "object" || Array.isArray(v) || (v as { type?: unknown }).type !== "doc") {
+  const t = (v as { type?: unknown } | null)?.type;
+  const board = t === "board" && Array.isArray((v as { elements?: unknown }).elements);
+  if (!v || typeof v !== "object" || Array.isArray(v) || (t !== "doc" && !board)) {
     return { ok: false, status: 400, error: "invalid_content", message: "The document content is not valid." };
   }
   if (Buffer.byteLength(JSON.stringify(v), "utf8") > DOC_CONTENT_MAX_BYTES) {

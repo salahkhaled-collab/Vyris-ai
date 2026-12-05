@@ -963,6 +963,8 @@ model ActivityEvent {
 enum DocKind {
   DOC
   NOTE
+  /// Whiteboard (Excalidraw scene in content: { type: "board", elements }).
+  BOARD
 }
 
 enum DocVisibility {

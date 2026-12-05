@@ -11,6 +11,8 @@ import {
   docAccessWhere,
   docEventProject,
   docText,
+  contentText,
+  contentMatchesKind,
   isEditConflict,
   parseBaseUpdatedAt,
   versionDue,
@@ -41,7 +43,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   const doc = await prisma.doc.findFirst({
     where: { id: params.id, ...docAccessWhere(scope) },
-    select: { id: true, ownerId: true, title: true, visibility: true, projectId: true, updatedAt: true, ydoc: true },
+    select: { id: true, ownerId: true, title: true, kind: true, visibility: true, projectId: true, updatedAt: true, ydoc: true },
   });
   if (!doc) return notFound();
 
@@ -88,8 +90,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       }
       const check = checkDocContent(b.content);
       if (!check.ok) return NextResponse.json({ error: check.error, message: check.message }, { status: check.status });
+      if (!contentMatchesKind(doc.kind, b.content)) {
+        return NextResponse.json({ error: "invalid_content", message: "This content doesn't match the kind of document." }, { status: 400 });
+      }
       data.content = b.content as Prisma.InputJsonValue;
-      data.text = docText(b.content);
+      data.text = contentText(b.content);
       // A non-live save replaces the live state: the realtime server rebuilds it from content.
       data.ydoc = null;
     }
