@@ -4,12 +4,13 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/task-access";
 import { canSeeRecord } from "@/lib/ai/scope";
+import { logActivity } from "@/lib/activity";
 
 async function canAccess(userId: string, docId: string) {
   // Access check reads metadata only; the file bytes are loaded for downloads.
   const doc = await prisma.document.findUnique({
     where: { id: docId },
-    select: { id: true, ownerId: true, teamId: true, workspaceId: true, filename: true, mimeType: true, sizeBytes: true },
+    select: { id: true, ownerId: true, teamId: true, workspaceId: true, projectId: true, filename: true, mimeType: true, sizeBytes: true },
   });
   if (!doc) return { doc: null, allowed: false };
   const scope = await getScope(userId);
@@ -56,5 +57,13 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   }
 
   await prisma.document.delete({ where: { id: params.id } });
+  await logActivity(await getScope(session.user.id), {
+    verb: "deleted",
+    targetKind: "FILE",
+    targetId: doc.id,
+    // A private file in a shared project must not show its name to the team.
+    projectId: doc.teamId ? doc.projectId : null,
+    summary: doc.filename,
+  });
   return NextResponse.json({ deleted: true });
 }

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { afterTaskStatusChange } from "@/lib/automation/engine";
 import { parseTaskPatch } from "@/lib/task-input";
 import { completedAtChange } from "@/lib/task-completion";
+import { logActivity } from "@/lib/activity";
 import {
   getScope,
   isValidAssignee,
@@ -64,11 +65,24 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       ...(body.dueDate !== undefined && { dueDate: body.dueDate }),
       ...(body.assigneeId !== undefined && { assigneeId: body.assigneeId }),
       ...(blockedReason !== undefined && { blockedReason }),
+      ...(body.priority !== undefined && { priority: body.priority }),
     },
+    include: { assignee: { select: { name: true } } },
   });
 
   // Automation rules (task blocked / done). Never throws; failures are logged on the rule.
   await afterTaskStatusChange(updated.id, task.status, updated.status);
+
+  const event = { targetKind: "TASK" as const, targetId: updated.id, projectId: updated.projectId };
+  if (updated.status !== task.status) {
+    const verb = updated.status === "DONE" ? "completed" : task.status === "DONE" ? "reopened" : "status";
+    const label = updated.status.replace("_", " ").toLowerCase();
+    await logActivity(scope, { ...event, verb, summary: verb === "status" ? `${updated.title} → ${label}` : updated.title });
+  }
+  if (updated.assigneeId !== task.assigneeId) {
+    const who = updated.assigneeId ? updated.assignee?.name || "a teammate" : "nobody";
+    await logActivity(scope, { ...event, verb: "assigned", summary: `${updated.title} → ${who}` });
+  }
 
   return NextResponse.json(updated);
 }
@@ -86,10 +100,16 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   const scope = await getScope(session.user.id);
   const task = await prisma.task.findFirst({
     where: { id: params.id, ...taskManageWhere(scope) },
-    select: { id: true },
+    select: { id: true, title: true, projectId: true },
   });
   if (!task) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  await prisma.task.delete({ where: { id: params.id } });
+  // Comments point at tasks without a foreign key, so remove the task's (and its subtasks') comments with it.
+  const subtaskIds = (await prisma.task.findMany({ where: { parentId: task.id }, select: { id: true } })).map((t) => t.id);
+  await prisma.$transaction([
+    prisma.comment.deleteMany({ where: { targetKind: "TASK", targetId: { in: [task.id, ...subtaskIds] } } }),
+    prisma.task.delete({ where: { id: params.id } }),
+  ]);
+  await logActivity(scope, { verb: "deleted", targetKind: "TASK", targetId: task.id, projectId: task.projectId, summary: task.title });
   return NextResponse.json({ deleted: true });
 }

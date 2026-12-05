@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { ProjectStatus } from "@prisma/client";
 import { getScope } from "@/lib/task-access";
 import { scopeFilter } from "@/lib/ai/scope";
+import { logActivity } from "@/lib/activity";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -20,7 +21,8 @@ export async function GET() {
       ...scopeFilter(scope),
     },
     include: {
-      tasks: { orderBy: { createdAt: "asc" } },
+      // Subtasks belong to their parent task (Tasks page), not the project list or its progress.
+      tasks: { where: { parentId: null }, orderBy: { createdAt: "asc" } },
       owner: { select: { id: true, name: true, image: true } },
     },
     orderBy: { updatedAt: "desc" },
@@ -65,6 +67,8 @@ export async function POST(req: NextRequest) {
     },
     include: { tasks: true, owner: { select: { id: true, name: true, image: true } } },
   });
+
+  await logActivity(scope, { verb: "created", targetKind: "PROJECT", targetId: project.id, projectId: project.id, summary: project.title });
 
   return NextResponse.json(project);
 }
