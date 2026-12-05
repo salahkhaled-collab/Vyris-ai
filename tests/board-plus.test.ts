@@ -7,7 +7,7 @@ import { isWriteTool, summarizeAction } from "@/lib/ai/actions";
 import { navigation, studentNavigation } from "@/lib/navigation";
 
 // Sticky groups: frame holds every sticky; bad colours fall back to yellow; capped at 20.
-const g = stickyGroup("Ideas", 500, 40, [{ text: "A", color: "green" }, { text: "B", color: "purple" }, { text: "C" }, { text: "D" }, { text: "E" }]);
+const g = stickyGroup("Ideas", 500, 40, [{ text: "A", color: "green" }, { text: "B", color: "brown" }, { text: "C" }, { text: "D" }, { text: "E" }]);
 const frame = g.find((e) => e.type === "frame")!;
 const notes = g.filter((e) => e.type === "rectangle");
 assert.equal(notes.length, 5);
@@ -53,6 +53,6 @@ assert.ok(ok.ok && JSON.stringify(ok.input.stickies) === JSON.stringify([{ text:
 assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: Array.from({ length: 21 }, () => ({ text: "x" })) }).ok, false);
 assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: [{ text: "" }] }).ok, false);
 assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: [{ text: "y".repeat(201) }] }).ok, false);
-assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: [{ text: "y", color: "purple" }] }).ok, false);
+assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: [{ text: "y", color: "brown" }] }).ok, false);
 assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: [] }).ok, false);
 console.log("board-plus review fixes: ok");

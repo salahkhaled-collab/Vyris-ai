@@ -10,7 +10,7 @@ import type { Editor, JSONContent } from "@tiptap/react";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
 import type { Collab } from "@/components/docs/RichTextEditor";
 import { isBoardContent, type BoardContent } from "@/lib/board";
-import { ArrowLeft, History, Lock, Sparkles, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, History, Lock, MessageSquare, Sparkles, Trash2, Users, X } from "lucide-react";
 import { openAskVyris } from "@/lib/ask-vyris";
 import { AI_ACTION_EVENT } from "@/components/ai/PendingActions";
 import { Topbar } from "@/components/layout/Topbar";
@@ -82,6 +82,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
   // Boards: the last drawing the editor reported (for "Keep mine"), and a key to remount it (for "Load theirs").
   const boardRef = useRef<BoardContent | null>(null);
   const [boardKey, setBoardKey] = useState(0);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [state, setState] = useState<SaveState>("idle");
@@ -398,16 +399,20 @@ export default function DocPage({ params }: { params: { id: string } }) {
     );
   }
 
+  // Boards get the whole page (Miro-style); comments open in a side panel.
+  const isBoard = doc?.kind === "BOARD";
+
   return (
     <>
       <Topbar eyebrow={doc?.kind === "NOTE" ? "Note" : doc?.kind === "BOARD" ? "Board" : "Doc"} title={doc ? docTitle({ title, kind: doc.kind }) : "Loading..."} />
-      <main className="flex-1 min-h-0 overflow-y-auto scroll-thin lg:overflow-hidden lg:flex">
-        <div className="flex-1 min-w-0 lg:overflow-y-auto scroll-thin px-4 lg:px-10 py-6">
-          <div className="max-w-3xl mx-auto space-y-4">
+      {/* Boards use the full height: skip the layout's bottom space for the floating assistant button. */}
+      <main className={cn("flex-1 min-h-0 overflow-y-auto scroll-thin lg:overflow-hidden lg:flex", isBoard && "lg:!pb-2")}>
+        <div className={cn("flex-1 min-w-0 scroll-thin", isBoard ? "px-3 lg:px-5 py-3 lg:flex lg:flex-col lg:overflow-hidden" : "px-4 lg:px-10 py-6 lg:overflow-y-auto")}>
+          <div className={isBoard ? "space-y-3 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col" : "max-w-3xl mx-auto space-y-4"}>
             <div className="flex flex-wrap items-center gap-3 text-xs">
-              <Link href="/documents" className="flex items-center gap-1 text-muted hover:text-ink-text">
+              <Link href={isBoard ? "/boards" : "/documents"} className="flex items-center gap-1 text-muted hover:text-ink-text">
                 <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.9} />
-                Documents
+                {isBoard ? "Whiteboards" : "Documents"}
               </Link>
               {mode === "live" && (
                 <span className="flex flex-wrap items-center gap-2 text-muted" aria-live="polite">
@@ -451,6 +456,16 @@ export default function DocPage({ params }: { params: { id: string } }) {
                   <History className="w-3.5 h-3.5" strokeWidth={1.9} />
                   Version history
                 </button>
+                {isBoard && (
+                  <button
+                    onClick={() => setCommentsOpen((o) => !o)}
+                    aria-pressed={commentsOpen}
+                    className={cn(BTN, "flex items-center gap-1.5", commentsOpen ? "bg-brass-soft text-brass" : "bg-panel-2")}
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.9} />
+                    Comments
+                  </button>
+                )}
                 <button
                   onClick={() =>
                     openAskVyris({
@@ -508,7 +523,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
             {!doc && <div className="text-sm text-muted py-8 text-center">Loading...</div>}
 
             {doc && (
-              <Panel className="px-5 lg:px-8 py-6">
+              <Panel className={isBoard ? "p-2 lg:p-3 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col" : "px-5 lg:px-8 py-6"}>
                 <input
                   value={title}
                   onChange={(e) => {
@@ -527,7 +542,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
                   dir="auto"
                   placeholder={doc.kind === "NOTE" ? "Untitled note" : doc.kind === "BOARD" ? "Untitled board" : "Untitled doc"}
                   aria-label="Title"
-                  className="w-full bg-transparent font-display text-3xl mb-4 placeholder:text-muted focus:outline-none"
+                  className={cn("w-full bg-transparent font-display placeholder:text-muted focus:outline-none", isBoard ? "text-xl px-2 mb-2" : "text-3xl mb-4")}
                 />
                 {mode === "offline" && (
                   <div className="mb-3 rounded-lg border border-line bg-panel-2 px-3 py-2 text-xs text-ink-text" role="status">
@@ -541,15 +556,18 @@ export default function DocPage({ params }: { params: { id: string } }) {
                   <div className="min-h-[50vh] text-sm text-muted">Loading editor...</div>
                 ) : (
                   doc.kind === "BOARD" ? (
+                    <div className="h-[70vh] lg:h-auto lg:flex-1 lg:min-h-[420px]">
                     <BoardEditor
                       key={`${mode}-${boardKey}`}
                       content={isBoardContent(initial) ? initial : null}
                       editable={mode !== "offline"}
+                      height="100%"
                       onChange={(c) => {
                         boardRef.current = c;
                         saver.current?.change({ content: c as unknown as JSONContent });
                       }}
                     />
+                    </div>
                   ) : (
                     <RichTextEditor key={mode} content={initial} editable={mode !== "offline"} collab={collab} onChange={onChange} onBlur={onBlur} onReady={onReady} />
                   )
@@ -557,7 +575,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
               </Panel>
             )}
 
-            {doc && (
+            {doc && !isBoard && (
               <div className="pb-8">
                 <div className="text-xs font-medium mb-2">Comments</div>
                 <Comments targetKind="DOC" targetId={doc.id} />
@@ -565,6 +583,18 @@ export default function DocPage({ params }: { params: { id: string } }) {
             )}
           </div>
         </div>
+
+        {doc && isBoard && commentsOpen && (
+          <aside className="lg:w-80 shrink-0 border-t lg:border-t-0 lg:border-l border-line bg-panel lg:overflow-y-auto scroll-thin p-4" aria-label="Comments">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-xs font-medium">Comments</h2>
+              <button onClick={() => setCommentsOpen(false)} aria-label="Close comments" className="text-muted hover:text-ink-text">
+                <X className="w-4 h-4" strokeWidth={1.75} />
+              </button>
+            </div>
+            <Comments targetKind="DOC" targetId={doc.id} />
+          </aside>
+        )}
 
         {doc && historyOpen && (
           <aside className="lg:w-80 shrink-0 border-t lg:border-t-0 lg:border-l border-line bg-panel lg:overflow-y-auto scroll-thin" aria-label="Version history">
