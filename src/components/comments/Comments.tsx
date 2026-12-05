@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { COMMENT_MAX } from "@/lib/comments";
+import { AI_ACTION_EVENT } from "@/components/ai/PendingActions";
 
 interface Comment {
   id: string;
@@ -39,6 +40,15 @@ export function Comments({ targetKind, targetId }: { targetKind: "TASK" | "PROJE
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  // A comment the assistant posted (after Approve) shows up without a reload.
+  useEffect(() => {
+    const onAction = (e: Event) => {
+      if ((e as CustomEvent<{ tool?: string }>).detail?.tool === "add_comment") void load();
+    };
+    window.addEventListener(AI_ACTION_EVENT, onAction);
+    return () => window.removeEventListener(AI_ACTION_EVENT, onAction);
   }, [load]);
 
   useEffect(() => {
