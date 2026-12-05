@@ -16,7 +16,7 @@ for (const t of TEMPLATES) {
   for (const f of els.filter((e) => e.type === "frame")) {
     for (const c of f.children as string[]) assert.ok(ids.includes(c), `${t.id}: frame child ${c} exists`);
   }
-  for (const a of els.filter((e) => e.type === "arrow")) {
+  for (const a of els.filter((e) => e.type === "arrow" && e.start)) {
     assert.ok(ids.includes((a.start as { id: string }).id) && ids.includes((a.end as { id: string }).id), `${t.id}: arrow ends exist`);
   }
   assert.ok(els.every((e) => typeof e.x === "number" && typeof e.y === "number" && e.x >= 100 - 30 && e.y >= 50 - 30), `${t.id}: placed from the given corner`);

@@ -525,7 +525,7 @@ export const VYRIS_TOOLS = [
             type: "object",
             properties: {
               text: { type: "string" },
-              color: { type: ["string", "null"], enum: ["yellow", "green", "pink", "blue", null] },
+              color: { type: ["string", "null"], enum: ["yellow", "green", "pink", "blue", "orange", "purple", null] },
             },
             required: ["text"],
           },

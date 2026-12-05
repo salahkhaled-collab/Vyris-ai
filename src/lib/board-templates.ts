@@ -9,6 +9,8 @@ export const STICKY_COLORS = {
   green: "#b2f2bb",
   pink: "#ffc9c9",
   blue: "#a5d8ff",
+  orange: "#ffd8a8",
+  purple: "#d0bfff",
 } as const;
 export type StickyColor = keyof typeof STICKY_COLORS;
 
@@ -54,12 +56,16 @@ function column(name: string, x: number, y: number, color: StickyColor, count: n
   return [...notes, frame(name, x, y, STICKY_SIZE + GAP * 2, h, notes.map((n) => n.id!))];
 }
 
-export type TemplateId = "brainstorm" | "retro" | "kanban" | "mindmap";
+export type TemplateId = "brainstorm" | "retro" | "kanban" | "mindmap" | "swot" | "week" | "timeline" | "journey";
 export const TEMPLATES: { id: TemplateId; label: string }[] = [
   { id: "brainstorm", label: "Brainstorm" },
   { id: "retro", label: "Retro" },
   { id: "kanban", label: "Kanban" },
   { id: "mindmap", label: "Mind map" },
+  { id: "swot", label: "SWOT" },
+  { id: "week", label: "Weekly plan" },
+  { id: "timeline", label: "Timeline" },
+  { id: "journey", label: "User journey" },
 ];
 
 /** Elements for a template, laid out from (x, y) = its top-left corner. */
@@ -79,6 +85,30 @@ export function template(id: TemplateId, x = 0, y = 0): Skeleton[] {
   if (id === "kanban") {
     const w = STICKY_SIZE + GAP * 2 + GAP;
     return [...column("To do", x, y, "yellow", 2), ...column("Doing", x + w, y, "blue", 1), ...column("Done", x + 2 * w, y, "green", 1)];
+  }
+  const colW = STICKY_SIZE + GAP * 2 + GAP;
+  if (id === "swot") {
+    return [
+      ...column("Strengths", x, y, "green", 2),
+      ...column("Weaknesses", x + colW, y, "pink", 2),
+      ...column("Opportunities", x, y + 2 * (STICKY_SIZE + GAP) + GAP * 3, "blue", 2),
+      ...column("Threats", x + colW, y + 2 * (STICKY_SIZE + GAP) + GAP * 3, "orange", 2),
+    ];
+  }
+  if (id === "week") {
+    const days: [string, StickyColor][] = [["Monday", "yellow"], ["Tuesday", "green"], ["Wednesday", "blue"], ["Thursday", "purple"], ["Friday", "orange"]];
+    return days.flatMap(([d, c], i) => column(d, x + i * colW, y, c, 2));
+  }
+  if (id === "journey") {
+    const stages: [string, StickyColor][] = [["Discover", "blue"], ["Sign up", "green"], ["First use", "yellow"], ["Habit", "orange"], ["Recommend", "purple"]];
+    return stages.flatMap(([d, c], i) => column(d, x + i * colW, y, c, 1));
+  }
+  if (id === "timeline") {
+    const n = 5;
+    const step = STICKY_SIZE + GAP * 2;
+    const line: Skeleton = { type: "arrow", x, y: y + STICKY_SIZE + GAP * 2, width: n * step, height: 0, points: [[0, 0], [n * step, 0]], strokeWidth: 2, roughness: 0 };
+    const notes = Array.from({ length: n }, (_, i) => sticky(x + i * step, y, (["blue", "green", "yellow", "orange", "purple"] as StickyColor[])[i], `Step ${i + 1}`));
+    return [line, ...notes, frame("Timeline", x - GAP, y - GAP, n * step + GAP, STICKY_SIZE + GAP * 4, notes.map((s) => s.id!))];
   }
   // Mind map: a central idea with four branches joined by arrows.
   const centre: Skeleton = {
