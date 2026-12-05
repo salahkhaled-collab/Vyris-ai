@@ -1,7 +1,7 @@
 // Client helpers for rich-text docs (ADR 0003, increment 2): list rows,
 // relative times and the editor's autosave. Pure apart from createDoc (fetch).
 
-export type DocKind = "DOC" | "NOTE";
+export type DocKind = "DOC" | "NOTE" | "BOARD";
 export type DocVisibility = "PRIVATE" | "PROJECT";
 export type SaveState = "idle" | "saving" | "saved" | "error" | "conflict";
 
@@ -48,7 +48,7 @@ export function saveLabel(state: SaveState): string {
   }
 }
 
-export const docTitle = (d: { title: string; kind: DocKind }) => d.title.trim() || (d.kind === "NOTE" ? "Untitled note" : "Untitled doc");
+export const docTitle = (d: { title: string; kind: DocKind }) => d.title.trim() || (d.kind === "NOTE" ? "Untitled note" : d.kind === "BOARD" ? "Untitled board" : "Untitled doc");
 
 export function docsQuery(projectId?: string | null, q?: string): string {
   const p = new URLSearchParams();

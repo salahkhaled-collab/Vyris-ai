@@ -1,0 +1,118 @@
+// src/lib/board-templates.ts
+//
+// Miro-style building blocks for Vyris whiteboards (ADR 0003 increment 4):
+// sticky notes and starter templates, as Excalidraw element "skeletons"
+// (plain data passed to convertToExcalidrawElements). Pure and testable.
+
+export const STICKY_COLORS = {
+  yellow: "#ffec99",
+  green: "#b2f2bb",
+  pink: "#ffc9c9",
+  blue: "#a5d8ff",
+} as const;
+export type StickyColor = keyof typeof STICKY_COLORS;
+
+export const STICKY_SIZE = 180;
+const GAP = 24;
+
+export type Skeleton = Record<string, unknown> & { type: string; x?: number; y?: number; id?: string };
+
+let seq = 0;
+/** Unique ids for one insertion (Excalidraw regenerates nothing when ids are given; frames need them). */
+const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(seq++).toString(36)}`;
+
+/** A sticky note: a solid, rounded square; double-click it on the board to write. */
+export function sticky(x: number, y: number, color: StickyColor = "yellow", text = "", id = uid("sticky")): Skeleton {
+  const bg = STICKY_COLORS[color];
+  return {
+    type: "rectangle",
+    id,
+    x,
+    y,
+    width: STICKY_SIZE,
+    height: STICKY_SIZE,
+    backgroundColor: bg,
+    strokeColor: bg,
+    fillStyle: "solid",
+    roughness: 0,
+    strokeWidth: 1,
+    roundness: { type: 3 },
+    customData: { vyris: "sticky" },
+    ...(text ? { label: { text, fontSize: 20, textAlign: "center", verticalAlign: "middle" } } : {}),
+  };
+}
+
+/** A named frame around children, with padding. */
+function frame(name: string, x: number, y: number, w: number, h: number, children: string[]): Skeleton {
+  return { type: "frame", id: uid("frame"), name, x, y, width: w, height: h, children };
+}
+
+/** A column (frame) of empty stickies, used by Retro and Kanban. */
+function column(name: string, x: number, y: number, color: StickyColor, count: number): Skeleton[] {
+  const notes = Array.from({ length: count }, (_, i) => sticky(x + GAP, y + GAP + i * (STICKY_SIZE + GAP), color));
+  const h = GAP + count * (STICKY_SIZE + GAP);
+  return [...notes, frame(name, x, y, STICKY_SIZE + GAP * 2, h, notes.map((n) => n.id!))];
+}
+
+export type TemplateId = "brainstorm" | "retro" | "kanban" | "mindmap";
+export const TEMPLATES: { id: TemplateId; label: string }[] = [
+  { id: "brainstorm", label: "Brainstorm" },
+  { id: "retro", label: "Retro" },
+  { id: "kanban", label: "Kanban" },
+  { id: "mindmap", label: "Mind map" },
+];
+
+/** Elements for a template, laid out from (x, y) = its top-left corner. */
+export function template(id: TemplateId, x = 0, y = 0): Skeleton[] {
+  const step = STICKY_SIZE + GAP;
+  if (id === "brainstorm") {
+    const topic = sticky(x + step, y + step, "pink", "Topic");
+    const around: Skeleton[] = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (!(r === 1 && c === 1)) around.push(sticky(x + c * step, y + r * step, "yellow"));
+    const all = [topic, ...around];
+    return [...all, frame("Brainstorm", x - GAP, y - GAP, 3 * step + GAP, 3 * step + GAP, all.map((n) => n.id!))];
+  }
+  if (id === "retro") {
+    const w = STICKY_SIZE + GAP * 2 + GAP;
+    return [...column("Went well", x, y, "green", 2), ...column("To improve", x + w, y, "pink", 2), ...column("Actions", x + 2 * w, y, "blue", 2)];
+  }
+  if (id === "kanban") {
+    const w = STICKY_SIZE + GAP * 2 + GAP;
+    return [...column("To do", x, y, "yellow", 2), ...column("Doing", x + w, y, "blue", 1), ...column("Done", x + 2 * w, y, "green", 1)];
+  }
+  // Mind map: a central idea with four branches joined by arrows.
+  const centre: Skeleton = {
+    type: "ellipse",
+    id: uid("idea"),
+    x: x + 260,
+    y: y + 180,
+    width: 220,
+    height: 120,
+    backgroundColor: STICKY_COLORS.pink,
+    fillStyle: "solid",
+    roughness: 0,
+    label: { text: "Main idea", fontSize: 22 },
+  };
+  const spots = [
+    [x, y],
+    [x + 560, y],
+    [x, y + 380],
+    [x + 560, y + 380],
+  ];
+  const branches = spots.map(([bx, by], i) => sticky(bx, by, (["yellow", "green", "blue", "yellow"] as StickyColor[])[i], `Branch ${i + 1}`));
+  const arrows: Skeleton[] = branches.map((b) => ({
+    type: "arrow",
+    x: x + 370,
+    y: y + 240,
+    start: { id: centre.id },
+    end: { id: b.id },
+    roughness: 0,
+  }));
+  return [centre, ...branches, ...arrows];
+}
+
+/** Title for a task made from a sticky's text: one line, trimmed, at most 200 characters. */
+export function taskTitleFromText(text: string): string | null {
+  const t = text.replace(/\s+/g, " ").trim().slice(0, 200);
+  return t || null;
+}

@@ -59,11 +59,13 @@ const server = Server.configure({
     new Logger({ onChange: false, onRequest: false, onUpgrade: false }),
     new Database({
       async fetch({ documentName }) {
-        const { rows } = await pool.query<{ ydoc: Buffer | null; content: unknown }>(
-          'SELECT ydoc, content FROM "Doc" WHERE id = $1',
+        const { rows } = await pool.query<{ ydoc: Buffer | null; content: unknown; kind: string }>(
+          'SELECT ydoc, content, kind FROM "Doc" WHERE id = $1',
           [documentName]
         );
         if (!rows[0]) throw new Error("doc not found");
+        // Whiteboards are not rich text; they are edited without the live server for now.
+        if (rows[0].kind === "BOARD") throw new Error("boards are not live-editable");
         if (rows[0].ydoc) {
           if (rows[0].ydoc.byteLength > MAX_YDOC_BYTES) throw new Error("doc too large for live editing");
           return new Uint8Array(rows[0].ydoc);

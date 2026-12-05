@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FilePlus2, FileText, Lock, NotebookPen, Search, Users } from "lucide-react";
+import { FilePlus2, FileText, Lock, NotebookPen,
+  PenTool, Search, Users } from "lucide-react";
 import { Panel } from "@/components/ui/Panel";
 import { createDoc, docTitle, docsQuery, timeAgo, type DocKind, type DocListItem } from "@/lib/doc-editor";
 
@@ -102,6 +103,14 @@ export function DocsList({ student }: { student: boolean }) {
           <NotebookPen className="w-4 h-4" strokeWidth={2} />
           {creating === "NOTE" ? "Creating..." : "New note"}
         </button>
+        <button
+          onClick={() => void create("BOARD")}
+          disabled={!!creating}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-panel-2 disabled:opacity-60"
+        >
+          <PenTool className="w-4 h-4" strokeWidth={2} />
+          {creating === "BOARD" ? "Creating..." : "New board"}
+        </button>
       </div>
 
       {error && (
@@ -129,7 +138,7 @@ export function DocsList({ student }: { student: boolean }) {
               <li key={d.id}>
                 <Link href={`/docs/${d.id}`} className="flex items-start gap-4 px-6 py-4 hover:bg-panel-2/50 transition-colors">
                   <div className="shrink-0 rounded-lg p-2 bg-panel-2 text-muted">
-                    {d.kind === "NOTE" ? <NotebookPen className="w-4 h-4" strokeWidth={1.75} /> : <FileText className="w-4 h-4" strokeWidth={1.75} />}
+                    {d.kind === "NOTE" ? <NotebookPen className="w-4 h-4" strokeWidth={1.75} /> : d.kind === "BOARD" ? <PenTool className="w-4 h-4" strokeWidth={1.75} /> : <FileText className="w-4 h-4" strokeWidth={1.75} />}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
