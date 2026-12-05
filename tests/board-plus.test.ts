@@ -45,3 +45,14 @@ assert.equal(summarizeAction("add_board_stickies", { title: "Ideas", stickies: [
 for (const nav of [navigation, studentNavigation]) assert.ok(nav.some((grp) => grp.items.some((i) => i.href === "/boards")));
 
 console.log("board-plus: ok");
+
+// Review fixes: the approval card shows exactly what runs.
+import { normalizeActionInput } from "@/lib/ai/actions";
+const ok = normalizeActionInput("add_board_stickies", { docId: "b", title: "Ideas", stickies: [{ text: " A ", color: "green" }, { text: "B", color: null }] });
+assert.ok(ok.ok && JSON.stringify(ok.input.stickies) === JSON.stringify([{ text: "A", color: "green" }, { text: "B" }]));
+assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: Array.from({ length: 21 }, () => ({ text: "x" })) }).ok, false);
+assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: [{ text: "" }] }).ok, false);
+assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: [{ text: "y".repeat(201) }] }).ok, false);
+assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: [{ text: "y", color: "purple" }] }).ok, false);
+assert.equal(normalizeActionInput("add_board_stickies", { docId: "b", title: "x", stickies: [] }).ok, false);
+console.log("board-plus review fixes: ok");

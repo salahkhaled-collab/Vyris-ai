@@ -78,6 +78,33 @@ export default function BoardEditor({
   const [picking, setPicking] = useState(false);
   const [msg, setMsg] = useState<{ text: string; href?: string } | null>(null);
 
+  // Stickies the assistant added (approved in the chat) wait in content.pending.
+  // They're placed only once the canvas holds every stored element (placing them
+  // earlier saved a board with only the new stickies), then saved as real elements.
+  const storedCount = liveElements(content?.elements ?? []).length;
+  const placePending = useCallback(
+    async (a: Api) => {
+      const pending = content?.pending;
+      if (placed.current || !pending?.length) return;
+      placed.current = true;
+      const { convertToExcalidrawElements } = await import("@excalidraw/excalidraw");
+      const els = convertToExcalidrawElements(pending as never);
+      const current = a.getSceneElementsIncludingDeleted();
+      if (liveElements(current).length < storedCount) {
+        placed.current = false; // canvas not fully loaded: try again on the next change report
+        return;
+      }
+      a.updateScene({ elements: [...current, ...els] });
+      a.scrollToContent(els, { fitToContent: true, animate: true });
+      setEmpty(false);
+      const all = a.getSceneElementsIncludingDeleted();
+      seen.current = true;
+      last.current = boardSignature(all);
+      if (editable && onChange) onChange({ type: "board", elements: liveElements(all) });
+    },
+    [content, editable, onChange, storedCount]
+  );
+
   const handle = useCallback(
     (elements: readonly unknown[]) => {
       const sig = boardSignature(elements);
@@ -90,6 +117,9 @@ export default function BoardEditor({
         const hv = voteCounts(elements as VEl[]).size > 0;
         setHasVotes((p) => (p === hv ? p : hv));
       }
+      if (!placed.current && content?.pending?.length && api.current && liveElements(elements).length >= storedCount) {
+        void placePending(api.current);
+      }
       if (!seen.current) {
         seen.current = true;
         last.current = sig;
@@ -101,7 +131,7 @@ export default function BoardEditor({
       setEmpty(liveElements(elements).length === 0);
       onChange({ type: "board", elements: liveElements(elements) });
     },
-    [editable, onChange]
+    [editable, onChange, content, storedCount, placePending]
   );
 
   /** Add elements around the middle of what the user is looking at, then bring them into view. */
@@ -134,26 +164,6 @@ export default function BoardEditor({
     const a = api.current;
     if (a) a.updateScene({ elements: clearVotes(a.getSceneElementsIncludingDeleted() as VEl[]) });
   }
-
-  // Stickies the assistant added (approved in the chat) wait in content.pending:
-  // place them once the canvas is ready, then save so they're stored as real elements.
-  const placePending = useCallback(
-    async (a: Api) => {
-      const pending = content?.pending;
-      if (placed.current || !pending?.length) return;
-      placed.current = true;
-      const { convertToExcalidrawElements } = await import("@excalidraw/excalidraw");
-      const els = convertToExcalidrawElements(pending as never);
-      a.updateScene({ elements: [...a.getSceneElementsIncludingDeleted(), ...els] });
-      a.scrollToContent(els, { fitToContent: true, animate: true });
-      setEmpty(false);
-      const all = a.getSceneElementsIncludingDeleted();
-      seen.current = true;
-      last.current = boardSignature(all);
-      if (editable && onChange) onChange({ type: "board", elements: liveElements(all) });
-    },
-    [content, editable, onChange]
-  );
 
   async function startTasks() {
     setMsg(null);
@@ -276,10 +286,7 @@ export default function BoardEditor({
 
       <div className="relative rounded-xl border border-line overflow-hidden bg-panel" style={{ height }}>
         <Excalidraw
-          excalidrawAPI={(a) => {
-            api.current = a as unknown as Api;
-            setTimeout(() => void placePending(a as unknown as Api), 400);
-          }}
+          excalidrawAPI={(a) => (api.current = a as unknown as Api)}
           initialData={{ elements: (content?.elements ?? []) as never[], appState: { viewBackgroundColor: "#ffffff" } }}
           viewModeEnabled={!editable}
           onChange={(elements) => handle(elements)}

@@ -1223,9 +1223,11 @@ export async function runTool(
     }
 
     case "add_board_stickies": {
+      // Read-modify-write guarded by updatedAt: an autosave landing in between must not be undone.
+      for (let attempt = 0; attempt < 2; attempt++) {
       const board = await prisma.doc.findFirst({
         where: { id: s(input.docId), kind: "BOARD", ...docAccessWhere(scope) },
-        select: { id: true, title: true, content: true, visibility: true, projectId: true },
+        select: { id: true, title: true, content: true, visibility: true, projectId: true, updatedAt: true },
       });
       if (!board) return { ok: false, error: "Board not found. Use get_docs to find boards (kind BOARD)." };
       const items = (Array.isArray(input.stickies) ? input.stickies : [])
@@ -1239,12 +1241,15 @@ export async function runTool(
       // Place after existing elements and anything already waiting to be placed.
       const at = rightOfContent([...elements, ...pending]);
       const next = { type: "board", elements, pending: [...pending, ...stickyGroup(s(input.title).slice(0, 60) || "Ideas", at.x, at.y, items)] };
-      await prisma.doc.update({
-        where: { id: board.id },
+      const saved = await prisma.doc.updateMany({
+        where: { id: board.id, updatedAt: board.updatedAt },
         data: { content: next as Prisma.InputJsonValue, text: contentText(next), updatedById: scope.userId },
       });
+      if (saved.count === 0) continue; // someone saved meanwhile: re-read and append to their version
       await logActivity(scope, { verb: "edited", targetKind: "DOC", targetId: board.id, projectId: docEventProject(board), summary: board.title });
       return { ok: true, added: items.length, board: board.title, link: `/docs/${board.id}` };
+      }
+      return { ok: false, error: "The board is being edited right now. Try again in a moment." };
     }
 
     default:

@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import type { Editor, JSONContent } from "@tiptap/react";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
 import type { Collab } from "@/components/docs/RichTextEditor";
-import { isBoardContent } from "@/lib/board";
+import { isBoardContent, type BoardContent } from "@/lib/board";
 import { ArrowLeft, History, Lock, Sparkles, Trash2, Users, X } from "lucide-react";
 import { openAskVyris } from "@/lib/ask-vyris";
 import { AI_ACTION_EVENT } from "@/components/ai/PendingActions";
@@ -79,6 +79,9 @@ export default function DocPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const [doc, setDoc] = useState<FullDoc | null>(null);
   const [initial, setInitial] = useState<JSONContent | null>(null);
+  // Boards: the last drawing the editor reported (for "Keep mine"), and a key to remount it (for "Load theirs").
+  const boardRef = useRef<BoardContent | null>(null);
+  const [boardKey, setBoardKey] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [state, setState] = useState<SaveState>("idle");
@@ -104,11 +107,16 @@ export default function DocPage({ params }: { params: { id: string } }) {
   // With unsaved edits the browser asks first, so nothing is lost silently.
   useEffect(() => {
     const onAction = (e: Event) => {
-      if ((e as CustomEvent<{ tool?: string }>).detail?.tool === "add_board_stickies") window.location.reload();
+      const d = (e as CustomEvent<{ tool?: string; docId?: string }>).detail;
+      if (d?.tool !== "add_board_stickies" || d.docId !== params.id) return;
+      void (async () => {
+        await saver.current?.flush();
+        window.location.reload();
+      })();
     };
     window.addEventListener(AI_ACTION_EVENT, onAction);
     return () => window.removeEventListener(AI_ACTION_EVENT, onAction);
-  }, []);
+  }, [params.id]);
 
   // Load once and set up autosave against the loaded updatedAt.
   useEffect(() => {
@@ -296,6 +304,11 @@ export default function DocPage({ params }: { params: { id: string } }) {
     titleRef.current = d.title;
     // Live: the body already shows everyone's edits; restore pushes its content separately.
     if (modeRef.current !== "live") editorRef.current?.commands.setContent(d.content ?? "", false);
+    if (d.kind === "BOARD") {
+      setInitial(d.content);
+      boardRef.current = null;
+      setBoardKey((k) => k + 1);
+    }
   }
 
   async function loadTheirs() {
@@ -317,7 +330,13 @@ export default function DocPage({ params }: { params: { id: string } }) {
     try {
       const d = await fetchDoc(params.id);
       setConflictBy(undefined);
-      const content = modeRef.current === "live" ? undefined : editorRef.current?.getJSON();
+      const server = d.content as { pending?: unknown[] } | null;
+      const content =
+        d.kind === "BOARD"
+          ? boardRef.current && ({ ...boardRef.current, ...(server?.pending?.length ? { pending: server.pending } : {}) } as unknown as JSONContent)
+          : modeRef.current === "live"
+            ? undefined
+            : editorRef.current?.getJSON();
       await saver.current?.resolve(d.updatedAt, { title: titleRef.current, ...(content ? { content } : {}) });
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Couldn't save.");
@@ -523,10 +542,13 @@ export default function DocPage({ params }: { params: { id: string } }) {
                 ) : (
                   doc.kind === "BOARD" ? (
                     <BoardEditor
-                      key={mode}
+                      key={`${mode}-${boardKey}`}
                       content={isBoardContent(initial) ? initial : null}
                       editable={mode !== "offline"}
-                      onChange={(c) => saver.current?.change({ content: c as unknown as JSONContent })}
+                      onChange={(c) => {
+                        boardRef.current = c;
+                        saver.current?.change({ content: c as unknown as JSONContent });
+                      }}
                     />
                   ) : (
                     <RichTextEditor key={mode} content={initial} editable={mode !== "offline"} collab={collab} onChange={onChange} onBlur={onBlur} onReady={onReady} />
