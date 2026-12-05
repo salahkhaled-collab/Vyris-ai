@@ -452,8 +452,8 @@ export const VYRIS_TOOLS = [
     input_schema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "Words to find in the title or text." },
-        projectId: { type: "string" },
+        query: { type: ["string", "null"], description: "Words to find in the title or text." },
+        projectId: { type: ["string", "null"] },
       },
     },
   },
@@ -474,8 +474,8 @@ export const VYRIS_TOOLS = [
     input_schema: {
       type: "object",
       properties: {
-        projectId: { type: "string" },
-        sinceISO: { type: "string", description: "Only events after this date." },
+        projectId: { type: ["string", "null"] },
+        sinceISO: { type: ["string", "null"], description: "Only events after this date." },
       },
     },
   },
@@ -502,7 +502,8 @@ export const VYRIS_TOOLS = [
       properties: {
         title: { type: "string" },
         body: { type: "string", description: "At most 8000 characters." },
-        projectId: { type: "string", description: "Share with this project. Omit for a private doc." },
+        // Models often send null for "no project"; strict providers reject that unless the schema allows it.
+        projectId: { type: ["string", "null"], description: "Share with this project. Omit or null for a private doc." },
       },
       required: ["title", "body"],
     },
