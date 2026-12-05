@@ -5,7 +5,7 @@
 // status (To do, In progress, Blocked, Done), files in a column on the right.
 // Pure and client-safe; the API validates input with the same helpers.
 
-export type SpaceKind = "TASK" | "FILE";
+export type SpaceKind = "TASK" | "FILE" | "DOC";
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "BLOCKED" | "DONE";
 
 export const STATUS_ORDER: TaskStatus[] = ["TODO", "IN_PROGRESS", "BLOCKED", "DONE"];
