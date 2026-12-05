@@ -24,6 +24,8 @@ export const config = {
     "/inbox/:path*",
     "/team/:path*",
     "/projects/:path*",
+    "/tasks/:path*",
+    "/activity/:path*",
     "/meetings/:path*",
     "/comms/:path*",
     "/calendar/:path*",

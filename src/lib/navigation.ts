@@ -14,6 +14,8 @@ import {
   FileText,
   GraduationCap,
   Box,
+  ListChecks,
+  Activity,
   type LucideIcon,
 } from "lucide-react";
 
@@ -49,6 +51,8 @@ export const navigation: NavGroup[] = [
     items: [
       { label: "Inbox", href: "/inbox", icon: Bell },
       { label: "Projects", href: "/projects", icon: FolderKanban },
+      { label: "Tasks", href: "/tasks", icon: ListChecks },
+      { label: "Activity", href: "/activity", icon: Activity },
       { label: "Calendar", href: "/calendar", icon: Calendar },
       { label: "Meetings", href: "/meetings", icon: Video },
     ],
@@ -102,6 +106,8 @@ export const studentNavigation: NavGroup[] = [
       { label: "Study", href: "/study", icon: GraduationCap },
       { label: "3D room", href: "/study/room", icon: Box },
       { label: "Group projects", href: "/projects", icon: FolderKanban },
+      { label: "Tasks", href: "/tasks", icon: ListChecks },
+      { label: "Activity", href: "/activity", icon: Activity },
       { label: "Calendar", href: "/calendar", icon: Calendar },
       { label: "Notes", href: "/documents", icon: FileText },
       { label: "AI assistant", href: "/automation", icon: Bot },
