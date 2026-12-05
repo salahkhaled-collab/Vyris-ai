@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { navigationFor, settingsItem } from "@/lib/navigation";
+import { navigationFor, settingsItem, toggleGroup, isGroupOpen } from "@/lib/navigation";
 import { VyrisMark } from "@/components/ui/VyrisMark";
 import { cn } from "@/lib/utils";
 import { useSession, signIn, signOut } from "next-auth/react";
@@ -16,6 +18,19 @@ export function Sidebar() {
   const { workspace, loading } = useUser();
   // Mode not known yet: show no menu for that moment rather than the wrong one.
   const navigation = !workspace && loading ? [] : navigationFor(workspace?.mode);
+  const [closed, setClosed] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem("vyris.nav.closed") ?? "[]");
+      if (Array.isArray(v)) setClosed(v.filter((x) => typeof x === "string"));
+    } catch {}
+  }, []);
+  const toggle = (label: string) =>
+    setClosed((c) => {
+      const next = toggleGroup(c, label);
+      localStorage.setItem("vyris.nav.closed", JSON.stringify(next));
+      return next;
+    });
 
   return (
     <aside className="hidden lg:flex w-64 flex-col bg-panel border-r border-line">
@@ -34,12 +49,18 @@ export function Sidebar() {
       <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto scroll-thin">
         {navigation.map((group) => {
           if (group.items.length === 0) return null;
+          const open = isGroupOpen(closed, group, pathname);
           return (
             <div key={group.label}>
-              <div className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.18em] text-muted first:pt-2">
+              <button
+                onClick={() => toggle(group.label)}
+                aria-expanded={open}
+                className="w-full flex items-center justify-between px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.18em] text-muted hover:text-ink-text"
+              >
                 {group.label}
-              </div>
-              {group.items.map((item) => {
+                <ChevronDown className={cn("w-3 h-3 transition-transform", !open && "-rotate-90")} strokeWidth={1.75} />
+              </button>
+              {open && group.items.map((item) => {
                 const active = pathname === item.href;
                 const Icon = item.icon;
                 return (
