@@ -138,7 +138,10 @@ async function gmailFetch<T>(token: string, path: string): Promise<T> {
     signal: AbortSignal.timeout(GMAIL_TIMEOUT_MS),
   });
   if (!res.ok) {
-    console.error("Gmail API error:", res.status, await res.text().catch(() => ""));
+    // A 401 is retried once with a refreshed token by withGoogleToken (src/lib/google-token.ts), which logs
+    // "[google] connection marked broken" if it still fails; so a single 401 here is a warning, not an error.
+    if (res.status === 401) console.warn("Gmail API 401 (will refresh and retry)");
+    else console.error("Gmail API error:", res.status, await res.text().catch(() => ""));
     throw new GmailError(res.status, res.status === 404 ? "Email not found." : "Could not reach Gmail.");
   }
   return (await res.json()) as T;
