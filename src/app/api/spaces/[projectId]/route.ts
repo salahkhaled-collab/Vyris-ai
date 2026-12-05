@@ -4,7 +4,9 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { scopeFilter } from "@/lib/ai/scope";
 import { getScope, taskAccessWhere } from "@/lib/task-access";
-import { cleanCoord, layoutSpace } from "@/lib/spaces/layout";
+import { cardKey, cleanCoord, layoutSpace } from "@/lib/spaces/layout";
+import { visibleLinks } from "@/lib/spaces/links";
+import { cardVisible } from "@/lib/spaces/access";
 import { docAccessWhere } from "@/lib/docs";
 
 const MAX_TASKS = 300;
@@ -56,6 +58,16 @@ export async function GET(_req: NextRequest, { params }: { params: { projectId: 
       select: { kind: true, refId: true, x: true, y: true },
     }),
   ]);
+  const links = await prisma.spaceLink.findMany({
+    where: { projectId: project.id, workspaceId: scope.workspaceId },
+    select: { id: true, fromKey: true, toKey: true },
+    take: 1000,
+  });
+  const keys = new Set([
+    ...tasks.map((t) => cardKey("TASK", t.id)),
+    ...files.map((f) => cardKey("FILE", f.id)),
+    ...docs.map((d) => cardKey("DOC", d.id)),
+  ]);
 
   return NextResponse.json({
     project,
@@ -63,6 +75,7 @@ export async function GET(_req: NextRequest, { params }: { params: { projectId: 
     files,
     docs,
     cards: layoutSpace(tasks, files, saved, docs),
+    links: visibleLinks(links, keys),
   });
 }
 
@@ -88,15 +101,7 @@ export async function PUT(req: NextRequest, { params }: { params: { projectId: s
   if (!project) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
   // The card must be a task, file or shared doc of this project that the caller can see.
-  const visible =
-    kind === "TASK"
-      ? await prisma.task.findFirst({ where: { id: refId, projectId: project.id, ...taskAccessWhere(scope) }, select: { id: true } })
-      : kind === "FILE"
-        ? await prisma.document.findFirst({ where: { id: refId, projectId: project.id, ...scopeFilter(scope) }, select: { id: true } })
-        : await prisma.doc.findFirst({
-            where: { id: refId, projectId: project.id, visibility: "PROJECT", ...docAccessWhere(scope) },
-            select: { id: true },
-          });
+  const visible = await cardVisible(scope, project.id, kind, refId);
   if (!visible) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
   await prisma.spaceItem.upsert({

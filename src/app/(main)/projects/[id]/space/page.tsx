@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { STATUS_LABELS, STATUS_ORDER, cardKey, type TaskStatus } from "@/lib/spaces/layout";
 import type { CanvasCard } from "@/components/spaces/SpaceCanvas";
 import { STATUS_COLOR } from "@/lib/spaces/colors";
+import { minimapProjector, neighbours } from "@/lib/spaces/links";
 
 // three.js loads only here, in the browser.
 const SpaceCanvas = dynamic(() => import("@/components/spaces/SpaceCanvas"), {
@@ -44,6 +45,8 @@ interface SpaceData {
   /** Absent from older API versions. */
   docs?: SpaceDoc[];
   cards: { key: string; kind: "TASK" | "FILE" | "DOC"; refId: string; x: number; y: number }[];
+  /** Connections; absent from older API versions. */
+  links?: { id: string; fromKey: string; toKey: string }[];
 }
 
 const fmtDue = (iso: string | null) =>
@@ -96,6 +99,35 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
     },
     [data]
   );
+
+  const links = data?.links ?? [];
+  const nameOf = (key: string) => {
+    const t = tasks.get(key);
+    if (t) return t.title;
+    const f = files.get(key);
+    if (f) return f.filename;
+    const d = docs.get(key);
+    return d ? docName(d) : "Item";
+  };
+
+  async function connect(a: string, b: string) {
+    setError(null);
+    const res = await fetch(`/api/spaces/${encodeURIComponent(params.id)}/links`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ a, b }),
+    }).catch(() => null);
+    const body = await res?.json().catch(() => ({}));
+    if (!res?.ok || !body?.link) return setError(body?.message ?? "Couldn't connect those items.");
+    setData((d) => (d ? { ...d, links: [...(d.links ?? []).filter((l) => l.id !== body.link.id), body.link] } : d));
+  }
+
+  async function disconnect(id: string) {
+    setError(null);
+    const res = await fetch(`/api/spaces/${encodeURIComponent(params.id)}/links?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) return setError("Couldn't remove that connection.");
+    setData((d) => (d ? { ...d, links: (d.links ?? []).filter((l) => l.id !== id) } : d));
+  }
 
   async function move(key: string, x: number, y: number) {
     if (!data) return;
@@ -267,6 +299,7 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
                 hasFiles={data.files.length > 0}
                 hasDocs={docList.length > 0}
                 selectedKey={selected}
+                links={links.map((l) => ({ id: l.id, a: l.fromKey, b: l.toKey }))}
                 focus={focus}
                 onSelect={(k) => select(k)}
                 onMove={move}
@@ -280,6 +313,15 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
                 2D view →
               </Link>
             </div>
+          )}
+
+          {data && !empty && (
+            <Minimap
+              cards={data.cards.map((c) => ({ key: c.key, x: c.x, y: c.y, color: canvasCards.find((k) => k.key === c.key)?.color ?? "#999" }))}
+              links={links}
+              selected={selected}
+              onPick={(k) => select(k, true)}
+            />
           )}
 
           {(selTask || selFile || selDoc) && (
@@ -330,6 +372,46 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
                   </Link>
                 </>
               )}
+              {selected && (
+                <div className="mt-4 pt-3 border-t border-line">
+                  <div className="text-[11px] uppercase tracking-[0.12em] text-muted mb-1.5">Connected to</div>
+                  {links.filter((l) => l.fromKey === selected || l.toKey === selected).length === 0 && (
+                    <p className="text-xs text-muted">Nothing yet.</p>
+                  )}
+                  <ul className="space-y-1">
+                    {links
+                      .filter((l) => l.fromKey === selected || l.toKey === selected)
+                      .map((l) => {
+                        const other = l.fromKey === selected ? l.toKey : l.fromKey;
+                        return (
+                          <li key={l.id} className="flex items-center gap-2 text-xs">
+                            <button onClick={() => select(other, true)} dir="auto" className="flex-1 min-w-0 truncate text-left hover:text-brass">
+                              {nameOf(other)}
+                            </button>
+                            <button onClick={() => void disconnect(l.id)} aria-label={`Remove the connection to ${nameOf(other)}`} className="text-muted hover:text-red-500">
+                              ×
+                            </button>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                  <select
+                    value=""
+                    onChange={(e) => e.target.value && void connect(selected, e.target.value)}
+                    aria-label="Connect to another item"
+                    className="mt-2 w-full bg-panel-2 border border-line rounded-lg px-2 py-1.5 text-xs"
+                  >
+                    <option value="">Connect to…</option>
+                    {(data?.cards ?? [])
+                      .filter((c) => c.key !== selected && !neighbours(links, selected).includes(c.key))
+                      .map((c) => (
+                        <option key={c.key} value={c.key}>
+                          {nameOf(c.key)}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
               <button onClick={() => select(null)} className="block mt-3 text-xs text-muted hover:text-ink-text">
                 Close
               </button>
@@ -338,5 +420,55 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
         </div>
       </main>
     </>
+  );
+}
+
+/** Overview of the whole space; click a dot to fly to that card. */
+function Minimap({
+  cards,
+  links,
+  selected,
+  onPick,
+}: {
+  cards: { key: string; x: number; y: number; color: string }[];
+  links: { id: string; fromKey: string; toKey: string }[];
+  selected: string | null;
+  onPick: (key: string) => void;
+}) {
+  const W = 168;
+  const H = 112;
+  const at = minimapProjector(cards, W, H);
+  const pos = new Map(cards.map((c) => [c.key, at(c)]));
+  return (
+    <div className="hidden md:block absolute bottom-24 right-3 z-10 rounded-xl border border-line bg-panel/95 p-1.5 shadow-sm" aria-label="Minimap">
+      <svg width={W} height={H} role="img" aria-label="Map of the space">
+        {links.map((l) => {
+          const a = pos.get(l.fromKey);
+          const b = pos.get(l.toKey);
+          return a && b ? <line key={l.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#6e2f3a" strokeOpacity={0.35} /> : null;
+        })}
+        {cards.map((c) => {
+          const p = pos.get(c.key)!;
+          const on = c.key === selected;
+          return (
+            <rect
+              key={c.key}
+              x={p.x - 6}
+              y={p.y - 2.5}
+              width={12}
+              height={5}
+              rx={1.5}
+              fill={c.color}
+              stroke={on ? "#6e2f3a" : "none"}
+              strokeWidth={on ? 1.5 : 0}
+              className="cursor-pointer"
+              onClick={() => onPick(c.key)}
+            >
+              <title>Go to this card</title>
+            </rect>
+          );
+        })}
+      </svg>
+    </div>
   );
 }

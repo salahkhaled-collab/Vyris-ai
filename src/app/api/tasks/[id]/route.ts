@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { cardKey } from "@/lib/spaces/layout";
+import { linksTouching } from "@/lib/spaces/links";
 import { afterTaskStatusChange } from "@/lib/automation/engine";
 import { parseTaskPatch } from "@/lib/task-input";
 import { completedAtChange } from "@/lib/task-completion";
@@ -108,6 +110,9 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   const subtaskIds = (await prisma.task.findMany({ where: { parentId: task.id }, select: { id: true } })).map((t) => t.id);
   await prisma.$transaction([
     prisma.comment.deleteMany({ where: { targetKind: "TASK", targetId: { in: [task.id, ...subtaskIds] } } }),
+    // Space cards and connections point at tasks by key, without a foreign key.
+    prisma.spaceItem.deleteMany({ where: { kind: "TASK", refId: { in: [task.id, ...subtaskIds] } } }),
+    prisma.spaceLink.deleteMany({ where: linksTouching([task.id, ...subtaskIds].map((id) => cardKey("TASK", id))) }),
     prisma.task.delete({ where: { id: params.id } }),
   ]);
   await logActivity(scope, { verb: "deleted", targetKind: "TASK", targetId: task.id, projectId: task.projectId, summary: task.title });

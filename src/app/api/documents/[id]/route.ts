@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
+import { cardKey } from "@/lib/spaces/layout";
+import { linksTouching } from "@/lib/spaces/links";
 import { getScope } from "@/lib/task-access";
 import { canSeeRecord } from "@/lib/ai/scope";
 import { logActivity } from "@/lib/activity";
@@ -56,7 +58,12 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
-  await prisma.document.delete({ where: { id: params.id } });
+  await prisma.$transaction([
+    // Space cards and connections point at files by key, without a foreign key.
+    prisma.spaceItem.deleteMany({ where: { kind: "FILE", refId: params.id } }),
+    prisma.spaceLink.deleteMany({ where: linksTouching([cardKey("FILE", params.id)]) }),
+    prisma.document.delete({ where: { id: params.id } }),
+  ]);
   await logActivity(await getScope(session.user.id), {
     verb: "deleted",
     targetKind: "FILE",

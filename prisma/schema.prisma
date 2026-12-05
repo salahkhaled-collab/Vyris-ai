@@ -108,6 +108,7 @@ model Workspace {
   courses         Course[]
   assignments     Assignment[]
   spaceItems      SpaceItem[]
+  spaceLinks      SpaceLink[]
   comments        Comment[]
   activityEvents  ActivityEvent[]
   docs            Doc[]
@@ -286,6 +287,7 @@ model Project {
   documents      Document[]
   emails         ProjectEmail[]
   spaceItems     SpaceItem[]
+  spaceLinks     SpaceLink[]
   comments       Comment[]
   activityEvents ActivityEvent[]
   docs           Doc[]
@@ -886,6 +888,24 @@ model SpaceItem {
   updatedAt   DateTime      @updatedAt
 
   @@unique([projectId, kind, refId])
+  @@index([workspaceId])
+}
+
+/// ADR 0002 phase 2: a connection line between two cards in a project space.
+/// Ends are card keys ("TASK:<id>", "FILE:<id>", "DOC:<id>"), stored in sorted order
+/// (a line has no direction). Shown only when the viewer can see both ends.
+model SpaceLink {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fromKey     String
+  toKey       String
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([projectId, fromKey, toKey])
   @@index([workspaceId])
 }
 

@@ -13,7 +13,6 @@ import {
   Users,
   FileText,
   GraduationCap,
-  Box,
   ListChecks,
   Activity,
   PenTool,
@@ -106,7 +105,6 @@ export const studentNavigation: NavGroup[] = [
     label: "Study",
     items: [
       { label: "Study", href: "/study", icon: GraduationCap },
-      { label: "3D room", href: "/study/room", icon: Box },
       { label: "Group projects", href: "/projects", icon: FolderKanban },
       { label: "Tasks", href: "/tasks", icon: ListChecks },
       { label: "Activity", href: "/activity", icon: Activity },
