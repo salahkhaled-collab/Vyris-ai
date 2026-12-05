@@ -60,6 +60,9 @@ async function main() {
   await a.flush();
   assert.equal(states.at(-1), "error");
   assert.ok(a.hasPending());
+  const before = sent.length;
+  await tick(60);
+  assert.equal(sent.length, before, "no automatic retry after an error (a too-large doc must not be re-sent forever)");
   reply = "t10";
   await a.flush();
   assert.deepEqual(sent.at(-1)!.c, { content: 5 });

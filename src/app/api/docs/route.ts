@@ -62,7 +62,8 @@ export async function POST(req: NextRequest) {
 
   const kind = b.kind ?? "DOC";
   const visibility = b.visibility ?? "PRIVATE";
-  const projectId = b.projectId ?? null;
+  // Only shared docs belong to a project; a private doc has none.
+  const projectId = b.visibility === "PROJECT" ? b.projectId ?? null : null;
   if (!DOC_KINDS.includes(kind as never) || !DOC_VISIBILITIES.includes(visibility as never)) {
     return NextResponse.json({ error: "invalid_body", message: "Unknown kind or visibility." }, { status: 400 });
   }

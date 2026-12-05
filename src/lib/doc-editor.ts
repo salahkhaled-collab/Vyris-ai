@@ -91,6 +91,7 @@ export function createAutosave(opts: {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inFlight: Promise<void> | null = null;
   let blocked = false; // after a conflict, nothing is sent until resolve()
+  let paused = false; // after an error, no automatic retry until the next edit (Retry/blur still flush)
 
   const hasPending = () => "title" in pending || "content" in pending;
 
@@ -115,20 +116,24 @@ export function createAutosave(opts: {
           return;
         }
         base = r;
+        paused = false;
         opts.onState(hasPending() ? "saving" : "saved");
       } catch {
         pending = { ...sending, ...pending };
+        // Stop the automatic retry; the next edit or the Retry button sends again (a permanent error, like a too-large doc, must not be re-sent every second).
+        paused = true;
         opts.onState("error");
       }
     })();
     await inFlight;
     inFlight = null;
-    if (hasPending() && !blocked && !timer) timer = setTimeout(() => void flush(), opts.delay);
+    if (hasPending() && !blocked && !paused && !timer) timer = setTimeout(() => void flush(), opts.delay);
   }
 
   return {
     change(c: Pending) {
       pending = { ...pending, ...c };
+      paused = false;
       if (timer) clearTimeout(timer);
       if (!blocked) timer = setTimeout(() => void flush(), opts.delay);
     },

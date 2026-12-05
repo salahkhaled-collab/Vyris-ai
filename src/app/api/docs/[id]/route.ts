@@ -55,14 +55,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return NextResponse.json({ error: "forbidden", message: "Only the owner can change who sees this doc." }, { status: 403 });
     }
     const visibility = b.visibility ?? doc.visibility;
-    const projectId = b.projectId === undefined ? doc.projectId : b.projectId;
+    // A private doc belongs to no project (so deleting a project never deletes private docs).
+    const projectId = visibility === "PRIVATE" ? null : b.projectId === undefined ? doc.projectId : b.projectId;
     if (!DOC_VISIBILITIES.includes(visibility as never) || (projectId !== null && (typeof projectId !== "string" || projectId.length > 64))) {
       return NextResponse.json({ error: "invalid_body", message: "Unknown visibility or project." }, { status: 400 });
     }
     if (visibility === "PROJECT" && !projectId) {
       return NextResponse.json({ error: "project_required", message: "Pick a project to share this doc with." }, { status: 400 });
     }
-    if (projectId && projectId !== doc.projectId && !(await prisma.project.findFirst({ where: { id: projectId, ...scopeFilter(scope) }, select: { id: true } }))) {
+    // Check access every time a doc is shared, even into the project it was in before.
+    if (projectId && !(await prisma.project.findFirst({ where: { id: projectId, ...scopeFilter(scope) }, select: { id: true } }))) {
       return notFound();
     }
     next = { visibility: visibility as string, projectId: projectId as string | null };

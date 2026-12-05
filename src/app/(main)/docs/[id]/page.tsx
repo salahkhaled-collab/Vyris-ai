@@ -122,11 +122,20 @@ export default function DocPage({ params }: { params: { id: string } }) {
       leaving.current = true;
       void saver.current?.flush();
     };
+    // Large docs can't be sent reliably while the tab closes, so ask before leaving with unsaved changes.
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!saver.current?.hasPending()) return;
+      void saver.current.flush();
+      e.preventDefault();
+      e.returnValue = "";
+    };
     document.addEventListener("visibilitychange", away);
     window.addEventListener("pagehide", hide);
+    window.addEventListener("beforeunload", warn);
     return () => {
       document.removeEventListener("visibilitychange", away);
       window.removeEventListener("pagehide", hide);
+      window.removeEventListener("beforeunload", warn);
     };
   }, []);
 
