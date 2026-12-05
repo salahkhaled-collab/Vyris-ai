@@ -44,3 +44,10 @@ console.log("ai-workspace: ok");
 // Review fix: a long field that isn't text is refused (it would bypass every cap).
 assert.equal(normalizeActionInput("create_doc", { title: "x", body: { huge: "y".repeat(50_000) } }).ok, false);
 console.log("ai-workspace review fixes: ok");
+
+// Rate-limit retry: only when a full call still fits after waiting.
+import { canRetryAfter } from "@/lib/ai/assistant";
+assert.equal(canRetryAfter(24_000, 38_000), true);
+assert.equal(canRetryAfter(24_000, 30_000), false);
+assert.equal(canRetryAfter(45_000, 120_000), false);
+console.log("ai retry: ok");
