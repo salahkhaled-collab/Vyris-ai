@@ -21,6 +21,7 @@ import { activityWhere, logActivity } from "@/lib/activity";
 import { eventSentence, type FeedEvent } from "@/lib/activity-format";
 import { isCommentTarget, parseCommentBody } from "@/lib/comments";
 import { targetProject } from "@/lib/comment-target";
+import { MAX_AI_STICKIES, rightOfContent, stickyGroup } from "@/lib/board-templates";
 
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 function pick<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
@@ -506,6 +507,31 @@ export const VYRIS_TOOLS = [
         projectId: { type: ["string", "null"], description: "Share with this project. Omit or null for a private doc." },
       },
       required: ["title", "body"],
+    },
+  },
+  {
+    name: "add_board_stickies",
+    description:
+      "Add a group of sticky notes to a whiteboard, inside a labelled frame placed to the right of what is already there (for brainstorm ideas, clusters of existing stickies, next steps). Get the board id from get_docs (kind BOARD). Needs approval; only when the user asks. Never removes or changes existing stickies.",
+    input_schema: {
+      type: "object",
+      properties: {
+        docId: { type: "string", description: "The board's id." },
+        title: { type: "string", description: "Frame label, e.g. 'Ideas' or 'Pricing'." },
+        stickies: {
+          type: "array",
+          description: "At most 20 stickies, each one short line.",
+          items: {
+            type: "object",
+            properties: {
+              text: { type: "string" },
+              color: { type: ["string", "null"], enum: ["yellow", "green", "pink", "blue", null] },
+            },
+            required: ["text"],
+          },
+        },
+      },
+      required: ["docId", "title", "stickies"],
     },
   },
 ] as const;
@@ -1194,6 +1220,31 @@ export async function runTool(
       });
       await logActivity(scope, { verb: "created", targetKind: "DOC", targetId: created.id, projectId: docEventProject(created), summary: title });
       return { ok: true, created: { id: created.id, title: created.title, link: `/docs/${created.id}` } };
+    }
+
+    case "add_board_stickies": {
+      const board = await prisma.doc.findFirst({
+        where: { id: s(input.docId), kind: "BOARD", ...docAccessWhere(scope) },
+        select: { id: true, title: true, content: true, visibility: true, projectId: true },
+      });
+      if (!board) return { ok: false, error: "Board not found. Use get_docs to find boards (kind BOARD)." };
+      const items = (Array.isArray(input.stickies) ? input.stickies : [])
+        .map((x) => ({ text: s((x as Record<string, unknown> | null)?.text).slice(0, 200), color: s((x as Record<string, unknown> | null)?.color) }))
+        .filter((x) => x.text)
+        .slice(0, MAX_AI_STICKIES);
+      if (!items.length) return { ok: false, error: "No sticky text given." };
+      const content = (board.content ?? {}) as { type?: string; elements?: unknown[]; pending?: unknown[] };
+      const elements = Array.isArray(content.elements) ? content.elements : [];
+      const pending = Array.isArray(content.pending) ? content.pending : [];
+      // Place after existing elements and anything already waiting to be placed.
+      const at = rightOfContent([...elements, ...pending]);
+      const next = { type: "board", elements, pending: [...pending, ...stickyGroup(s(input.title).slice(0, 60) || "Ideas", at.x, at.y, items)] };
+      await prisma.doc.update({
+        where: { id: board.id },
+        data: { content: next as Prisma.InputJsonValue, text: contentText(next), updatedById: scope.userId },
+      });
+      await logActivity(scope, { verb: "edited", targetKind: "DOC", targetId: board.id, projectId: docEventProject(board), summary: board.title });
+      return { ok: true, added: items.length, board: board.title, link: `/docs/${board.id}` };
     }
 
     default:

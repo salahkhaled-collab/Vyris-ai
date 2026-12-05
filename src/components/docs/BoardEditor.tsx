@@ -5,10 +5,11 @@
 // additions: sticky notes, starter templates, and stickies -> Vyris tasks.
 // Loaded only on demand (next/dynamic, no SSR). Single editor for now; saves
 // go through the same autosave as documents.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { StickyNote, ListPlus } from "lucide-react";
+import { StickyNote, ListPlus, ThumbsUp, Timer } from "lucide-react";
+import { addVotes, clearVotes, votable, voteCounts, type VEl } from "@/lib/board-votes";
 import { cn } from "@/lib/utils";
 import { boardSignature, liveElements, type BoardContent } from "@/lib/board";
 import { STICKY_COLORS, STICKY_SIZE, TEMPLATES, sticky, taskTitleFromText, template, type Skeleton, type StickyColor, type TemplateId } from "@/lib/board-templates";
@@ -70,6 +71,9 @@ export default function BoardEditor({
   const seen = useRef(false);
   const [empty, setEmpty] = useState((content?.elements ?? []).length === 0);
   const [taskable, setTaskable] = useState(0);
+  const [votableSel, setVotableSel] = useState(0);
+  const [hasVotes, setHasVotes] = useState(false);
+  const placed = useRef(false);
   const [projects, setProjects] = useState<{ id: string; title: string }[] | null>(null);
   const [picking, setPicking] = useState(false);
   const [msg, setMsg] = useState<{ text: string; href?: string } | null>(null);
@@ -80,6 +84,11 @@ export default function BoardEditor({
       if (api.current) {
         const n = selectedTexts(api.current).length;
         setTaskable((p) => (p === n ? p : n));
+        const sel = api.current.getAppState().selectedElementIds;
+        const v = (elements as VEl[]).filter((e) => sel[e.id] && votable(e)).length;
+        setVotableSel((p) => (p === v ? p : v));
+        const hv = voteCounts(elements as VEl[]).size > 0;
+        setHasVotes((p) => (p === hv ? p : hv));
       }
       if (!seen.current) {
         seen.current = true;
@@ -111,6 +120,40 @@ export default function BoardEditor({
 
   const addSticky = (color: StickyColor) => void insert((x, y) => [sticky(x, y, color)], STICKY_SIZE, STICKY_SIZE);
   const addTemplate = (id: TemplateId) => void insert((x, y) => template(id, x, y), 700, 600);
+
+  async function vote() {
+    const a = api.current;
+    if (!a) return;
+    const { convertToExcalidrawElements } = await import("@excalidraw/excalidraw");
+    const { elements, create } = addVotes(a.getSceneElementsIncludingDeleted() as VEl[], a.getAppState().selectedElementIds);
+    const badges = create.length ? convertToExcalidrawElements(create as never) : [];
+    a.updateScene({ elements: [...elements, ...badges] });
+  }
+
+  function resetVotes() {
+    const a = api.current;
+    if (a) a.updateScene({ elements: clearVotes(a.getSceneElementsIncludingDeleted() as VEl[]) });
+  }
+
+  // Stickies the assistant added (approved in the chat) wait in content.pending:
+  // place them once the canvas is ready, then save so they're stored as real elements.
+  const placePending = useCallback(
+    async (a: Api) => {
+      const pending = content?.pending;
+      if (placed.current || !pending?.length) return;
+      placed.current = true;
+      const { convertToExcalidrawElements } = await import("@excalidraw/excalidraw");
+      const els = convertToExcalidrawElements(pending as never);
+      a.updateScene({ elements: [...a.getSceneElementsIncludingDeleted(), ...els] });
+      a.scrollToContent(els, { fitToContent: true, animate: true });
+      setEmpty(false);
+      const all = a.getSceneElementsIncludingDeleted();
+      seen.current = true;
+      last.current = boardSignature(all);
+      if (editable && onChange) onChange({ type: "board", elements: liveElements(all) });
+    },
+    [content, editable, onChange]
+  );
 
   async function startTasks() {
     setMsg(null);
@@ -177,6 +220,22 @@ export default function BoardEditor({
           </select>
           <span className="mx-1 h-4 w-px bg-line" aria-hidden />
           <button
+            onClick={() => void vote()}
+            disabled={votableSel === 0}
+            title="Select stickies or shapes, then add a vote to each"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-line bg-panel disabled:opacity-50"
+          >
+            <ThumbsUp className="w-3.5 h-3.5" strokeWidth={1.75} />
+            Vote
+          </button>
+          {hasVotes && (
+            <button onClick={resetVotes} className="text-muted hover:text-ink-text px-1">
+              Clear votes
+            </button>
+          )}
+          <BoardTimer />
+          <span className="mx-1 h-4 w-px bg-line" aria-hidden />
+          <button
             onClick={() => void startTasks()}
             disabled={taskable === 0}
             title="Select stickies with text, then turn them into tasks"
@@ -217,7 +276,10 @@ export default function BoardEditor({
 
       <div className="relative rounded-xl border border-line overflow-hidden bg-panel" style={{ height }}>
         <Excalidraw
-          excalidrawAPI={(a) => (api.current = a as unknown as Api)}
+          excalidrawAPI={(a) => {
+            api.current = a as unknown as Api;
+            setTimeout(() => void placePending(a as unknown as Api), 400);
+          }}
           initialData={{ elements: (content?.elements ?? []) as never[], appState: { viewBackgroundColor: "#ffffff" } }}
           viewModeEnabled={!editable}
           onChange={(elements) => handle(elements)}
@@ -240,5 +302,51 @@ export default function BoardEditor({
         )}
       </div>
     </div>
+  );
+}
+
+/** A countdown for timed sessions (on this screen only; boards aren't live yet). */
+function BoardTimer() {
+  const [left, setLeft] = useState<number | null>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (left === null) return;
+    if (left <= 0) {
+      setLeft(null);
+      setDone(true);
+      return;
+    }
+    const t = setTimeout(() => setLeft((l) => (l === null ? null : l - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [left]);
+  const mmss = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+  if (left !== null)
+    return (
+      <span className="flex items-center gap-1">
+        <Timer className="w-3.5 h-3.5 text-brass" strokeWidth={1.75} />
+        <span className="font-medium tabular-nums" role="timer" aria-live="off">{mmss(left)}</span>
+        <button onClick={() => setLeft(null)} className="text-muted hover:text-ink-text px-1">
+          Stop
+        </button>
+      </span>
+    );
+  return (
+    <span className="flex items-center gap-1">
+      <Timer className="w-3.5 h-3.5 text-muted" strokeWidth={1.75} />
+      {done && <span role="status" className="text-brass font-medium">Time&apos;s up</span>}
+      {[5, 10, 15].map((m) => (
+        <button
+          key={m}
+          onClick={() => {
+            setDone(false);
+            setLeft(m * 60);
+          }}
+          className="px-1.5 py-0.5 rounded-md border border-line bg-panel hover:text-brass"
+          title={`Start a ${m}-minute timer`}
+        >
+          {m}m
+        </button>
+      ))}
+    </span>
   );
 }

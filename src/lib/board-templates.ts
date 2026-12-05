@@ -111,6 +111,37 @@ export function template(id: TemplateId, x = 0, y = 0): Skeleton[] {
   return [centre, ...branches, ...arrows];
 }
 
+/** Most stickies one assistant proposal may add. */
+export const MAX_AI_STICKIES = 20;
+
+/**
+ * A named group of stickies in a frame, 4 per row, from (x, y): what the assistant
+ * adds ("Ideas", "Clusters: pricing"). Colours outside the palette become yellow.
+ */
+export function stickyGroup(name: string, x: number, y: number, items: { text: string; color?: string }[]): Skeleton[] {
+  const step = STICKY_SIZE + GAP;
+  const notes = items.slice(0, MAX_AI_STICKIES).map((it, i) => {
+    const color = (it.color && it.color in STICKY_COLORS ? it.color : "yellow") as StickyColor;
+    return sticky(x + GAP + (i % 4) * step, y + GAP + Math.floor(i / 4) * step, color, it.text);
+  });
+  const cols = Math.min(4, Math.max(1, notes.length));
+  const rows = Math.max(1, Math.ceil(notes.length / 4));
+  return [...notes, frame(name, x, y, cols * step + GAP, rows * step + GAP, notes.map((n) => n.id!))];
+}
+
+/** Where to put new content: to the right of everything on the board (or at 0,0 when empty). */
+export function rightOfContent(elements: readonly unknown[]): { x: number; y: number } {
+  let right = -Infinity;
+  let top = Infinity;
+  for (const e of elements) {
+    const el = e as { x?: unknown; y?: unknown; width?: unknown; isDeleted?: unknown } | null;
+    if (!el || el.isDeleted || typeof el.x !== "number" || typeof el.y !== "number") continue;
+    right = Math.max(right, el.x + (typeof el.width === "number" ? el.width : 0));
+    top = Math.min(top, el.y);
+  }
+  return Number.isFinite(right) ? { x: Math.round(right + 120), y: Math.round(top) } : { x: 0, y: 0 };
+}
+
 /** Title for a task made from a sticky's text: one line, trimmed, at most 200 characters. */
 export function taskTitleFromText(text: string): string | null {
   const t = text.replace(/\s+/g, " ").trim().slice(0, 200);

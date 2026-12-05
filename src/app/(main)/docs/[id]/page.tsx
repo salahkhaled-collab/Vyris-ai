@@ -12,6 +12,7 @@ import type { Collab } from "@/components/docs/RichTextEditor";
 import { isBoardContent } from "@/lib/board";
 import { ArrowLeft, History, Lock, Sparkles, Trash2, Users, X } from "lucide-react";
 import { openAskVyris } from "@/lib/ask-vyris";
+import { AI_ACTION_EVENT } from "@/components/ai/PendingActions";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
 import { Comments } from "@/components/comments/Comments";
@@ -98,6 +99,16 @@ export default function DocPage({ params }: { params: { id: string } }) {
   const titleRef = useRef("");
   const leaving = useRef(false);
   const saver = useRef<ReturnType<typeof createAutosave> | null>(null);
+
+  // The assistant added stickies to a board (approved in the chat): reload to place them.
+  // With unsaved edits the browser asks first, so nothing is lost silently.
+  useEffect(() => {
+    const onAction = (e: Event) => {
+      if ((e as CustomEvent<{ tool?: string }>).detail?.tool === "add_board_stickies") window.location.reload();
+    };
+    window.addEventListener(AI_ACTION_EVENT, onAction);
+    return () => window.removeEventListener(AI_ACTION_EVENT, onAction);
+  }, []);
 
   // Load once and set up autosave against the loaded updatedAt.
   useEffect(() => {

@@ -30,6 +30,7 @@ export const WRITE_TOOLS = new Set<string>([
   "complete_commitment",
   "add_comment",
   "create_doc",
+  "add_board_stickies",
 ]);
 
 export function isWriteTool(name: string): name is VyrisToolName {
@@ -223,6 +224,10 @@ export function summarizeAction(
         : names.project ? `project ${q(names.project)}` : "a project";
       return `Comment on ${on}`;
     }
+    case "add_board_stickies": {
+      const n = Array.isArray(input.stickies) ? input.stickies.length : 0;
+      return `Add ${n} stick${n === 1 ? "y" : "ies"} to board ${names.doc ? q(names.doc) : ""} in a frame ${q(str(input.title, 60))}`.replace("  ", " ");
+    }
     case "create_doc":
       return `Create doc ${q(str(input.title))}${project ? `, shared with ${q(project)}` : ", private"}`;
     default:
@@ -256,6 +261,11 @@ export async function describeAction(tool: string, input: Record<string, unknown
       if (p) names.project = p.title;
     } else if (targetId && targetKind === "DOC") {
       const d = await prisma.doc.findFirst({ where: { id: targetId, ...docAccessWhere(scope) }, select: { title: true } });
+      if (d) names.doc = d.title;
+    }
+    const docId = str(input.docId, 100);
+    if (docId) {
+      const d = await prisma.doc.findFirst({ where: { id: docId, ...docAccessWhere(scope) }, select: { title: true } });
       if (d) names.doc = d.title;
     }
     const riskId = str(input.riskId, 100);

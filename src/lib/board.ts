@@ -5,6 +5,11 @@
 export interface BoardContent {
   type: "board";
   elements: unknown[];
+  /**
+   * Element skeletons added outside the editor (the assistant's stickies). The editor
+   * turns them into real elements when the board opens and saves; then they're gone.
+   */
+  pending?: unknown[];
 }
 
 type El = { id?: unknown; version?: unknown; isDeleted?: unknown };

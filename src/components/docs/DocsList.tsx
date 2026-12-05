@@ -7,9 +7,11 @@ import { useRouter } from "next/navigation";
 import { FilePlus2, FileText, Lock, NotebookPen,
   PenTool, Search, Users } from "lucide-react";
 import { Panel } from "@/components/ui/Panel";
+import { cn } from "@/lib/utils";
 import { createDoc, docTitle, docsQuery, timeAgo, type DocKind, type DocListItem } from "@/lib/doc-editor";
 
-export function DocsList({ student }: { student: boolean }) {
+/** boardsOnly: the Whiteboards page (same list, boards only, only "New board"). */
+export function DocsList({ student, boardsOnly = false }: { student: boolean; boardsOnly?: boolean }) {
   const router = useRouter();
   const [docs, setDocs] = useState<DocListItem[] | null>(null);
   const [projects, setProjects] = useState<{ id: string; title: string }[]>([]);
@@ -35,7 +37,8 @@ export function DocsList({ student }: { student: boolean }) {
         })
         .then((d) => {
           if (!active) return;
-          setDocs(d.docs ?? []);
+          // shortcut: filters the newest 200 docs on the client; add ?kind= to the API if boards get buried.
+          setDocs((d.docs ?? []).filter((x: DocListItem) => !boardsOnly || x.kind === "BOARD"));
           setError(null);
         })
         .catch(() => active && setError("Couldn't load your documents. Refresh to try again."));
@@ -44,7 +47,7 @@ export function DocsList({ student }: { student: boolean }) {
       active = false;
       clearTimeout(t);
     };
-  }, [q, projectId]);
+  }, [q, projectId, boardsOnly]);
 
   async function create(kind: DocKind) {
     setCreating(kind);
@@ -87,6 +90,8 @@ export function DocsList({ student }: { student: boolean }) {
             </option>
           ))}
         </select>
+        {!boardsOnly && (
+        <>
         <button
           onClick={() => void create("DOC")}
           disabled={!!creating}
@@ -103,10 +108,12 @@ export function DocsList({ student }: { student: boolean }) {
           <NotebookPen className="w-4 h-4" strokeWidth={2} />
           {creating === "NOTE" ? "Creating..." : "New note"}
         </button>
+        </>
+        )}
         <button
           onClick={() => void create("BOARD")}
           disabled={!!creating}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-panel-2 disabled:opacity-60"
+          className={cn("flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-60", boardsOnly ? "bg-brass text-white" : "bg-panel-2")}
         >
           <PenTool className="w-4 h-4" strokeWidth={2} />
           {creating === "BOARD" ? "Creating..." : "New board"}
@@ -124,9 +131,9 @@ export function DocsList({ student }: { student: boolean }) {
       {docs && docs.length === 0 && (
         <Panel className="p-10 text-center">
           <FileText className="w-8 h-8 text-muted mx-auto mb-3" strokeWidth={1.5} />
-          <div className="text-sm font-medium mb-1">{filtered ? "Nothing matches" : student ? "No notes yet" : "No docs yet"}</div>
+          <div className="text-sm font-medium mb-1">{filtered ? "Nothing matches" : boardsOnly ? "No boards yet" : student ? "No notes yet" : "No docs yet"}</div>
           <div className="text-xs text-muted">
-            {filtered ? "Try another search or project." : "Start a doc or a quick note. Only you see it until you share it with a project."}
+            {filtered ? "Try another search or project." : boardsOnly ? "Start a board for brainstorms, retros and plans. Only you see it until you share it with a project." : "Start a doc or a quick note. Only you see it until you share it with a project."}
           </div>
         </Panel>
       )}
