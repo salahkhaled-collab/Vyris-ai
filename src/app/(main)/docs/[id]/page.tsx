@@ -1,0 +1,530 @@
+"use client";
+
+// One rich-text doc (ADR 0003, increment 2): title, Tiptap body, autosave with
+// conflict handling, sharing, version history, comments.
+import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { Editor, JSONContent } from "@tiptap/react";
+import { ArrowLeft, History, Lock, Trash2, Users, X } from "lucide-react";
+import { Topbar } from "@/components/layout/Topbar";
+import { Panel } from "@/components/ui/Panel";
+import { Comments } from "@/components/comments/Comments";
+import { cn } from "@/lib/utils";
+import { SAVE_DELAY_MS, createAutosave, docTitle, saveLabel, timeAgo, type DocKind, type DocVisibility, type Pending, type SaveState } from "@/lib/doc-editor";
+
+// Tiptap loads only on this page, in the browser.
+const RichTextEditor = dynamic(() => import("@/components/docs/RichTextEditor"), {
+  ssr: false,
+  loading: () => <div className="min-h-[50vh] text-sm text-muted">Loading editor...</div>,
+});
+
+interface FullDoc {
+  id: string;
+  title: string;
+  kind: DocKind;
+  visibility: DocVisibility;
+  projectId: string | null;
+  project: { id: string; title: string } | null;
+  owner: { id: string; name: string | null };
+  content: JSONContent | null;
+  updatedAt: string;
+  updatedBy: { id: string; name: string | null } | null;
+  canManage: boolean;
+}
+interface Version {
+  id: string;
+  title: string;
+  createdAt: string;
+  author: { id: string; name: string | null };
+}
+
+const NOT_FOUND = "This document doesn't exist or isn't shared with you.";
+const BTN = "px-3 py-1.5 rounded-lg text-xs font-medium";
+
+async function fetchDoc(id: string): Promise<FullDoc> {
+  const r = await fetch(`/api/docs/${encodeURIComponent(id)}`, { cache: "no-store" });
+  if (r.status === 404) throw new Error(NOT_FOUND);
+  if (!r.ok) throw new Error("Couldn't load the document. Refresh to try again.");
+  return (await r.json()).doc;
+}
+
+export default function DocPage({ params }: { params: { id: string } }) {
+  const router = useRouter();
+  const [doc, setDoc] = useState<FullDoc | null>(null);
+  const [initial, setInitial] = useState<JSONContent | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [state, setState] = useState<SaveState>("idle");
+  const [conflictBy, setConflictBy] = useState<string | null | undefined>(undefined); // undefined = no conflict
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const editorRef = useRef<Editor | null>(null);
+  const titleRef = useRef("");
+  const leaving = useRef(false);
+  const saver = useRef<ReturnType<typeof createAutosave> | null>(null);
+
+  // Load once and set up autosave against the loaded updatedAt.
+  useEffect(() => {
+    let active = true;
+    fetchDoc(params.id)
+      .then((d) => {
+        if (!active) return;
+        setDoc(d);
+        setInitial(d.content);
+        setTitle(d.title);
+        titleRef.current = d.title;
+        saver.current = createAutosave({
+          delay: SAVE_DELAY_MS,
+          base: d.updatedAt,
+          onState: setState,
+          send: async (changes: Pending, base: string) => {
+            const body = JSON.stringify({ ...changes, baseUpdatedAt: base });
+            const res = await fetch(`/api/docs/${encodeURIComponent(d.id)}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body,
+              // keepalive lets a save finish while the tab closes (browsers cap it near 64 KB).
+              keepalive: leaving.current && body.length < 60_000,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 409) {
+              setConflictBy(data.updatedBy?.name ?? null);
+              return "conflict";
+            }
+            if (!res.ok || !data.doc) throw new Error(data.message);
+            setDoc((cur) => (cur ? { ...cur, ...data.doc, content: cur.content } : cur));
+            return data.doc.updatedAt as string;
+          },
+        });
+      })
+      .catch((e: Error) => active && setLoadError(e.message));
+    return () => {
+      active = false;
+      // Navigating away inside the app: send what is left.
+      void saver.current?.flush();
+    };
+  }, [params.id]);
+
+  // Save when the tab is hidden or closed.
+  useEffect(() => {
+    const away = () => {
+      if (document.visibilityState === "hidden") {
+        leaving.current = true;
+        void saver.current?.flush();
+      } else leaving.current = false;
+    };
+    const hide = () => {
+      leaving.current = true;
+      void saver.current?.flush();
+    };
+    // Large docs can't be sent reliably while the tab closes, so ask before leaving with unsaved changes.
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!saver.current?.hasPending()) return;
+      void saver.current.flush();
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    document.addEventListener("visibilitychange", away);
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      document.removeEventListener("visibilitychange", away);
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, []);
+
+  const onChange = useCallback((json: JSONContent) => saver.current?.change({ content: json }), []);
+  const onBlur = useCallback(() => void saver.current?.flush(), []);
+  const onReady = useCallback((e: Editor) => (editorRef.current = e), []);
+
+  /** Replace what is on screen with the server's doc (reload, restore). */
+  function showServer(d: FullDoc) {
+    setDoc(d);
+    setTitle(d.title);
+    titleRef.current = d.title;
+    editorRef.current?.commands.setContent(d.content ?? "", false);
+  }
+
+  async function loadTheirs() {
+    setBusy(true);
+    try {
+      const d = await fetchDoc(params.id);
+      showServer(d);
+      setConflictBy(undefined);
+      saver.current?.resolve(d.updatedAt);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Couldn't reload.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function keepMine() {
+    setBusy(true);
+    try {
+      const d = await fetchDoc(params.id);
+      setConflictBy(undefined);
+      const content = editorRef.current?.getJSON();
+      await saver.current?.resolve(d.updatedAt, { title: titleRef.current, ...(content ? { content } : {}) });
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Couldn't save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function share(value: string) {
+    if (!doc) return;
+    setActionError(null);
+    await saver.current?.flush();
+    const body = value ? { visibility: "PROJECT", projectId: value } : { visibility: "PRIVATE" };
+    const res = await fetch(`/api/docs/${encodeURIComponent(doc.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.doc) {
+      setActionError(data.message ?? "Couldn't change who can see this.");
+      return;
+    }
+    setDoc((cur) => (cur ? { ...cur, ...data.doc, content: cur.content } : cur));
+    saver.current?.rebase(data.doc.updatedAt);
+  }
+
+  async function remove() {
+    if (!doc) return;
+    setBusy(true);
+    saver.current?.cancel();
+    const res = await fetch(`/api/docs/${encodeURIComponent(doc.id)}`, { method: "DELETE" });
+    if (res.ok) {
+      saver.current = null;
+      router.push("/documents");
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    setActionError(data.message ?? "Couldn't delete the document.");
+    setBusy(false);
+    setConfirmDelete(false);
+  }
+
+  if (loadError) {
+    return (
+      <>
+        <Topbar eyebrow="Documents" title="Document" />
+        <main className="flex-1 overflow-y-auto px-6 lg:px-10 py-8">
+          <Panel className="p-10 text-center max-w-md mx-auto">
+            <div className="text-sm font-medium mb-3" role="alert">
+              {loadError}
+            </div>
+            <Link href="/documents" className={cn(BTN, "inline-flex bg-brass text-white")}>
+              Back to documents
+            </Link>
+          </Panel>
+        </main>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Topbar eyebrow={doc?.kind === "NOTE" ? "Note" : "Doc"} title={doc ? docTitle({ title, kind: doc.kind }) : "Loading..."} />
+      <main className="flex-1 min-h-0 overflow-y-auto scroll-thin lg:overflow-hidden lg:flex">
+        <div className="flex-1 min-w-0 lg:overflow-y-auto scroll-thin px-4 lg:px-10 py-6">
+          <div className="max-w-3xl mx-auto space-y-4">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <Link href="/documents" className="flex items-center gap-1 text-muted hover:text-ink-text">
+                <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.9} />
+                Documents
+              </Link>
+              <span className={cn("ms-auto", state === "error" || state === "conflict" ? "text-red-500" : "text-muted")} aria-live="polite">
+                {saveLabel(state) ||
+                  (doc && `Edited ${timeAgo(doc.updatedAt)}${doc.updatedBy?.name ? ` by ${doc.updatedBy.name}` : ""}`)}
+              </span>
+              {state === "error" && (
+                <button onClick={() => void saver.current?.flush()} className="text-brass font-medium hover:underline">
+                  Retry
+                </button>
+              )}
+            </div>
+
+            {doc && (
+              <div className="flex flex-wrap items-center gap-2">
+                {doc.canManage ? (
+                  <ShareControl doc={doc} onChange={(v) => void share(v)} />
+                ) : (
+                  <span className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-panel-2 text-muted">
+                    <Users className="w-3 h-3" strokeWidth={1.75} />
+                    Shared with {doc.project?.title ?? "project"} · owner {doc.owner.name ?? "unknown"}
+                  </span>
+                )}
+                <button
+                  onClick={() => setHistoryOpen((o) => !o)}
+                  aria-pressed={historyOpen}
+                  className={cn(BTN, "flex items-center gap-1.5", historyOpen ? "bg-brass-soft text-brass" : "bg-panel-2")}
+                >
+                  <History className="w-3.5 h-3.5" strokeWidth={1.9} />
+                  Version history
+                </button>
+                {doc.canManage &&
+                  (confirmDelete ? (
+                    <span className="flex items-center gap-2 text-xs">
+                      Delete for everyone?
+                      <button onClick={() => void remove()} disabled={busy} className={cn(BTN, "bg-red-600 text-white disabled:opacity-60")}>
+                        Delete
+                      </button>
+                      <button onClick={() => setConfirmDelete(false)} className={cn(BTN, "bg-panel-2")}>
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button onClick={() => setConfirmDelete(true)} className={cn(BTN, "flex items-center gap-1.5 text-muted hover:text-red-500")}>
+                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.9} />
+                      Delete
+                    </button>
+                  ))}
+              </div>
+            )}
+
+            {conflictBy !== undefined && (
+              <div role="alert" className="rounded-xl border border-brass bg-brass-soft p-4 text-sm">
+                <div className="font-medium text-brass">Someone else changed this document</div>
+                <p className="text-xs text-muted mt-1">
+                  {conflictBy ? `${conflictBy} saved` : "A newer version was saved"} while you were editing. Your latest changes are not saved yet.
+                </p>
+                <div className="flex flex-wrap gap-2 mt-3">
+                  <button onClick={() => void loadTheirs()} disabled={busy} className={cn(BTN, "bg-panel border border-line disabled:opacity-60")}>
+                    Load their version
+                  </button>
+                  <button onClick={() => void keepMine()} disabled={busy} className={cn(BTN, "bg-brass text-white disabled:opacity-60")}>
+                    Keep mine
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {actionError && (
+              <div role="alert" className="text-xs text-red-500">
+                {actionError}
+              </div>
+            )}
+
+            {!doc && <div className="text-sm text-muted py-8 text-center">Loading...</div>}
+
+            {doc && (
+              <Panel className="px-5 lg:px-8 py-6">
+                <input
+                  value={title}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    titleRef.current = e.target.value;
+                    saver.current?.change({ title: e.target.value });
+                  }}
+                  onBlur={() => void saver.current?.flush()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      editorRef.current?.commands.focus("start");
+                    }
+                  }}
+                  maxLength={200}
+                  dir="auto"
+                  placeholder={doc.kind === "NOTE" ? "Untitled note" : "Untitled doc"}
+                  aria-label="Title"
+                  className="w-full bg-transparent font-display text-3xl mb-4 placeholder:text-muted focus:outline-none"
+                />
+                <RichTextEditor content={initial} onChange={onChange} onBlur={onBlur} onReady={onReady} />
+              </Panel>
+            )}
+
+            {doc && (
+              <div className="pb-8">
+                <div className="text-xs font-medium mb-2">Comments</div>
+                <Comments targetKind="DOC" targetId={doc.id} />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {doc && historyOpen && (
+          <aside className="lg:w-80 shrink-0 border-t lg:border-t-0 lg:border-l border-line bg-panel lg:overflow-y-auto scroll-thin" aria-label="Version history">
+            <VersionHistory
+              docId={doc.id}
+              onClose={() => setHistoryOpen(false)}
+              beforeRestore={async () => {
+                await saver.current?.flush();
+              }}
+              onRestored={async () => {
+                const d = await fetchDoc(params.id);
+                showServer(d);
+                setConflictBy(undefined);
+                saver.current?.resolve(d.updatedAt);
+              }}
+            />
+          </aside>
+        )}
+      </main>
+    </>
+  );
+}
+
+function ShareControl({ doc, onChange }: { doc: FullDoc; onChange: (projectId: string) => void }) {
+  const [projects, setProjects] = useState<{ id: string; title: string }[] | null>(null);
+  useEffect(() => {
+    fetch("/api/projects")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setProjects(d?.projects ?? []))
+      .catch(() => setProjects([]));
+  }, []);
+  const value = doc.visibility === "PROJECT" ? doc.projectId ?? "" : "";
+  const list = projects ?? (doc.project ? [doc.project] : []);
+  return (
+    <label className="flex items-center gap-1.5 text-xs">
+      {doc.visibility === "PRIVATE" ? <Lock className="w-3.5 h-3.5 text-muted" strokeWidth={1.9} /> : <Users className="w-3.5 h-3.5 text-muted" strokeWidth={1.9} />}
+      <span className="sr-only">Who can see this</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="bg-panel-2 border border-line rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-brass max-w-[16rem]"
+      >
+        <option value="">Private (only me)</option>
+        {list.map((p) => (
+          <option key={p.id} value={p.id}>
+            Shared with {p.title}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function VersionHistory({
+  docId,
+  onClose,
+  beforeRestore,
+  onRestored,
+}: {
+  docId: string;
+  onClose: () => void;
+  beforeRestore: () => Promise<void>;
+  onRestored: () => Promise<void>;
+}) {
+  const [versions, setVersions] = useState<Version[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<(Version & { content: JSONContent }) | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const base = `/api/docs/${encodeURIComponent(docId)}/versions`;
+
+  const load = useCallback(() => {
+    fetch(base, { cache: "no-store" })
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then((d) => setVersions(d.versions ?? []))
+      .catch(() => setError("Couldn't load the history."));
+  }, [base]);
+  useEffect(load, [load]);
+
+  async function open(v: Version) {
+    setConfirm(false);
+    setError(null);
+    const r = await fetch(`${base}/${encodeURIComponent(v.id)}`);
+    if (!r.ok) return setError("Couldn't open that version.");
+    setPreview((await r.json()).version);
+  }
+
+  async function restore() {
+    if (!preview) return;
+    setRestoring(true);
+    setError(null);
+    try {
+      await beforeRestore();
+      const r = await fetch(`${base}/${encodeURIComponent(preview.id)}/restore`, { method: "POST" });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message ?? "Couldn't restore that version.");
+      await onRestored();
+      setPreview(null);
+      setConfirm(false);
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't restore that version.");
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+  return (
+    <div className="p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-xs font-medium">{preview ? "Version preview" : "Version history"}</h2>
+        <button onClick={preview ? () => setPreview(null) : onClose} aria-label={preview ? "Back to the list" : "Close history"} className="text-muted hover:text-ink-text">
+          <X className="w-4 h-4" strokeWidth={1.9} />
+        </button>
+      </div>
+      {error && (
+        <div role="alert" className="text-xs text-red-500 mb-2">
+          {error}
+        </div>
+      )}
+
+      {preview ? (
+        <div>
+          <div className="text-xs text-muted mb-2">
+            {when(preview.createdAt)} · {preview.author.name ?? "Unknown"}
+          </div>
+          <div dir="auto" className="font-display text-lg mb-2">
+            {preview.title}
+          </div>
+          <div className="rounded-xl border border-line p-3 max-h-[50vh] overflow-y-auto scroll-thin">
+            <RichTextEditor key={preview.id} content={preview.content} editable={false} />
+          </div>
+          {confirm ? (
+            <div className="mt-3 text-xs space-y-2">
+              <p>Replace the current text with this version? Anyone with the doc sees the change.</p>
+              <div className="flex gap-2">
+                <button onClick={() => void restore()} disabled={restoring} className={cn(BTN, "bg-brass text-white disabled:opacity-60")}>
+                  {restoring ? "Restoring..." : "Restore"}
+                </button>
+                <button onClick={() => setConfirm(false)} className={cn(BTN, "bg-panel-2")}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button onClick={() => setConfirm(true)} className={cn(BTN, "mt-3 bg-brass text-white")}>
+              Restore this version
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          {!versions && !error && <div className="text-xs text-muted">Loading...</div>}
+          {versions && versions.length === 0 && <p className="text-xs text-muted">No earlier versions yet. A version is kept every few minutes while people edit.</p>}
+          {versions && versions.length > 0 && (
+            <ul className="space-y-1">
+              {versions.map((v) => (
+                <li key={v.id}>
+                  <button onClick={() => void open(v)} className="w-full text-left rounded-lg px-2 py-1.5 hover:bg-panel-2">
+                    <div className="text-xs font-medium">{when(v.createdAt)}</div>
+                    <div className="text-[11px] text-muted truncate" dir="auto">
+                      {v.author.name ?? "Unknown"} · {v.title}
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

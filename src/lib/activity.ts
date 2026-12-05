@@ -7,8 +7,8 @@
 import { prisma } from "@/lib/prisma";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
 
-export type ActivityVerb = "created" | "completed" | "reopened" | "status" | "assigned" | "commented" | "shared" | "uploaded" | "deleted";
-export type ActivityTarget = "TASK" | "PROJECT" | "FILE" | "COMMENT";
+export type ActivityVerb = "created" | "completed" | "reopened" | "status" | "assigned" | "commented" | "shared" | "uploaded" | "deleted" | "edited";
+export type ActivityTarget = "TASK" | "PROJECT" | "FILE" | "COMMENT" | "DOC";
 
 export const SUMMARY_MAX = 140;
 

@@ -110,6 +110,7 @@ model Workspace {
   spaceItems      SpaceItem[]
   comments        Comment[]
   activityEvents  ActivityEvent[]
+  docs            Doc[]
 }
 
 model WorkspaceMember {
@@ -137,6 +138,8 @@ model User {
   assignments       Assignment[]
   comments          Comment[]           @relation("CommentAuthor")
   activityEvents    ActivityEvent[]     @relation("ActivityActor")
+  docs              Doc[]               @relation("DocOwner")
+  docVersions       DocVersion[]        @relation("DocVersionAuthor")
   activityDays      UserActivityDay[]
   feedback          Feedback[]
   pushSubscriptions PushSubscription[]
@@ -285,6 +288,7 @@ model Project {
   spaceItems     SpaceItem[]
   comments       Comment[]
   activityEvents ActivityEvent[]
+  docs           Doc[]
 
   /// Workspace this record lives in (ADR 0001). Nullable until the backfill
   /// is verified; always set from the server-side scope, never the request.
@@ -861,6 +865,7 @@ model Assignment {
 enum SpaceItemKind {
   TASK
   FILE
+  DOC
 }
 
 /// Where a project's task or file card sits in its 3D space (ADR 0002). The
@@ -906,6 +911,7 @@ model TaskDependency {
 enum CommentTarget {
   TASK
   PROJECT
+  DOC
 }
 
 /// ADR 0003: one comment system for tasks and projects (documents later).
@@ -914,8 +920,9 @@ model Comment {
   id          String        @id @default(cuid())
   workspaceId String
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  projectId   String
-  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Null for comments on a private doc that is not in a project.
+  projectId   String?
+  project     Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   targetKind  CommentTarget
   targetId    String
   authorId    String
@@ -951,4 +958,55 @@ model ActivityEvent {
 
   @@index([workspaceId, createdAt])
   @@index([projectId, createdAt])
+}
+
+enum DocKind {
+  DOC
+  NOTE
+}
+
+enum DocVisibility {
+  PRIVATE
+  PROJECT
+}
+
+/// ADR 0003 increment 2: a rich-text document or note (Tiptap JSON). PRIVATE:
+/// only the owner. PROJECT: everyone who can see the project can read and edit.
+model Doc {
+  id          String        @id @default(cuid())
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  ownerId     String
+  owner       User          @relation("DocOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  kind        DocKind       @default(DOC)
+  title       String
+  /// Tiptap/ProseMirror JSON.
+  content     Json
+  /// Plain text of content, for search, previews and the AI.
+  text        String        @default("") @db.Text
+  visibility  DocVisibility @default(PRIVATE)
+  updatedById String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  versions    DocVersion[]
+
+  @@index([workspaceId, updatedAt])
+  @@index([projectId])
+  @@index([ownerId])
+}
+
+/// Saved snapshots of a Doc (at most one per author per 10 minutes, plus restores).
+model DocVersion {
+  id        String   @id @default(cuid())
+  docId     String
+  doc       Doc      @relation(fields: [docId], references: [id], onDelete: Cascade)
+  title     String
+  content   Json
+  authorId  String
+  author    User     @relation("DocVersionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([docId, createdAt])
 }

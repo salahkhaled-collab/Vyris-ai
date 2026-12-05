@@ -9,6 +9,7 @@ import { AI_ACTION_EVENT } from "@/components/ai/PendingActions";
 import { Panel } from "@/components/ui/Panel";
 import { cn } from "@/lib/utils";
 import { ProjectEmails } from "@/components/projects/ProjectEmails";
+import { ProjectDocs } from "@/components/docs/ProjectDocs";
 import { ActivityFeed } from "@/components/activity/ActivityFeed";
 import { useUser } from "@/lib/user-context";
 import { buildAttentionReport, overdueCutoff, type AttentionItem } from "@/lib/attention";
@@ -878,6 +879,7 @@ export default function ProjectsPage() {
                       </button>
                     </div>
                     <ProjectEmails projectId={project.id} myId={myId} isOwner={project.owner.id === myId} />
+                    <ProjectDocs projectId={project.id} />
                     <div className="px-5 py-3 border-t border-line">
                       <div className="flex items-center justify-between mb-2">
                         <h4 className="text-[11px] uppercase tracking-[0.14em] text-muted">Recent activity</h4>
