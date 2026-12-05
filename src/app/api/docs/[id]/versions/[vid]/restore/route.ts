@@ -19,7 +19,8 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
   await prisma.$transaction([
     prisma.doc.update({
       where: { id: version.doc.id },
-      data: { title: version.title, content, text: docText(version.content), updatedById: scope.userId },
+      // ydoc: null makes the realtime server rebuild the live doc from the restored content.
+      data: { title: version.title, content, text: docText(version.content), updatedById: scope.userId, ydoc: null },
     }),
     prisma.docVersion.create({ data: { docId: version.doc.id, title: version.title, content, authorId: scope.userId } }),
   ]);
