@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
 import { ActivityFeed } from "@/components/activity/ActivityFeed";
+import { Contributions } from "@/components/activity/Contributions";
+import { useUser } from "@/lib/user-context";
 
 export default function ActivityPage() {
   const [projects, setProjects] = useState<{ id: string; title: string }[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
+  const { workspace } = useUser();
 
   useEffect(() => {
     // ?projectId= preselects a project (read once on mount; no Suspense boundary needed).
@@ -38,6 +41,11 @@ export default function ActivityPage() {
             ))}
           </select>
         </div>
+        {projectId && (
+          <Panel className="overflow-hidden">
+            <Contributions projectId={projectId} student={workspace?.mode === "STUDENT"} />
+          </Panel>
+        )}
         <Panel className="overflow-hidden">
           {projectId !== null && <ActivityFeed projectId={projectId || undefined} />}
         </Panel>
