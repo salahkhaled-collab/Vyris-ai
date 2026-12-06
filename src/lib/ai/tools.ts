@@ -694,6 +694,8 @@ export async function runTool(
         data: { title, description: s(input.description) || null, ownerId: scope.userId, workspaceId: scope.workspaceId },
         select: { id: true, title: true, status: true },
       });
+      // Changes approved through the assistant show in the activity feed like any other.
+      await logActivity(scope, { verb: "created", targetKind: "PROJECT", targetId: created.id, projectId: created.id, summary: created.title });
       return { ok: true, created };
     }
 
@@ -713,13 +715,14 @@ export async function runTool(
         data: { title, projectId: match.project.id, ownerId: scope.userId, dueDate },
         select: { id: true, title: true, status: true, dueDate: true },
       });
+      await logActivity(scope, { verb: "created", targetKind: "TASK", targetId: created.id, projectId: match.project.id, summary: created.title });
       return { ok: true, created: { ...created, project: match.project.title } };
     }
 
     case "update_task_status": {
       const taskId = s(input.taskId);
       const status = pick(input.status, ["TODO", "IN_PROGRESS", "BLOCKED", "DONE"] as const, "TODO");
-      const task = await prisma.task.findFirst({ where: { id: taskId, ...taskScope }, select: { id: true, status: true } });
+      const task = await prisma.task.findFirst({ where: { id: taskId, ...taskScope }, select: { id: true, status: true, projectId: true } });
       if (!task) return { ok: false, error: "Task not found." };
       // A blocked reason only lives while the task is BLOCKED; any other status clears it.
       const blockedReason = status === "BLOCKED" ? s(input.blockedReason).slice(0, MAX_BLOCKED_REASON) || null : null;
@@ -730,6 +733,11 @@ export async function runTool(
         select: { id: true, title: true, status: true, blockedReason: true },
       });
       await afterTaskStatusChange(updated.id, task.status, updated.status);
+      if (updated.status !== task.status) {
+        const verb = updated.status === "DONE" ? "completed" : task.status === "DONE" ? "reopened" : "status";
+        const label = updated.status.replace("_", " ").toLowerCase();
+        await logActivity(scope, { verb, targetKind: "TASK", targetId: updated.id, projectId: task.projectId, summary: verb === "status" ? `${updated.title} → ${label}` : updated.title });
+      }
       return { ok: true, updated };
     }
 
@@ -768,7 +776,7 @@ export async function runTool(
       const assigneeId = s(input.assigneeId);
       const task = await prisma.task.findFirst({
         where: { id: taskId, ...taskManageWhere(scope) },
-        select: { id: true },
+        select: { id: true, projectId: true, assigneeId: true },
       });
       if (!task) return { ok: false, error: "Task not found, or you can't reassign it." };
       if (assigneeId && !(await isValidAssignee(scope, assigneeId))) {
@@ -777,9 +785,13 @@ export async function runTool(
       const updated = await prisma.task.update({
         where: { id: task.id },
         data: { assigneeId: assigneeId || null },
-        select: { id: true, title: true, assigneeId: true },
+        select: { id: true, title: true, assigneeId: true, assignee: { select: { name: true } } },
       });
-      return { ok: true, updated };
+      if (updated.assigneeId !== task.assigneeId) {
+        const who = updated.assigneeId ? updated.assignee?.name || "a teammate" : "nobody";
+        await logActivity(scope, { verb: "assigned", targetKind: "TASK", targetId: updated.id, projectId: task.projectId, summary: `${updated.title} → ${who}` });
+      }
+      return { ok: true, updated: { id: updated.id, title: updated.title, assigneeId: updated.assigneeId } };
     }
 
     case "plan_project_tasks": {
@@ -828,6 +840,9 @@ export async function runTool(
           })
         )
       );
+      for (const t of created) {
+        await logActivity(scope, { verb: "created", targetKind: "TASK", targetId: t.id, projectId: match.project.id, summary: t.title });
+      }
       return { ok: true, project: match.project.title, created, skipped };
     }
 
