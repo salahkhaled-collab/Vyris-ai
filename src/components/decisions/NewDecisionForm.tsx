@@ -108,7 +108,7 @@ export function NewDecisionForm({ onCreated }: { onCreated: () => void }) {
 
       <div className="space-y-3">
         {options.map((opt, i) => (
-          <div key={i} className="grid grid-cols-1 lg:grid-cols-4 gap-2">
+          <div key={i} className="grid grid-cols-1 lg:grid-cols-5 gap-2">
             <input dir="auto"
               className="bg-panel rounded-lg px-3 py-2 text-xs border border-line lg:col-span-2"
               placeholder={`Option ${String.fromCharCode(65 + i)} label`}
@@ -129,6 +129,12 @@ export function NewDecisionForm({ onCreated }: { onCreated: () => void }) {
               placeholder="Pros, comma separated"
               value={opt.pros}
               onChange={(e) => updateOption(i, { pros: e.target.value })}
+            />
+            <input dir="auto"
+              className="bg-panel rounded-lg px-3 py-2 text-xs border border-line"
+              placeholder="Cons, comma separated"
+              value={opt.cons}
+              onChange={(e) => updateOption(i, { cons: e.target.value })}
             />
           </div>
         ))}
