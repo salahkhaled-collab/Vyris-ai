@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/task-access";
 import { validateBot } from "@/lib/bots";
+import { validateSchedule } from "@/lib/bot-schedule";
 import { botSelect } from "@/lib/bots-server";
 
 /** Only the owner edits or deletes a bot, and only inside the active workspace. */
@@ -18,9 +19,19 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   const { bot } = await ownBot(session.user.id, params.id);
   if (!bot) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  const checked = validateBot(await req.json().catch(() => null));
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const checked = validateBot(body);
   if (!checked.ok) return NextResponse.json({ error: "invalid_body", message: checked.error }, { status: 400 });
-  const updated = await prisma.bot.update({ where: { id: bot.id }, data: checked.value, select: botSelect });
+  // Schedule (phase 2): omitted = unchanged, null = chat only.
+  let schedule = {};
+  if (body && "schedule" in body) {
+    const s = validateSchedule(body.schedule);
+    if (!s.ok) return NextResponse.json({ error: "invalid_body", message: s.error }, { status: 400 });
+    schedule = s.value
+      ? { scheduleKind: s.value.kind, scheduleHour: s.value.hour, scheduleDay: s.value.day, scheduleTask: s.value.task }
+      : { scheduleKind: null, scheduleHour: null, scheduleDay: null, scheduleTask: null };
+  }
+  const updated = await prisma.bot.update({ where: { id: bot.id }, data: { ...checked.value, ...schedule }, select: botSelect });
   return NextResponse.json({ bot: { ...updated, mine: true } });
 }
 

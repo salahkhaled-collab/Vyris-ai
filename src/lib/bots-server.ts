@@ -20,6 +20,11 @@ export const botSelect = {
   ownerId: true,
   owner: { select: { name: true } },
   updatedAt: true,
+  scheduleKind: true,
+  scheduleHour: true,
+  scheduleDay: true,
+  scheduleTask: true,
+  lastRunAt: true,
 } as const;
 
 /** A bot the caller may use, or null. */

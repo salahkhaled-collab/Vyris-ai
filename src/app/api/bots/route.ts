@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/task-access";
 import { MAX_BOTS_PER_USER, BOT_TEMPLATES, validateBot } from "@/lib/bots";
 import { botAccessWhere, botSelect } from "@/lib/bots-server";
+import { validateSchedule } from "@/lib/bot-schedule";
 
 /** GET /api/bots: my bots and bots shared in this workspace (names only for owners, never emails). */
 export async function GET() {
@@ -27,11 +28,15 @@ export async function POST(req: NextRequest) {
   const checked = validateBot(tpl ? { ...tpl, shared: false } : body);
   if (!checked.ok) return NextResponse.json({ error: "invalid_body", message: checked.error }, { status: 400 });
 
+  const sched = validateSchedule(tpl ? null : body?.schedule ?? null);
+  if (!sched.ok) return NextResponse.json({ error: "invalid_body", message: sched.error }, { status: 400 });
+  const schedule = sched.value ? { scheduleKind: sched.value.kind, scheduleHour: sched.value.hour, scheduleDay: sched.value.day, scheduleTask: sched.value.task } : {};
+
   if ((await prisma.bot.count({ where: { ownerId: scope.userId, workspaceId: scope.workspaceId } })) >= MAX_BOTS_PER_USER) {
     return NextResponse.json({ error: "too_many", message: `You can have up to ${MAX_BOTS_PER_USER} bots.` }, { status: 400 });
   }
   const bot = await prisma.bot.create({
-    data: { ...checked.value, template: tpl?.id ?? null, workspaceId: scope.workspaceId, ownerId: scope.userId },
+    data: { ...checked.value, ...schedule, template: tpl?.id ?? null, workspaceId: scope.workspaceId, ownerId: scope.userId },
     select: botSelect,
   });
   return NextResponse.json({ bot: { ...bot, mine: true } }, { status: 201 });

@@ -2,7 +2,9 @@
 
 // Vyris Bots: ready-made and custom assistants, each with its own job and tool areas.
 import { useEffect, useState } from "react";
-import { MessageSquare, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Clock, MessageSquare, Pencil, Play, Plus, Trash2, Users } from "lucide-react";
+import { PendingActions, type PendingActionView } from "@/components/ai/PendingActions";
+import { DAY_NAMES, SCHEDULE_TASK_MAX, describeSchedule, scheduleOf } from "@/lib/bot-schedule";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
 import { cn } from "@/lib/utils";
@@ -19,11 +21,27 @@ interface BotRow {
   template: string | null;
   mine: boolean;
   owner: { name: string | null };
+  scheduleKind: string | null;
+  scheduleHour: number | null;
+  scheduleDay: number | null;
+  scheduleTask: string | null;
+  lastRunAt: string | null;
 }
-type Draft = { id?: string; name: string; description: string; instructions: string; areas: string[]; shared: boolean };
+type Sched = { kind: "" | "DAILY" | "WEEKLY"; hour: number; day: number; task: string };
+type Draft = { id?: string; name: string; description: string; instructions: string; areas: string[]; shared: boolean; sched: Sched };
+interface RunRow {
+  id: string;
+  status: string;
+  reply: string;
+  actions: PendingActionView[];
+  handled: Record<string, "done" | "dismissed">;
+  createdAt: string;
+  bot: { id: string; name: string };
+}
+const noSched: Sched = { kind: "", hour: 9, day: 5, task: "" };
 
 const BTN = "px-3 py-1.5 rounded-lg text-xs font-medium";
-const blank: Draft = { name: "", description: "", instructions: "", areas: ["tasks"], shared: false };
+const blank: Draft = { name: "", description: "", instructions: "", areas: ["tasks"], shared: false, sched: noSched };
 const areaLabel = (id: string) => BOT_AREAS.find((a) => a.id === id)?.label ?? id;
 
 export default function BotsPage() {
@@ -31,11 +49,29 @@ export default function BotsPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [runs, setRuns] = useState<RunRow[]>([]);
+  const [running, setRunning] = useState<string | null>(null);
 
   async function load() {
     const r = await fetch("/api/bots").catch(() => null);
     if (!r?.ok) return setError("Couldn't load your bots. Refresh to try again.");
     setBots((await r.json()).bots ?? []);
+    const rr = await fetch("/api/bots/runs").catch(() => null);
+    if (rr?.ok) setRuns((await rr.json()).runs ?? []);
+  }
+
+  async function runNow(b: BotRow) {
+    setRunning(b.id);
+    await send(`/api/bots/${encodeURIComponent(b.id)}/run`, "POST");
+    setRunning(null);
+  }
+
+  function remember(runId: string, actionId: string, state: "done" | "dismissed") {
+    void fetch(`/api/bots/runs/${encodeURIComponent(runId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actionId, state }),
+    }).catch(() => null);
   }
   useEffect(() => {
     void load();
@@ -60,8 +96,9 @@ export default function BotsPage() {
 
   async function save() {
     if (!draft) return;
-    const { id, ...body } = draft;
-    const d = await send(id ? `/api/bots/${encodeURIComponent(id)}` : "/api/bots", id ? "PATCH" : "POST", body);
+    const { id, sched, ...rest } = draft;
+    const schedule = sched.kind ? { kind: sched.kind, hour: sched.hour, day: sched.kind === "WEEKLY" ? sched.day : null, task: sched.task } : null;
+    const d = await send(id ? `/api/bots/${encodeURIComponent(id)}` : "/api/bots", id ? "PATCH" : "POST", { ...rest, schedule });
     if (d) setDraft(null);
   }
 
@@ -166,6 +203,66 @@ export default function BotsPage() {
                   })}
                 </div>
               </fieldset>
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-medium mb-1.5">Run on a schedule</legend>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <select
+                    value={draft.sched.kind}
+                    onChange={(e) => setDraft({ ...draft, sched: { ...draft.sched, kind: e.target.value as Sched["kind"] } })}
+                    aria-label="Schedule"
+                    className="bg-panel-2 border border-line rounded-lg px-2 py-1.5"
+                  >
+                    <option value="">No, chat only</option>
+                    <option value="DAILY">Every day</option>
+                    <option value="WEEKLY">Every week</option>
+                  </select>
+                  {draft.sched.kind === "WEEKLY" && (
+                    <select
+                      value={draft.sched.day}
+                      onChange={(e) => setDraft({ ...draft, sched: { ...draft.sched, day: Number(e.target.value) } })}
+                      aria-label="Day"
+                      className="bg-panel-2 border border-line rounded-lg px-2 py-1.5"
+                    >
+                      {DAY_NAMES.map((d, i) => (
+                        <option key={d} value={i}>
+                          on {d}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {draft.sched.kind && (
+                    <select
+                      value={draft.sched.hour}
+                      onChange={(e) => setDraft({ ...draft, sched: { ...draft.sched, hour: Number(e.target.value) } })}
+                      aria-label="Hour"
+                      className="bg-panel-2 border border-line rounded-lg px-2 py-1.5"
+                    >
+                      {Array.from({ length: 24 }, (_, h) => (
+                        <option key={h} value={h}>
+                          at {String(h).padStart(2, "0")}:00
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                {draft.sched.kind && (
+                  <textarea
+                    value={draft.sched.task}
+                    onChange={(e) => setDraft({ ...draft, sched: { ...draft.sched, task: e.target.value } })}
+                    maxLength={SCHEDULE_TASK_MAX}
+                    rows={2}
+                    placeholder="What it does on each run, e.g. Write this week's update for each active client project."
+                    aria-label="Scheduled task"
+                    dir="auto"
+                    className="w-full bg-panel-2 border border-line rounded-lg px-3 py-2 text-sm"
+                  />
+                )}
+                {draft.sched.kind && (
+                  <p className="text-[11px] text-muted">
+                    Runs in your time zone. Changes it proposes are saved under Recent runs and wait for your approval.
+                  </p>
+                )}
+              </fieldset>
               <label className="flex items-center gap-2 text-xs">
                 <input type="checkbox" checked={draft.shared} onChange={(e) => setDraft({ ...draft, shared: e.target.checked })} />
                 Share with everyone in this workspace (they use it with their own access)
@@ -203,6 +300,12 @@ export default function BotsPage() {
                     </span>
                   ))}
                 </div>
+                {b.mine && scheduleOf(b) && (
+                  <div className="flex items-center gap-1 text-[11px] text-muted mt-2">
+                    <Clock className="w-3 h-3" strokeWidth={1.75} />
+                    {describeSchedule(scheduleOf(b))}
+                  </div>
+                )}
                 <div className="flex gap-2 mt-3">
                   <button onClick={() => openAskVyris({ botId: b.id })} className={cn(BTN, "flex items-center gap-1.5 bg-brass text-white")}>
                     <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.9} />
@@ -211,7 +314,28 @@ export default function BotsPage() {
                   {b.mine && (
                     <>
                       <button
-                        onClick={() => setDraft({ id: b.id, name: b.name, description: b.description, instructions: b.instructions, areas: b.areas, shared: b.shared })}
+                        onClick={() => void runNow(b)}
+                        disabled={running !== null}
+                        title="Run its scheduled task now (or its job for today)"
+                        className={cn(BTN, "flex items-center gap-1.5 bg-panel-2 disabled:opacity-50")}
+                      >
+                        <Play className="w-3.5 h-3.5" strokeWidth={1.9} />
+                        {running === b.id ? "Running..." : "Run now"}
+                      </button>
+                      <button
+                        onClick={() =>
+                          setDraft({
+                            id: b.id,
+                            name: b.name,
+                            description: b.description,
+                            instructions: b.instructions,
+                            areas: b.areas,
+                            shared: b.shared,
+                            sched: b.scheduleKind
+                              ? { kind: b.scheduleKind as Sched["kind"], hour: b.scheduleHour ?? 9, day: b.scheduleDay ?? 5, task: b.scheduleTask ?? "" }
+                              : noSched,
+                          })
+                        }
                         aria-label={`Edit ${b.name}`}
                         className={cn(BTN, "bg-panel-2")}
                       >
@@ -231,9 +355,40 @@ export default function BotsPage() {
             ))}
           </div>
         </section>
+
+        {runs.length > 0 && (
+          <section>
+            <h2 className="font-display text-lg mb-3">Recent runs</h2>
+            <div className="space-y-3">
+              {runs.map((run) => (
+                <Panel key={run.id} className="p-4">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-sm">{run.bot.name}</span>
+                    <span className={cn(run.status === "SUCCESS" ? "text-muted" : "text-red-500")}>
+                      {new Date(run.createdAt).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}
+                      {run.status !== "SUCCESS" && ` · ${runLabel(run)}`}
+                    </span>
+                  </div>
+                  <p dir="auto" className="text-sm mt-2 whitespace-pre-wrap">{run.reply}</p>
+                  {run.actions.length > 0 && (
+                    <div className="mt-3">
+                      <PendingActions actions={run.actions} handled={run.handled} runId={run.id} onSettled={(id, st) => remember(run.id, id, st)} />
+                    </div>
+                  )}
+                </Panel>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
     </>
   );
+}
+
+/** RUNNING for more than 10 minutes means the run was cut off. */
+function runLabel(run: { status: string; createdAt: string }): string {
+  if (run.status === "RUNNING") return Date.now() - new Date(run.createdAt).getTime() > 10 * 60_000 ? "Didn't finish" : "Running...";
+  return run.status === "FAILED" ? "Failed" : "Skipped";
 }
 
 function confirmDelete(b: BotRow): boolean {
