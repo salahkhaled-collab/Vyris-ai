@@ -4,6 +4,8 @@ import { VYRIS_TOOLS, runTool, type VyrisToolName } from "@/lib/ai/tools";
 import { pickTools, selectToolNames, toolNamesForAreas } from "@/lib/ai/tool-select";
 import { botPromptSection } from "@/lib/bots";
 import { loadUsableBot } from "@/lib/bots-server";
+import { isRuleBot } from "@/lib/bots-rules";
+import { runRuleBot } from "@/lib/bots-rules-server";
 import { describeOpenItem } from "@/lib/ai/open-item";
 import { VYRIS_STUDENT_PROMPT, VYRIS_SYSTEM_PROMPT } from "@/lib/ai/system-prompt";
 import { prisma } from "@/lib/prisma";
@@ -74,6 +76,11 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
     .catch(() => null);
   const bot = input.botId ? await loadUsableBot(scope, input.botId) : null;
   if (input.botId && !bot) return done("That bot isn't available any more. Pick another one, or chat without a bot.");
+  if (bot && isRuleBot(bot.template)) {
+    const r = await runRuleBot(bot.template, scope);
+    pendingActions.push(...r.pendingActions);
+    return done(r.reply);
+  }
   const baseSystem = await buildSystemPromptWithContext(ws?.mode === "STUDENT" ? VYRIS_STUDENT_PROMPT : VYRIS_SYSTEM_PROMPT, {
     userId: input.userId,
     scope,

@@ -19,6 +19,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   const { bot } = await ownBot(session.user.id, params.id);
   if (!bot) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (body && typeof body.paused === "boolean" && Object.keys(body).length === 1) {
+    const updated = await prisma.bot.update({ where: { id: bot.id }, data: { paused: body.paused }, select: botSelect });
+    return NextResponse.json({ bot: { ...updated, mine: true } });
+  }
   const checked = validateBot(body);
   if (!checked.ok) return NextResponse.json({ error: "invalid_body", message: checked.error }, { status: 400 });
   let schedule = {};

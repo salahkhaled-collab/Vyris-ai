@@ -22,8 +22,9 @@ export const botSelect = {
   scheduleDay: true,
   scheduleTask: true,
   lastRunAt: true,
+  paused: true,
 } as const;
 
 export function loadUsableBot(scope: Scope, id: string) {
-  return prisma.bot.findFirst({ where: { id, ...botAccessWhere(scope) }, select: { id: true, name: true, instructions: true, areas: true } });
+  return prisma.bot.findFirst({ where: { id, ...botAccessWhere(scope) }, select: { id: true, name: true, instructions: true, areas: true, template: true } });
 }

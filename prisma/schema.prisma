@@ -151,6 +151,7 @@ model User {
   pushHour          Int?
   onboarded         Boolean        @default(false)
   onboardingAnswers Json?
+  botsSeededAt      DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -706,6 +707,7 @@ model Bot {
   scheduleDay  Int?
   scheduleTask String?
   lastRunAt    DateTime?
+  paused       Boolean   @default(false)
   runs         BotRun[]
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
