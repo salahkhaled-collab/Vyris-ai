@@ -21,8 +21,20 @@ export const AI_ACTION_EVENT = "vyris:ai-action";
  * Changes the assistant proposed. Nothing has happened until the user clicks
  * Approve; Dismiss drops it. Each action runs once.
  */
-export function PendingActions({ actions }: { actions: PendingActionView[] }) {
-  const [states, setStates] = useState<Record<string, State>>({});
+export function PendingActions({
+  actions,
+  handled = {},
+  onSettled,
+}: {
+  actions: PendingActionView[];
+  /** Saved proposals already approved or dismissed (scheduled bot runs). */
+  handled?: Record<string, "done" | "dismissed">;
+  /** Told when a proposal is approved or dismissed, so it can be remembered. */
+  onSettled?: (id: string, state: "done" | "dismissed") => void;
+}) {
+  const [states, setStates] = useState<Record<string, State>>(() =>
+    Object.fromEntries(Object.entries(handled).map(([id, status]) => [id, { status }]))
+  );
   if (actions.length === 0) return null;
 
   const set = (id: string, s: State) => setStates((prev) => ({ ...prev, [id]: s }));
@@ -41,6 +53,7 @@ export function PendingActions({ actions }: { actions: PendingActionView[] }) {
         return;
       }
       set(a.id, { status: "done" });
+      onSettled?.(a.id, "done");
       const docId = typeof a.input.docId === "string" ? a.input.docId : undefined;
       window.dispatchEvent(new CustomEvent(AI_ACTION_EVENT, { detail: { tool: a.tool, docId } }));
     } catch {
@@ -82,7 +95,10 @@ export function PendingActions({ actions }: { actions: PendingActionView[] }) {
                   {st.status === "error" ? "Try again" : "Approve"}
                 </button>
                 <button
-                  onClick={() => set(a.id, { status: "dismissed" })}
+                  onClick={() => {
+                    set(a.id, { status: "dismissed" });
+                    onSettled?.(a.id, "dismissed");
+                  }}
                   disabled={st.status === "running"}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border border-line text-muted hover:text-ink-text disabled:opacity-50"
                 >

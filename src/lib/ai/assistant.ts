@@ -17,6 +17,7 @@ import { VYRIS_STUDENT_PROMPT, VYRIS_SYSTEM_PROMPT } from "@/lib/ai/system-promp
 import { prisma } from "@/lib/prisma";
 import { buildSystemPromptWithContext } from "@/lib/ai/context";
 import { getScope } from "@/lib/task-access";
+import type { Scope } from "@/lib/ai/scope";
 import {
   AWAITING_APPROVAL,
   actionDetails,
@@ -57,6 +58,8 @@ export interface AssistantTurnInput {
   page?: string | null;
   /** A Vyris Bot the user picked: its instructions and tool areas narrow this turn. */
   botId?: string | null;
+  /** Server jobs only (scheduled bots): run in this workspace instead of the active one. Never set from a request. */
+  scope?: Scope;
 }
 
 /** Keep only well-formed user/assistant messages, newest MAX_HISTORY_MESSAGES. */
@@ -86,7 +89,7 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
   const pendingActions: PendingAction[] = [];
   const done = (reply: string): AssistantTurnResult => ({ reply, pendingActions });
   const deadline = Date.now() + TURN_BUDGET_MS;
-  const scope = await getScope(input.userId);
+  const scope = input.scope ?? (await getScope(input.userId));
   const ws = await prisma.workspace
     .findUnique({ where: { id: scope.workspaceId }, select: { mode: true } })
     .catch(() => null); // a failed lookup falls back to the work prompt
