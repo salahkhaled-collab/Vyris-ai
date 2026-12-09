@@ -97,12 +97,33 @@ export function pickFocus(input: BriefInput): BriefFocus[] {
     }))
   );
 
+  // Due dates are calendar days: compare YYYY-MM-DD strings, never Date conversions.
+  const todayKey = dateIn(input.now, input.timeZone);
+  const [ty, tm, td] = todayKey.split("-").map(Number);
+  const tomorrowKey = new Date(Date.UTC(ty, tm - 1, td + 1)).toISOString().slice(0, 10);
+  const myPromises = (input.commitments ?? []).filter((c) => c.owner === "me" && !c.overdue);
+  const promiseWhy = (c: BriefCommitment, when: string) => (c.counterpart ? `For ${c.counterpart}` : `You promised this for ${when}`);
+  candidates.push(
+    myPromises
+      .filter((c) => c.dueDate === todayKey)
+      .map((c) => ({ kind: "promise" as const, title: `Promise due today: ${c.text}`, why: promiseWhy(c, "today") }))
+  );
+
   const waiting = [...(input.unanswered ?? [])].filter((u) => u.daysWaiting >= 3);
   candidates.push(
     waiting.map((u) => ({
       kind: "reply" as const,
       title: `Reply to ${u.from} about "${u.subject}"`,
       why: `Waiting ${plural(u.daysWaiting, "day")}`,
+    }))
+  );
+
+  const theirLate = (input.commitments ?? []).filter((c) => c.owner === "them" && c.overdue);
+  candidates.push(
+    theirLate.map((c) => ({
+      kind: "promise" as const,
+      title: `Chase ${c.counterpart ?? "them"}: ${c.text}`,
+      why: c.dueDate ? `They promised it by ${c.dueDate}` : "They promised this and it's late",
     }))
   );
 
@@ -127,10 +148,15 @@ export function pickFocus(input: BriefInput): BriefFocus[] {
   // Due dates are calendar days stored at midnight UTC: compare the stored
   // day itself, not that instant converted to the user's zone (which moves it
   // to the day before anywhere west of UTC).
-  const todayKey = dateIn(input.now, input.timeZone);
   const dueToday = input.report.dueSoon.filter((d) => d.dueDate && d.dueDate.slice(0, 10) === todayKey);
   candidates.push(
     dueToday.map((d) => ({ kind: "due" as const, title: `"${d.title}" is due today`, why: d.projectTitle }))
+  );
+
+  candidates.push(
+    myPromises
+      .filter((c) => c.dueDate === tomorrowKey)
+      .map((c) => ({ kind: "promise" as const, title: `Due tomorrow: ${c.text}`, why: promiseWhy(c, "tomorrow") }))
   );
 
   // Round-robin: the best item from each source first, then second-best.
