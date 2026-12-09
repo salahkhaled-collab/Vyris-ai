@@ -108,6 +108,22 @@ export function GlobalAIChat() {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  // Vyris Bots: the picked bot narrows the assistant's job and tools (remembered on this device).
+  const [bots, setBots] = useState<{ id: string; name: string; description: string }[] | null>(null);
+  const [botId, setBotId] = useState("");
+  useEffect(() => setBotId(localStorage.getItem("vyris.chat.bot") ?? ""), []);
+  const chooseBot = (id: string) => {
+    setBotId(id);
+    localStorage.setItem("vyris.chat.bot", id);
+  };
+  useEffect(() => {
+    if (!open || bots) return;
+    fetch("/api/bots")
+      .then((r) => (r.ok ? r.json() : { bots: [] }))
+      .then((d) => setBots(d.bots ?? []))
+      .catch(() => setBots([]));
+  }, [open, bots]);
+  const bot = bots?.find((b) => b.id === botId) ?? null;
   const [expanded, setExpanded] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -126,6 +142,11 @@ export function GlobalAIChat() {
       if (detail.close) return setOpen(false);
       setOpen((wasOpen) => (detail.toggle && wasOpen && !detail.prompt ? false : true));
       if (detail.prompt) setInput(detail.prompt);
+      if (detail.botId !== undefined) {
+        setBotId(detail.botId);
+        localStorage.setItem("vyris.chat.bot", detail.botId);
+        setBots(null); // reload the list so a just-created bot shows up
+      }
     };
     window.addEventListener(ASK_EVENT, onAsk);
     return () => window.removeEventListener(ASK_EVENT, onAsk);
@@ -212,6 +233,7 @@ export function GlobalAIChat() {
         body: JSON.stringify({
           messages: next.map((m) => ({ role: m.role, content: m.content })),
           page: pathname.split("/")[1] || null,
+          botId: bot ? bot.id : null,
         }),
       });
 
@@ -288,9 +310,25 @@ export function GlobalAIChat() {
                 <Bot className="w-4 h-4 text-brass" strokeWidth={1.75} />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-medium leading-none">Vyris</div>
+                {bots && bots.length > 0 ? (
+                  <select
+                    value={bot ? bot.id : ""}
+                    onChange={(e) => chooseBot(e.target.value)}
+                    aria-label="Choose a bot"
+                    className="text-sm font-medium leading-none bg-transparent -ml-1 max-w-[13rem] truncate focus:outline-none"
+                  >
+                    <option value="">Vyris</option>
+                    {bots.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="text-sm font-medium leading-none">Vyris</div>
+                )}
                 <div className="text-[10px] text-muted mt-0.5 truncate">
-                  {pageContext} · AI Chief of Staff
+                  {pageContext} · {bot ? bot.description || "Vyris Bot" : "AI Chief of Staff"}
                 </div>
               </div>
             </div>

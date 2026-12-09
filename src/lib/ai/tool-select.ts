@@ -97,5 +97,10 @@ export function pickTools<T extends { name: string }>(all: readonly T[], names: 
 }
 
 export const TOOL_GROUP_NAMES = Object.keys(GROUPS);
+
+/** Tools for a fixed set of areas (a Vyris Bot): the core tools plus those groups. Unknown names are ignored. */
+export function toolNamesForAreas(areas: string[]): Set<string> {
+  return new Set([...CORE, ...areas.filter((a) => a in GROUPS).flatMap((a) => GROUPS[a].tools)]);
+}
 export const CORE_TOOLS = CORE;
 export const ALL_GROUPED_TOOLS = [...CORE, ...Object.values(GROUPS).flatMap((g) => g.tools)];

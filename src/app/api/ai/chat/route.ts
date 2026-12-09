@@ -78,6 +78,7 @@ export async function POST(req: NextRequest) {
     mode?: "chat" | "draft_comms";
     context?: DraftContext;
     page?: string;
+    botId?: string;
   };
 
   try {
@@ -141,6 +142,7 @@ export async function POST(req: NextRequest) {
     );
   }
   const page = typeof body.page === "string" ? body.page.slice(0, 40) : null;
+  const botId = typeof body.botId === "string" ? body.botId.slice(0, 64) : null;
 
   try {
     const { reply, pendingActions } = await runAssistantTurn({
@@ -148,6 +150,7 @@ export async function POST(req: NextRequest) {
       text: last.content.trim(),
       history: messages.slice(0, -1),
       page,
+      botId,
     });
     return NextResponse.json({ reply, pendingActions });
   } catch (err) {
