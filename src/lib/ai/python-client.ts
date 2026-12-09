@@ -11,6 +11,26 @@
 //   PYTHON_LLM_MODEL    optional, defaults to "vyris-local"
 
 const REQUEST_TIMEOUT_MS = 45_000;
+const MAX_RATE_LIMIT_RETRIES = 2;
+const MAX_RETRY_WAIT_MS = 5_000;
+
+/**
+ * How long to wait before retrying a 429, or null when the wait is unknown or too
+ * long to be worth holding the request open. Reads Retry-After (seconds) first, then
+ * the provider's "try again in 225ms" / "in 1.5s" / "in 1m2s" text.
+ */
+export function shortRetryDelayMs(retryAfter: string | null, detail: string): number | null {
+  let ms: number | null = null;
+  const header = retryAfter === null || retryAfter.trim() === "" ? NaN : Number(retryAfter);
+  if (Number.isFinite(header) && header >= 0) {
+    ms = header * 1000;
+  } else {
+    const m = /try again in (?:(\d+)m(?!s))?([\d.]+)(ms|s)\b/i.exec(detail);
+    if (m) ms = Number(m[1] ?? 0) * 60_000 + Number(m[2]) * (m[3].toLowerCase() === "ms" ? 1 : 1000);
+  }
+  if (ms === null || !Number.isFinite(ms) || ms > MAX_RETRY_WAIT_MS) return null;
+  return Math.ceil(ms) + 100; // small margin so the window has really reset
+}
 
 export type PythonToolCallMessage = {
   id: string;
@@ -136,23 +156,28 @@ export async function completeWithPythonLlm(input: {
   const timeout = Math.min(input.timeoutMs ?? REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS);
   const timer = setTimeout(() => controller.abort(), Math.max(timeout, 1));
 
-  try {
-    const response = await fetch(getPythonLlmUrl(), {
-      method: "POST",
-      headers,
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: process.env.PYTHON_LLM_MODEL ?? "vyris-local",
-        messages,
-        tools,
-        max_tokens: input.maxTokens,
-      }),
-    });
+  const deadline = Date.now() + timeout;
+  const body = JSON.stringify({
+    model: process.env.PYTHON_LLM_MODEL ?? "vyris-local",
+    messages,
+    tools,
+    max_tokens: input.maxTokens,
+  });
 
-    if (!response.ok) {
+  try {
+    let response: Response;
+    for (let attempt = 0; ; attempt++) {
+      response = await fetch(getPythonLlmUrl(), { method: "POST", headers, signal: controller.signal, body });
+      if (response.ok) break;
+
       // Include the provider's error body so Vercel logs show the real reason.
       const detail = (await response.text().catch(() => "")).slice(0, 500);
-      throw new Error(`Python LLM request failed with status ${response.status}: ${detail}`);
+      // A per-minute limit that clears in a few seconds: wait and try again (at most twice).
+      const wait = response.status === 429 ? shortRetryDelayMs(response.headers.get("retry-after"), detail) : null;
+      if (wait === null || attempt >= MAX_RATE_LIMIT_RETRIES || Date.now() + wait + 1_000 > deadline) {
+        throw new Error(`Python LLM request failed with status ${response.status}: ${detail}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, wait));
     }
 
     return normalizeCompletion(await response.json());
