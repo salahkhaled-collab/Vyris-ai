@@ -190,11 +190,11 @@ export function Comments({ targetKind, targetId }: { targetKind: "TASK" | "PROJE
         </div>
       )}
       <div className="flex items-center justify-between">
-        <span className="text-[11px] text-muted">Ctrl+Enter to send</span>
+        <span className="hidden lg:inline text-[11px] text-muted">Ctrl+Enter to send</span>
         <button
           onClick={() => void send()}
           disabled={!draft.trim() || sending}
-          className="px-4 py-1.5 rounded-lg text-xs font-medium bg-brass text-white disabled:opacity-50"
+          className="ml-auto px-4 py-1.5 rounded-lg text-xs font-medium bg-brass text-white disabled:opacity-50"
         >
           Comment
         </button>

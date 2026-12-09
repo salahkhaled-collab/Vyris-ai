@@ -636,7 +636,7 @@ export default function ProjectsPage() {
                           </button>
                         ))}
                       </div>
-                      <div className="flex w-full sm:w-auto sm:ml-auto items-center gap-4">
+                      <div className="flex flex-wrap w-full sm:w-auto sm:ml-auto items-center gap-x-4 gap-y-2.5">
                         {members.length > 1 && project.owner.id === myId && (
                           <button
                             onClick={() => void setProjectSharing(project.id, !project.teamId)}
@@ -878,8 +878,8 @@ export default function ProjectsPage() {
                       </div>
                       <ActivityFeed projectId={project.id} compact limit={5} />
                     </div>
-                    <div className="mt-4">
-                      <div className="text-xs font-medium mb-2">Discussion</div>
+                    <div className="px-5 pt-3 pb-5 border-t border-line">
+                      <h4 className="text-[11px] uppercase tracking-[0.14em] text-muted mb-2">Discussion</h4>
                       <Comments targetKind="PROJECT" targetId={project.id} />
                     </div>
                   </div>
