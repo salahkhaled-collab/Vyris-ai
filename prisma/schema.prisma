@@ -98,6 +98,7 @@ model Workspace {
   bots            Bot[]
   courses         Course[]
   assignments     Assignment[]
+  moodleLinks     MoodleLink[]
   spaceItems      SpaceItem[]
   spaceLinks      SpaceLink[]
   comments        Comment[]
@@ -129,6 +130,7 @@ model User {
   bots              Bot[]
   courses           Course[]
   assignments       Assignment[]
+  moodleLinks       MoodleLink[]
   comments          Comment[]           @relation("CommentAuthor")
   activityEvents    ActivityEvent[]     @relation("ActivityActor")
   docs              Doc[]               @relation("DocOwner")
@@ -818,11 +820,27 @@ model Assignment {
   dueAt       DateTime
   notes       String?
   doneAt      DateTime?
+  externalId  String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  @@unique([userId, workspaceId, externalId])
   @@index([userId, workspaceId, dueAt])
   @@index([courseId])
+}
+
+model MoodleLink {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  url         String
+  lastSyncAt  DateTime?
+  lastError   String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, workspaceId])
 }
 
 enum SpaceItemKind {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/study";
 import { browserZone, dueDate, relativeDue, type StudyAssignment } from "@/components/dashboard/DeadlinesCard";
 import { WeekPlan } from "@/components/study/WeekPlan";
+import { MoodlePanel } from "@/components/study/MoodlePanel";
 import { Plus, Trash2, Pencil, ChevronDown, ChevronRight, GraduationCap } from "lucide-react";
 
 interface Course {
@@ -70,7 +71,7 @@ export default function StudyPage() {
   const [saving, setSaving] = useState(false);
   const [addingCourse, setAddingCourse] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     Promise.all([send("/api/courses", "GET"), send("/api/assignments", "GET")])
       .then(([c, a]) => {
         setCourses(c.courses ?? []);
@@ -79,6 +80,8 @@ export default function StudyPage() {
       .catch((e) => setError(errText(e)))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(load, [load]);
 
   async function addCourse() {
     if (!courseName.trim() || addingCourse) return;
@@ -264,6 +267,8 @@ export default function StudyPage() {
         )}
 
         {loading && <div className="text-sm text-muted py-8 text-center">Loading...</div>}
+
+        <MoodlePanel onSynced={load} />
 
         {!loading && courses.length === 0 && assignments.length === 0 && (
           <Panel className="p-10 text-center">
