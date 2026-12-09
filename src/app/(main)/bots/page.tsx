@@ -338,7 +338,7 @@ export default function BotsPage() {
                         className={cn(BTN, "flex items-center gap-1.5 bg-panel-2 disabled:opacity-50")}
                       >
                         <Play className="w-3.5 h-3.5" strokeWidth={1.9} />
-                        {running === b.id ? "Running..." : "Run now"}
+                        {running === b.id ? "Running..." : <>Run<span className="hidden sm:inline"> now</span></>}
                       </button>
                       {scheduleOf(b) && (
                         <button
@@ -349,7 +349,7 @@ export default function BotsPage() {
                           className={cn(BTN, "flex items-center gap-1.5 bg-panel-2 disabled:opacity-50")}
                         >
                           {b.paused ? <Play className="w-3.5 h-3.5" strokeWidth={1.9} /> : <Pause className="w-3.5 h-3.5" strokeWidth={1.9} />}
-                          {b.paused ? "Resume" : "Pause"}
+                          <span className="hidden sm:inline">{b.paused ? "Resume" : "Pause"}</span>
                         </button>
                       )}
                       <button

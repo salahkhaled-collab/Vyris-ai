@@ -35,7 +35,7 @@ async function check(name: string, fn: () => Promise<void> | void) { try { await
   await check("late promise of mine ranks right after blocked work", () => {
     const f = pickFocus({ report: { ...empty, blocked: [item({ title: "B", projectTitle: "P" })] }, meetings: null, unanswered: null, changes: [], goals: [], now, timeZone: tz,
       commitments: [{ text: "Send the proposal", counterpart: "Omar", owner: "me", dueDate: "2026-11-13", overdue: true }, { text: "Confirm budget", counterpart: "Sara", owner: "them", dueDate: null, overdue: true }] });
-    assert.deepEqual(f.map((x) => x.kind), ["blocked", "promise", "promise"]); assert.match(f[1].why, /You told Omar by 2026-11-13/); assert.equal(f[2].title, "Chase Sara: Confirm budget");
+    assert.deepEqual(f.map((x) => x.kind), ["blocked", "promise", "promise"]); assert.match(f[1].why, /You told Omar by Fri 13 Nov/); assert.equal(f[2].title, "Chase Sara: Confirm budget");
   });
   await check("due today is the stored day, also west of UTC", () => {
     const ny = new Date("2026-11-14T15:00:00Z");

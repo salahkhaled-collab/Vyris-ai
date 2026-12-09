@@ -303,7 +303,7 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
           )}
           {data && !empty && (
             <div className="absolute bottom-3 left-3 z-10 rounded-xl border border-line bg-panel/90 px-3 py-2 text-[11px] text-muted">
-              Drag a card to move it · drag the floor to pan · scroll to zoom
+              Drag a card to move it · drag the floor to pan · <span className="md:hidden">pinch</span><span className="hidden md:inline">scroll</span> to zoom
               <Link href={`/projects#project-${encodeURIComponent(params.id)}`} className="md:hidden block text-brass font-medium mt-1">
                 2D view →
               </Link>

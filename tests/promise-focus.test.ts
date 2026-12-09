@@ -10,7 +10,7 @@ assert.equal(f[0].title, "Promise due today: Send quote"); assert.equal(f[0].why
 assert.equal(f[1].why, "You promised this for today");
 
 f = run([{ text: "Confirm budget", counterpart: "Sara", owner: "them", dueDate: "2026-11-10", overdue: true }, { text: "Send logo", counterpart: null, owner: "them", dueDate: null, overdue: true }]);
-assert.equal(f[0].title, "Chase Sara: Confirm budget"); assert.equal(f[0].why, "They promised it by 2026-11-10");
+assert.equal(f[0].title, "Chase Sara: Confirm budget"); assert.equal(f[0].why, "They promised it by Tue 10 Nov");
 assert.equal(f[1].title, "Chase them: Send logo"); assert.equal(f[1].why, "They promised this and it's late");
 
 const dueSoon = [{ taskId: "t", projectId: "p", title: "Pay rent", projectTitle: "Ops", dueDate: "2026-11-15T00:00:00.000Z" }];
