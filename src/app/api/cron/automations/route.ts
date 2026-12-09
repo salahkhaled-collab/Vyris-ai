@@ -6,18 +6,12 @@ import { captureDailySnapshots } from "@/lib/risk-signals-server";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Constant-time compare so the secret can't be guessed byte by byte. */
 function sameSecret(given: string, expected: string): boolean {
   const a = Buffer.from(given);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/**
- * GET /api/cron/automations — called once a day by Vercel Cron (vercel.json).
- * Vercel sends "Authorization: Bearer <CRON_SECRET>". Without CRON_SECRET set,
- * the endpoint refuses everyone rather than running open.
- */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
@@ -31,7 +25,6 @@ export async function GET(req: NextRequest) {
   const started = Date.now();
   const result = await runScheduled(new Date());
   console.log(`[cron] automations: ${result.rules} rule(s), ${result.failed} failed, ${result.notReached} not reached`);
-  // Daily numbers for "unusual changes", with whatever time is left.
   const snapshots = await captureDailySnapshots(new Date(), started + 55_000).catch((err: unknown) => {
     console.error("[cron] snapshots failed:", err);
     return { users: 0, saved: 0 };

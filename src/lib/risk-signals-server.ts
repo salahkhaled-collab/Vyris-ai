@@ -1,9 +1,3 @@
-// src/lib/risk-signals-server.ts
-//
-// Loads the data behind lib/risk-signals for one user's scope. Used by both the
-// /api/risk-signals route (Risks page) and the get_risk_signals AI tool, so the
-// page and the assistant always see the same evidence. Server-only.
-
 import { prisma } from "@/lib/prisma";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
 import { workspaceMembersWhere } from "@/lib/workspace";
@@ -67,7 +61,6 @@ export async function loadRiskSignals(scope: Scope, now: Date = new Date()): Pro
     now
   );
 
-  // Unusual changes: today's numbers against the user's own recent days.
   try {
     const tz = await userTimeZone(scope.userId);
     const today = await captureSnapshot(scope, now, tz);
@@ -80,12 +73,11 @@ export async function loadRiskSignals(scope: Scope, now: Date = new Date()): Pro
     signals.unusualChanges = detectUnusualChanges(history.reverse(), today);
     signals.total += signals.unusualChanges.filter((c) => c.direction === "worse").length;
   } catch (err) {
-    console.error("Unusual-change check failed:", err); // signals still work without it
+    console.error("Unusual-change check failed:", err);
   }
   return signals;
 }
 
-/** Today's numbers for one user's view of the workspace. */
 export async function measureWorkspace(scope: Scope, now: Date = new Date()): Promise<TrendMetrics> {
   const access = taskAccessWhere(scope);
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
@@ -99,7 +91,6 @@ export async function measureWorkspace(scope: Scope, now: Date = new Date()): Pr
   return { openTasks, overdue, blocked, doneLast7, createdLast7 };
 }
 
-/** Measure and save today's snapshot (one row per user per day; re-running updates it). */
 export async function captureSnapshot(scope: Scope, now: Date = new Date(), timeZone?: string): Promise<TrendMetrics> {
   const metrics = await measureWorkspace(scope, now);
   const day = snapshotDay(now, timeZone ?? (await userTimeZone(scope.userId)));
@@ -111,11 +102,6 @@ export async function captureSnapshot(scope: Scope, now: Date = new Date(), time
   return metrics;
 }
 
-/**
- * Called by the daily cron: today's snapshot for everyone who owns or is
- * assigned tasks, so the comparison has history even on days nobody opens
- * Risks. Stops at `deadline` (ms timestamp).
- */
 export async function captureDailySnapshots(now: Date, deadline: number): Promise<{ users: number; saved: number }> {
   const [owners, assignees] = await Promise.all([
     prisma.task.findMany({ distinct: ["ownerId"], select: { ownerId: true }, take: 500 }),
@@ -135,12 +121,11 @@ export async function captureDailySnapshots(now: Date, deadline: number): Promis
   return { users: userIds.length, saved };
 }
 
-/** The user's saved IANA zone, or UTC. */
 async function userTimeZone(userId: string): Promise<string> {
   try {
     const u = await prisma.user.findUnique({ where: { id: userId }, select: { timeZone: true } });
     return u?.timeZone ?? "UTC";
   } catch {
-    return "UTC"; // a missing zone must never stop the numbers being saved
+    return "UTC";
   }
 }

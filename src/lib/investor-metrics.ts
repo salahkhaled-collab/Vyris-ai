@@ -1,56 +1,39 @@
-// src/lib/investor-metrics.ts
-//
-// The numbers an investor asks for, computed from real data: sign-ups,
-// activation, daily/weekly/monthly active users, week-by-week retention by
-// sign-up cohort, and waitlist size. Pure: the server gathers rows, this
-// counts them. Days and weeks are UTC (weeks start Monday) so the numbers are
-// the same whoever looks at them.
-
 export const WEEKS = 8;
 const DAY_MS = 86_400_000;
 
-/** "YYYY-MM-DD" in UTC. */
 export function dayKey(at: Date): string {
   return at.toISOString().slice(0, 10);
 }
 
-/** Monday 00:00 UTC of the week containing `at`. */
 export function weekStart(at: Date): Date {
   const d = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
-  const dow = (d.getUTCDay() + 6) % 7; // Monday = 0
+  const dow = (d.getUTCDay() + 6) % 7;
   return new Date(d.getTime() - dow * DAY_MS);
 }
 
 export interface MetricsUser {
   id: string;
   createdAt: Date;
-  /** Connected Gmail or Calendar, created a project, or used the assistant. */
   activated: boolean;
-  /** Granted Gmail access. Optional: older callers count it as no. */
   gmail?: boolean;
-  /** Gets the morning brief: by email, as a notification, or both. */
   brief?: boolean;
 }
 
-/** The first-week path, as counts of users who reached each step. */
 export interface FunnelStep {
   key: "signed_up" | "gmail" | "brief" | "returned";
   label: string;
   users: number;
-  /** Out of how many could have reached it (for "returned", only users signed up 7+ days ago). */
   of: number;
 }
 
 export interface MetricsInput {
   now: Date;
   users: MetricsUser[];
-  /** Days each user did something in the app ("YYYY-MM-DD", UTC). */
   activeDays: Map<string, Set<string>>;
   waitlist: Date[];
 }
 
 export interface WeekRow {
-  /** Monday, "YYYY-MM-DD". */
   week: string;
   signups: number;
   waitlist: number;
@@ -60,7 +43,6 @@ export interface WeekRow {
 export interface CohortRow {
   week: string;
   size: number;
-  /** Share of the cohort active in week +1..+4 after signing up; null = that week hasn't ended yet. */
   retained: (number | null)[];
 }
 
@@ -77,7 +59,6 @@ export interface InvestorMetrics {
   weeks: WeekRow[];
   cohorts: CohortRow[];
   funnel: FunnelStep[];
-  /** Payments aren't built yet; the page says so instead of showing a made-up zero. */
   paying: { configured: false };
 }
 
@@ -122,8 +103,6 @@ export function computeMetrics(input: MetricsInput): InvestorMetrics {
     return { week: w.week, size: members.length, retained };
   });
 
-  // Came back: active on any day at least 7 days after signing up. Only users
-  // whose 7 days have passed can count, so new sign-ups don't drag it down.
   const eligible = users.filter((u) => u.createdAt.getTime() + 7 * DAY_MS <= now.getTime());
   const returned = eligible.filter((u) => {
     const days = activeDays.get(u.id);
@@ -156,7 +135,6 @@ export function computeMetrics(input: MetricsInput): InvestorMetrics {
   };
 }
 
-/** Metrics as CSV, for a data room or a spreadsheet. */
 export function metricsCsv(m: InvestorMetrics): string {
   const rows = [
     ["Metric", "Value"],

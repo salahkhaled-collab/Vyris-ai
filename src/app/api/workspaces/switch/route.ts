@@ -1,6 +1,3 @@
-// POST /api/workspaces/switch { workspaceId }: open another workspace you belong to.
-// Membership is checked on the server; an id alone grants nothing.
-
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
@@ -20,7 +17,6 @@ export async function POST(req: NextRequest) {
 
   const active = await prisma.$transaction((tx) => setActiveWorkspaceTx(tx, userId, workspaceId));
   if (!active) {
-    // Same answer whether it doesn't exist or isn't yours.
     return NextResponse.json({ error: "not_found", message: "That workspace wasn't found." }, { status: 404 });
   }
   return NextResponse.json({ workspace: active });

@@ -13,10 +13,6 @@ function isRiskSignals(value: unknown): value is RiskSignals {
 
 const PREVIEW = 4;
 
-/**
- * Evidence-based risk signals from projects, workload and strategy.
- * Read-only: it shows signals; logging a risk stays a deliberate action.
- */
 export function RiskSignalsPanel() {
   const [signals, setSignals] = useState<RiskSignals | null>(null);
   const [failed, setFailed] = useState(false);
@@ -126,7 +122,6 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 function Item({ title, detail, note }: { title: string; detail: string; note?: string }) {
   return (
     <li className="min-w-0">
-      {/* Titles wrap: unusual-change sentences are long, and a phone is narrow. */}
       <div className="text-sm break-words">{title}</div>
       <div className="text-xs text-muted break-words">{detail}</div>
       {note && <div className="text-xs text-muted break-words">{note}</div>}

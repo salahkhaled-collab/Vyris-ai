@@ -6,11 +6,6 @@ import { loadBrief } from "@/lib/morning-brief-server";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/**
- * GET /api/brief: today's brief for Home. ?inbox=1 adds "waiting on your
- * reply", which costs about a dozen Gmail calls, so the card asks for it
- * only when opened.
- */
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

@@ -1,6 +1,3 @@
-// Client helpers for rich-text docs (ADR 0003, increment 2): list rows,
-// relative times and the editor's autosave. Pure apart from createDoc (fetch).
-
 export type DocKind = "DOC" | "NOTE" | "BOARD";
 export type DocVisibility = "PRIVATE" | "PROJECT";
 export type SaveState = "idle" | "saving" | "saved" | "error" | "conflict";
@@ -17,10 +14,8 @@ export interface DocListItem {
   preview: string;
 }
 
-/** Autosave waits this long after the last keystroke. */
 export const SAVE_DELAY_MS = 1200;
 
-/** "just now", "5m ago", "3h ago", "2d ago", then a short date. */
 export function timeAgo(iso: string, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
   if (s < 45) return "just now";
@@ -58,7 +53,6 @@ export function docsQuery(projectId?: string | null, q?: string): string {
   return `/api/docs${s ? `?${s}` : ""}`;
 }
 
-/** Creates a doc and returns its id; throws with a readable message. */
 export async function createDoc(body: { kind?: DocKind; projectId?: string; visibility?: DocVisibility; title?: string }): Promise<string> {
   const res = await fetch("/api/docs", {
     method: "POST",
@@ -70,12 +64,6 @@ export async function createDoc(body: { kind?: DocKind; projectId?: string; visi
   return data.doc.id as string;
 }
 
-/**
- * Autosave bookkeeping, independent of React. `change` records the newest
- * title/content and (re)starts the timer; `flush` sends now. One request at a
- * time: edits made while a save is in flight are sent right after it.
- * `send` returns the server's new updatedAt, "conflict" (409) or throws.
- */
 export interface Pending {
   title?: string;
   content?: unknown;
@@ -90,8 +78,8 @@ export function createAutosave(opts: {
   let pending: Pending = {};
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inFlight: Promise<void> | null = null;
-  let blocked = false; // after a conflict, nothing is sent until resolve()
-  let paused = false; // after an error, no automatic retry until the next edit (Retry/blur still flush)
+  let blocked = false;
+  let paused = false;
 
   const hasPending = () => "title" in pending || "content" in pending;
 
@@ -120,7 +108,6 @@ export function createAutosave(opts: {
         opts.onState(hasPending() ? "saving" : "saved");
       } catch {
         pending = { ...sending, ...pending };
-        // Stop the automatic retry; the next edit or the Retry button sends again (a permanent error, like a too-large doc, must not be re-sent every second).
         paused = true;
         opts.onState("error");
       }
@@ -142,7 +129,6 @@ export function createAutosave(opts: {
     get base() {
       return base;
     },
-    /** New base after a reload/restore/visibility change. `keep` = changes to re-send (Keep mine); omit to discard local changes. */
     resolve(newBase: string, keep?: Pending) {
       base = newBase;
       blocked = false;
@@ -150,7 +136,6 @@ export function createAutosave(opts: {
       if (hasPending()) return flush();
       opts.onState("idle");
     },
-    /** The server moved updatedAt for another reason (sharing change); keep pending edits. */
     rebase(newBase: string) {
       base = newBase;
     },

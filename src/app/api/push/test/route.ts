@@ -7,7 +7,6 @@ import { consume, DAY } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/** POST /api/push/test: send today's reminder to this user's devices now, so they see what it looks like. 5 a day. */
 export async function POST() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

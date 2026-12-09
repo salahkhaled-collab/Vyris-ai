@@ -1,13 +1,3 @@
-// src/lib/activity-format.ts
-//
-// Pure helpers for the activity feed (ADR 0003): the plain-words sentence for an
-// event, where it links to, day grouping and relative time. No Prisma, no React,
-// so the page, the compact project feed and the tests share one copy.
-//
-// `summary` convention: for most verbs it is the item's name ("Write brief"),
-// shown in quotes. For "status", "assigned" and "commented" it is a short phrase
-// shown as written ("'Write brief' to In progress").
-
 export type FeedEvent = {
   id: string;
   verb: string;
@@ -42,20 +32,16 @@ export function initials(name: string | null | undefined): string {
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-/** "Sara completed 'Write brief'", "Sara created project 'Launch'", "Sara updated 'Launch' to Paused". */
 export function eventSentence(e: Pick<FeedEvent, "verb" | "targetKind" | "summary" | "actor">): string {
   const who = actorName(e);
   if (QUOTED[e.verb]) {
-    // Tasks and edits read naturally without the kind word; projects, files and docs say what they are.
     const kind = e.targetKind === "TASK" || e.verb === "edited" ? "" : `${KIND_WORD[e.targetKind]} `;
     return `${who} ${QUOTED[e.verb]} ${kind}'${e.summary}'`;
   }
-  // The summary of a comment event is the comment itself, so quote it rather than say "commented on <text>".
   if (e.verb === "commented") return `${who} commented: "${e.summary}"`;
   return `${who} ${PHRASE[e.verb] ?? e.verb} ${e.summary}`.trim();
 }
 
-/** Where a row links to. COMMENT ids don't say what was commented on, so it goes to the project. */
 export function eventHref(e: Pick<FeedEvent, "verb" | "targetKind" | "targetId" | "projectId">): string | null {
   const projectHref = e.projectId ? `/projects#project-${e.projectId}` : null;
   if (e.verb === "deleted") return e.targetKind === "TASK" || e.targetKind === "FILE" ? projectHref : null;
@@ -77,7 +63,6 @@ function dayKey(d: Date): string {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-/** Local-day label: "Today", "Yesterday", else e.g. "Mon, 3 Dec 2026". */
 export function dayLabel(date: Date, now: Date = new Date()): string {
   if (dayKey(date) === dayKey(now)) return "Today";
   const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
@@ -85,7 +70,6 @@ export function dayLabel(date: Date, now: Date = new Date()): string {
   return date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
-/** Groups events (already newest first) by local day, keeping order. */
 export function groupByDay<T extends { createdAt: string | Date }>(events: T[], now: Date = new Date()) {
   const groups: { label: string; events: T[] }[] = [];
   for (const e of events) {
@@ -109,7 +93,6 @@ export function relativeTime(date: Date, now: Date = new Date()): string {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-/** Clamps the feed `limit` query value: default 30, 1..100. */
 export function feedLimit(raw: string | null): number {
   const n = Number.parseInt(raw ?? "", 10);
   if (!Number.isFinite(n) || n < 1) return 30;

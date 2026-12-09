@@ -4,7 +4,6 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { getActiveWorkspace, levelForRole } from "@/lib/workspace";
 
-/** DELETE: a team admin revokes a pending invite, so its link stops working. */
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

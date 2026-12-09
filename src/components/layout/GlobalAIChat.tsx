@@ -6,6 +6,7 @@ import { ASK_EVENT, ASK_STATE_EVENT, type AskDetail } from "@/lib/ask-vyris";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { DictationButton } from "@/components/ui/DictationButton";
+import { ChatText } from "@/components/ai/ChatText";
 import {
   Bot,
   X,
@@ -23,7 +24,6 @@ interface Message {
   pendingActions?: PendingActionView[];
 }
 
-// Page-specific context labels
 function getPageContext(pathname: string): string {
   if (pathname.startsWith("/dashboard")) return "Home";
   if (pathname.startsWith("/strategy")) return "Strategic Planning";
@@ -41,7 +41,6 @@ function getPageContext(pathname: string): string {
   return "Vyris";
 }
 
-// Suggested prompts per page
 function getPageSuggestions(pathname: string): string[] {
   if (pathname.startsWith("/tasks"))
     return [
@@ -108,7 +107,6 @@ export function GlobalAIChat() {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  // Vyris Bots: the picked bot narrows the assistant's job and tools (remembered on this device).
   const [bots, setBots] = useState<{ id: string; name: string; description: string; mine: boolean; owner: { name: string | null } }[] | null>(null);
   const [botId, setBotId] = useState("");
   useEffect(() => setBotId(localStorage.getItem("vyris.chat.bot") ?? ""), []);
@@ -117,7 +115,7 @@ export function GlobalAIChat() {
     localStorage.setItem("vyris.chat.bot", id);
   };
   useEffect(() => {
-    if (!open) setBots(null); // reload on next open: bots may have changed or the workspace switched
+    if (!open) setBots(null);
   }, [open]);
   useEffect(() => {
     if (!open || bots) return;
@@ -138,7 +136,6 @@ export function GlobalAIChat() {
   const pageContext = getPageContext(pathname);
   const suggestions = getPageSuggestions(pathname);
 
-  // The phone tab bar and "Prep me" open the assistant through an event.
   useEffect(() => {
     const onAsk = (e: Event) => {
       const detail = (e as CustomEvent<AskDetail>).detail ?? {};
@@ -148,7 +145,7 @@ export function GlobalAIChat() {
       if (detail.botId !== undefined) {
         setBotId(detail.botId);
         localStorage.setItem("vyris.chat.bot", detail.botId);
-        setBots(null); // reload the list so a just-created bot shows up
+        setBots(null);
       }
     };
     window.addEventListener(ASK_EVENT, onAsk);
@@ -158,29 +155,21 @@ export function GlobalAIChat() {
     window.dispatchEvent(new CustomEvent(ASK_STATE_EVENT, { detail: { open } }));
   }, [open]);
 
-  // Scroll to bottom on new messages
   useEffect(() => {
     if (open) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, open]);
 
-  // Focus input when opened
   useEffect(() => {
     if (open) {
       setTimeout(() => inputRef.current?.focus(), 100);
     }
   }, [open]);
 
-  // Navigation shortcuts ("open inbox") run alongside the assistant's reply.
   const tryPageAction = useCallback(
     async (userMessage: string): Promise<string | null> => {
 
-      // Creating records is left to the assistant (its tools check access and
-      // the reply says what it did). A keyword match here used to create a
-      // project for questions like "should I add a project called X?".
-
-      // Navigation commands
       const navMap: [RegExp, string][] = [
         [/(go to|open|navigate to|show) (projects?)/i, "/projects"],
         [/(go to|open|navigate to|show) (decisions?)/i, "/decisions"],
@@ -226,7 +215,6 @@ export function GlobalAIChat() {
     setActionFeedback(null);
     setPending(true);
 
-    // Try page action first (in parallel with AI response)
     const actionPromise = tryPageAction(text);
 
     try {
@@ -258,7 +246,6 @@ export function GlobalAIChat() {
       };
       setMessages((prev) => [...prev, reply]);
 
-      // Show action feedback if any action was taken
       const feedback = await actionPromise;
       if (feedback) setActionFeedback(feedback);
     } catch {
@@ -273,14 +260,12 @@ export function GlobalAIChat() {
 
   return (
     <>
-      {/* Floating trigger button */}
       {!open && (
         <button
           id="global-ai-chat-trigger"
           onClick={() => setOpen(true)}
           aria-label="Open Vyris AI assistant"
           className={cn(
-            // Phones open it from the tab bar instead, so nothing floats over the page.
             "hidden lg:flex fixed z-50 lg:bottom-6 lg:right-6",
             "items-center gap-2.5 px-4 py-3 rounded-2xl",
             "bg-brass text-white shadow-lg hover:shadow-xl hover:scale-105",
@@ -293,12 +278,10 @@ export function GlobalAIChat() {
         </button>
       )}
 
-      {/* Chat panel */}
       {open && (
         <div
           className={cn(
             "fixed z-50 flex flex-col",
-            // Phone: full screen above the tab bar. Desktop: a panel in the corner.
             "inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:inset-auto lg:bottom-6 lg:right-6",
             "bg-panel lg:border lg:border-line lg:rounded-2xl lg:shadow-2xl",
             "w-full",
@@ -307,7 +290,6 @@ export function GlobalAIChat() {
             "transition-all duration-300 ease-out"
           )}
         >
-          {/* Header */}
           <div className="flex items-center gap-3 px-4 py-3.5 border-b border-line shrink-0">
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <div className="w-7 h-7 rounded-full bg-brass/10 flex items-center justify-center shrink-0">
@@ -359,7 +341,6 @@ export function GlobalAIChat() {
             </div>
           </div>
 
-          {/* Messages */}
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 scroll-thin">
             {messages.length === 0 && !pending && (
               <div className="space-y-3">
@@ -397,9 +378,13 @@ export function GlobalAIChat() {
                       : "bg-panel-2 text-ink-text/90 border border-line"
                   )}
                 >
-                  <p className="whitespace-pre-wrap break-words" dir="auto">
-                    {m.role === "assistant" ? m.content.replace(/\*\*(.+?)\*\*/g, "$1") : m.content}
-                  </p>
+                  {m.role === "assistant" ? (
+                    <ChatText text={m.content} />
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words" dir="auto">
+                      {m.content}
+                    </p>
+                  )}
                   {m.pendingActions && m.pendingActions.length > 0 && (
                     <div className="mt-2.5">
                       <PendingActions actions={m.pendingActions} />
@@ -442,7 +427,6 @@ export function GlobalAIChat() {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input row */}
           <div className="px-3 py-3 border-t border-line flex items-center gap-2 shrink-0">
             <input dir="auto"
               ref={inputRef}

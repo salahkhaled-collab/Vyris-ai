@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-/** True below the desktop breakpoint (Tailwind `lg`, 1024px). null until known, so nothing renders twice. */
 export function useIsMobile(): boolean | null {
   const [mobile, setMobile] = useState<boolean | null>(null);
   useEffect(() => {

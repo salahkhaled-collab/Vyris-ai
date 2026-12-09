@@ -1,7 +1,5 @@
 "use client";
 
-// Overview cards (ADR 0003 increment 5): "My tasks" (personal) and "Team activity"
-// (shared), reusing /api/tasks?mine=1 and /api/feed, so the same access rules apply.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";

@@ -1,8 +1,3 @@
-// GET  /api/workspaces: the signed-in user's workspaces and which one is open.
-// POST /api/workspaces { name, mode }: create a personal workspace (Work or
-// Student) and open it. Team workspaces still come from the Team setting and
-// invites, so nobody's team changes by accident.
-
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";

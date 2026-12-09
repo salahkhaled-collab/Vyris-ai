@@ -2,16 +2,6 @@ import { Resend } from "resend";
 
 const FROM_ADDRESS = process.env.RESEND_FROM_EMAIL || "Vyris <onboarding@resend.dev>";
 
-/**
- * Sends an email via Resend. Returns { sent: false, reason } instead of
- * throwing when RESEND_API_KEY isn't configured, so callers can degrade
- * gracefully (e.g. still create the invite, just skip the email).
- *
- * Note: onboarding@resend.dev only delivers to the email address you
- * signed up to Resend with, until you verify your own sending domain.
- * Fine for testing; add RESEND_FROM_EMAIL with a verified domain for
- * real multi-recipient sending.
- */
 export async function sendEmail(params: {
   to: string;
   subject: string;

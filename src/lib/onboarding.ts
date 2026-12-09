@@ -1,9 +1,3 @@
-// src/lib/onboarding.ts
-//
-// The sign-up questions. One list shared by the onboarding page (what to ask)
-// and the profile API (what to accept), so the two can't drift apart.
-// Client-safe: no server imports.
-
 export interface OnboardingQuestion {
   id: string;
   title: string;
@@ -91,18 +85,12 @@ export const LANGUAGE_QUESTION: OnboardingQuestion = {
   ],
 };
 
-/** Free-text answer asked under "Where do you study?". */
 export const SCHOOL_NAME_MAX = 120;
 
 export type OnboardingAnswers = Record<string, string>;
 
 const ALL_QUESTIONS = [USE_QUESTION, ...WORK_QUESTIONS, ...STUDENT_QUESTIONS, LANGUAGE_QUESTION];
 
-/**
- * Keep only known questions with known option ids (plus a trimmed school
- * name). Returns null for anything that isn't a plain object. Unknown keys are
- * dropped, never stored: this is user input going into the database.
- */
 export function cleanOnboardingAnswers(raw: unknown): OnboardingAnswers | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const input = raw as Record<string, unknown>;
@@ -118,12 +106,10 @@ export function cleanOnboardingAnswers(raw: unknown): OnboardingAnswers | null {
   return out;
 }
 
-/** The questions to ask after "How will you use Vyris?". */
 export function questionsFor(use: string | undefined): OnboardingQuestion[] {
   return use === "student" ? STUDENT_QUESTIONS : WORK_QUESTIONS;
 }
 
-/** One line for the AI about who the user is, from their sign-up answers. */
 export function describeAnswers(answers: OnboardingAnswers | null | undefined): string | null {
   if (!answers) return null;
   const label = (q: OnboardingQuestion) => q.options.find((o) => o.id === answers[q.id])?.label;

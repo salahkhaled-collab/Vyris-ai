@@ -8,11 +8,6 @@ import { DEFAULT_PUSH_HOUR, hourLabel } from "@/lib/push";
 
 type State = "loading" | "off" | "on" | "busy";
 
-/**
- * Morning reminder as a phone/browser notification ("Don't forget: 3 things
- * today"), for people who don't want another email. `compact` is the Get
- * Started version: one button. The full version (Settings) adds "Send a test".
- */
 export function PushToggle({ compact = false, onEnabled }: { compact?: boolean; onEnabled?: () => void }) {
   const [support, setSupport] = useState<PushSupport | null>(null);
   const [publicKey, setPublicKey] = useState<string | null>(null);

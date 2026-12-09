@@ -1,22 +1,9 @@
-// src/lib/realtime-token.ts
-//
-// Short-lived pass for one live co-editing session on one Doc (ADR 0003
-// increment 3). The Next.js API issues it only after checking docAccessWhere;
-// the realtime server (realtime/server.ts) verifies it. Shared by both, so it
-// imports nothing but node:crypto (no path aliases).
-//
-// Format: base64url(JSON payload) + "." + base64url(HMAC-SHA256(payload)).
-
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export interface RealtimeClaims {
-  /** user id */
   u: string;
-  /** display name for cursors and presence */
   n: string;
-  /** doc id (the Hocuspocus document name) */
   d: string;
-  /** expiry, seconds since epoch */
   exp: number;
 }
 
@@ -31,7 +18,6 @@ export function signRealtimeToken(claims: Omit<RealtimeClaims, "exp">, secret: s
   return `${payload}.${sig}`;
 }
 
-/** The claims if the token is genuine, unexpired and for `docId`; otherwise null. */
 export function verifyRealtimeToken(token: unknown, docId: string, secret: string, now = Date.now()): RealtimeClaims | null {
   if (typeof token !== "string" || !secret || secret.length < 32) return null;
   const [payload, sig] = token.split(".");

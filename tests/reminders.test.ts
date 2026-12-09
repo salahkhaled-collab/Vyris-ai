@@ -1,4 +1,3 @@
-// Calendar reminders vs meetings: classification, creating a reminder in Google, and where each shows up.
 import assert from "node:assert/strict";
 let me: any = { id: "u1", email: "u1@x.co" };
 const naPath = require.resolve("next-auth");
@@ -78,7 +77,7 @@ async function check(name: string, fn: () => Promise<void> | void) { try { await
     { title: "Pay rent", start: "2026-11-20T13:00:00Z", allDay: false, attendees: [], project: null, kind: "reminder" },
     { title: "Atlas review", start: "2026-11-20T09:30:00Z", allDay: false, attendees: ["s@a.com"], project: null, kind: "meeting" },
     { title: "Mum's birthday", start: "2026-11-20", allDay: true, attendees: [], project: null, kind: "reminder" },
-    { title: "Old item", start: "2026-11-20T08:00:00Z", allDay: false, attendees: [], project: null }, // no kind = meeting
+    { title: "Old item", start: "2026-11-20T08:00:00Z", allDay: false, attendees: [], project: null },
   ];
   await check("next meeting skips reminders; reminders listed all-day first then by time", () => {
     assert.equal(T.nextMeeting(items, now).title, "Old item");

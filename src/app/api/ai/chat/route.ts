@@ -19,10 +19,8 @@ interface IncomingMessage {
 interface DraftContext {
   project?: { title: string; description?: string | null };
   contact?: { name: string; email?: string | null; company?: string | null; role?: string | null };
-  draftNote?: string; // rough note from user: what they want to say
+  draftNote?: string;
 }
-
-// ── System prompts
 
 function buildDraftCommsPrompt(ctx: DraftContext): string {
   const parts: string[] = [
@@ -52,19 +50,7 @@ function buildDraftCommsPrompt(ctx: DraftContext): string {
   return parts.join("\n");
 }
 
-// ── Route handler
-
 export async function POST(req: NextRequest) {
-  if (!pythonLlmConfigured()) {
-    return NextResponse.json(
-      {
-        error: "missing_llm_url",
-        message: "The AI is temporarily unavailable.",
-      },
-      { status: 500 }
-    );
-  }
-
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json(
@@ -95,7 +81,6 @@ export async function POST(req: NextRequest) {
   const mode = body.mode ?? "chat";
   const ctx = body.context ?? {};
 
-
   if (mode === "draft_comms") {
     const draftNote = ctx.draftNote?.trim();
     if (!draftNote) {
@@ -114,7 +99,6 @@ export async function POST(req: NextRequest) {
 
       const draft = response.text;
 
-      // Parse subject + body out of the structured response
       const match = draft.match(/^SUBJECT:\s*(.+?)\n[-–—]+\n([\s\S]+)$/m);
       if (match) {
         return NextResponse.json({
@@ -123,7 +107,6 @@ export async function POST(req: NextRequest) {
           raw: draft,
         });
       }
-      // Fallback: return raw if format unexpected
       return NextResponse.json({ subject: "", body: draft, raw: draft });
     } catch (err) {
       console.error("Python LLM draft_comms error:", err);
@@ -134,7 +117,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // ── Chat mode (default): the same assistant, tools and context as /api/ai/query.
   const messages = sanitizeHistory(body.messages);
   const last = messages[messages.length - 1];
   if (!last || last.role !== "user" || !last.content.trim()) {
@@ -146,6 +128,9 @@ export async function POST(req: NextRequest) {
   const page = typeof body.page === "string" ? body.page.slice(0, 40) : null;
   const botId = typeof body.botId === "string" ? body.botId.slice(0, 64) : null;
   const path = typeof body.path === "string" ? body.path.slice(0, 200) : null;
+  if (!pythonLlmConfigured() && !botId) {
+    return NextResponse.json({ error: "missing_llm_url", message: "The AI is temporarily unavailable." }, { status: 500 });
+  }
 
   try {
     const { reply, pendingActions } = await runAssistantTurn({

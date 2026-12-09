@@ -29,7 +29,6 @@ export function useShowCharts(): [boolean, (v: boolean) => void] {
     try {
       localStorage.setItem(KEY, v ? "1" : "0");
     } catch {
-      // storage blocked: the switch just won't persist
     }
     window.dispatchEvent(new Event(EVENT));
   }, []);

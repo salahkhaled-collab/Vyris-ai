@@ -11,7 +11,6 @@ async function canAccessRisk(userId: string, riskId: string) {
   if (!risk) return { risk: null, allowed: false };
 
   const scope = await getScope(userId);
-  // Another workspace's record is reported as not found, not forbidden.
   if (risk.workspaceId !== scope.workspaceId) return { risk: null, allowed: false, scope };
   const allowed = canSeeRecord(risk, scope);
 

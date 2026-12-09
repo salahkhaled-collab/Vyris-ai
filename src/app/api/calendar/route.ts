@@ -21,7 +21,6 @@ interface GoogleEvent {
 
 const RSVP = new Set(["accepted", "declined", "tentative", "needsAction"]);
 
-/** The signed-in user's own RSVP, if they are on the attendee list. */
 function selfRsvp(e: GoogleEvent): string | null {
   const status = e.attendees?.find((a) => a.self)?.responseStatus;
   return status && RSVP.has(status) ? status : null;
@@ -37,16 +36,13 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // range=today (default, dashboard) | week (Meetings) | month (Calendar grid)
   const rangeParam = req.nextUrl.searchParams.get("range");
   const range = rangeParam === "week" || rangeParam === "month" ? rangeParam : "today";
 
-  // Days and times are the user's, not the server's (UTC on Vercel).
   const tz = safeTimeZone(req.nextUrl.searchParams.get("tz"));
   const { start: startOfDay, end: rangeEnd } = calendarWindow(range, new Date(), tz);
   const maxResults = range === "month" ? 250 : range === "week" ? 50 : 20;
 
-  // Outlook calendar: events are converted to the Google shape, then formatted below.
   let outlookEvents: GoogleEvent[] | null = null;
   if ((await calendarSourceFor(session.user.id)) === "outlook") {
     try {
@@ -144,13 +140,12 @@ export async function GET(req: NextRequest) {
 
       return {
         id: e.id,
-        date: startRaw ?? null, // full ISO date, used by Meetings to group by day
+        date: startRaw ?? null,
         time,
         title: e.summary ?? "(No title)",
         meta: metaParts.join(" · "),
         attendees: e.attendees?.map((a) => a.email) ?? [],
         videoLink: e.hangoutLink ?? null,
-        // Exact times for conflict and focus-time checks (see src/lib/calendar.ts).
         start: startRaw ?? null,
         end: e.end?.dateTime ?? e.end?.date ?? null,
         allDay,

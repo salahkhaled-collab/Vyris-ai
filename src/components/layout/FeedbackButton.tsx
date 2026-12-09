@@ -9,11 +9,6 @@ import { MAX_MESSAGE, MOODS, MOOD_LABELS, type Mood } from "@/lib/feedback";
 
 const MOOD_EMOJI: Record<Mood, string> = { bad: "😕", ok: "🙂", great: "🤩" };
 
-/**
- * "Send feedback": a short note to the founder, with how useful Vyris feels
- * and the page it was sent from. `className` styles the trigger to match
- * where it sits (sidebar footer or the mobile menu).
- */
 export function FeedbackButton({ className, onOpen }: { className?: string; onOpen?: () => void }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -66,8 +61,6 @@ export function FeedbackButton({ className, onOpen }: { className?: string; onOp
         <MessageSquareHeart className="w-4 h-4" strokeWidth={1.75} />
         Send feedback
       </button>
-      {/* Portal to <body>: inside the sidebar or the mobile menu the dialog would be
-          trapped in their layer, under the floating "Ask Vyris" button. */}
       {open &&
         createPortal(
         <div

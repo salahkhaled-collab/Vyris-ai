@@ -15,13 +15,11 @@ export async function GET() {
 
   const scope = await getScope(session.user.id);
 
-  // Visible projects: ones you own, plus team projects if you're on a team.
   const projects = await prisma.project.findMany({
     where: {
       ...scopeFilter(scope),
     },
     include: {
-      // Subtasks belong to their parent task (Tasks page), not the project list or its progress.
       tasks: { where: { parentId: null }, orderBy: { createdAt: "asc" } },
       owner: { select: { id: true, name: true, image: true } },
     },

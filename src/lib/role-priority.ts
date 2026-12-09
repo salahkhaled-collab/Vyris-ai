@@ -8,7 +8,7 @@ const ROLE_WEIGHTS: Record<Role, Record<Category, number>> = {
   FOUNDER: { decision: 3, external: 2, brand: 1, execution: 0 },
   EXECUTIVE: { decision: 2, execution: 2, external: 1, brand: 0 },
   MANAGER: { execution: 3, decision: 1, external: 1, brand: 0 },
-  OTHER: { decision: 1, execution: 1, external: 1, brand: 1 }, // no bias
+  OTHER: { decision: 1, execution: 1, external: 1, brand: 1 },
 };
 
 function weightFor(role: Role | null, category: Category): number {
@@ -22,7 +22,7 @@ export function sortLedgerForRole(items: PriorityItem[], role: Role | null): Pri
       const diff = weightFor(role, b.category) - weightFor(role, a.category);
       return diff !== 0 ? diff : a.rank - b.rank;
     })
-    .map((item, idx) => ({ ...item, rank: idx + 1 })); // renumber to match new order
+    .map((item, idx) => ({ ...item, rank: idx + 1 }));
 }
 
 export function sortMetricsForRole(items: MetricCard[], role: Role | null): MetricCard[] {

@@ -1,17 +1,3 @@
-// src/lib/automation/engine.ts
-//
-// Runs automation rules. Server-only.
-//
-//   * Task events (blocked, done) run instantly from the task routes and the AI.
-//   * Scheduled triggers (overdue, daily digest, weekly report) run from the
-//     daily cron route.
-//
-// Every execution first claims a row in AutomationRun keyed by
-// (ruleId, dedupeKey). If the key exists, the rule already fired for that thing
-// and is skipped, so "overdue" emails once per task, not every day, and a
-// double click can't fire twice. Failures are recorded, never thrown to the
-// caller: a broken rule must never break marking a task done.
-
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
@@ -40,23 +26,14 @@ export interface TaskEventTask {
   dueDate?: Date | string | null;
 }
 
-/** A rule runs inside its own workspace (ADR 0001), whichever one its owner has open. */
 type RuleRow = { id: string; ownerId: string; workspaceId: string | null; trigger: string; action: string };
 
 const NOT_A_MEMBER: Outcome = { status: "SKIPPED", detail: "The rule owner is no longer in this workspace." };
 type Outcome = { status: "SUCCESS" | "FAILED" | "SKIPPED"; detail: string };
 
-// ── Claiming runs (dedupe) ─────────────────────────────────────────────────
-
 const RUNNING = "Running...";
-/** A claim still "Running..." after this long was cut off (function timeout) and may be retried. */
 export const STALE_CLAIM_MS = 10 * 60_000;
 
-/**
- * Returns the run id, or null if this rule already fired for this key. A claim
- * left "Running..." by a run that was killed part way is taken over once it is
- * stale, so a timeout can't block that rule for that key forever.
- */
 async function claimRun(ruleId: string, dedupeKey: string, now: Date = new Date()): Promise<string | null> {
   try {
     const run = await prisma.automationRun.create({
@@ -71,7 +48,6 @@ async function claimRun(ruleId: string, dedupeKey: string, now: Date = new Date(
       select: { id: true, createdAt: true },
     });
     if (!existing) return null;
-    // Conditional on the old timestamp: of two runs taking over, only one wins.
     const taken = await prisma.automationRun.updateMany({
       where: { id: existing.id, detail: RUNNING, createdAt: existing.createdAt },
       data: { createdAt: now },
@@ -101,14 +77,9 @@ async function runOnce(rule: RuleRow, dedupeKey: string, work: () => Promise<Out
   return outcome;
 }
 
-// ── Actions ────────────────────────────────────────────────────────────────
-
-/** Email the rule owner: through their own Gmail if connected, else via Resend. */
-/** Send through the user's own Gmail. "unauthorized" means Google rejected the token. */
 async function sendViaGmail(accessToken: string, subject: string, body: string): Promise<{ sent: string } | "unauthorized" | "failed"> {
   const mailbox = await getMailboxAddress(accessToken);
   if (!mailbox) {
-    // The profile call is the first to see a rejected token.
     const probe = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal: AbortSignal.timeout(10_000),
@@ -131,9 +102,6 @@ export async function emailOwner(userId: string, subject: string, body: string):
   if (accessToken) {
     let result = await sendViaGmail(accessToken, subject, body);
     if (result === "unauthorized") {
-      // Google rejected a token that looked valid. Refresh once and retry; if
-      // the refresh fails for good, the connection is marked dead and the
-      // user sees Connect instead of this failing silently every morning.
       const retry = await getGoogleAccessToken(userId, "gmail_send", { forceRefresh: true });
       if (retry.accessToken) result = await sendViaGmail(retry.accessToken, subject, body);
     }
@@ -151,7 +119,6 @@ export async function emailOwner(userId: string, subject: string, body: string):
     : { status: "FAILED", detail: `Couldn't send email: ${result.reason ?? "unknown error"}. Connect Gmail on the Inbox page.` };
 }
 
-/** Create a follow-up task in the same project, if the rule owner may add tasks there. */
 async function createFollowUp(rule: RuleRow, action: Extract<RuleAction, { type: "create_task" }>, task: TaskEventTask): Promise<Outcome> {
   const scope = await getScopeForWorkspace(rule.ownerId, rule.workspaceId);
   if (!scope) return NOT_A_MEMBER;
@@ -183,18 +150,11 @@ async function runTaskAction(rule: RuleRow, action: RuleAction, kind: TriggerKey
   return emailOwner(rule.ownerId, email.subject, email.body);
 }
 
-// ── Task events (instant) ──────────────────────────────────────────────────
-
-/**
- * A task just became BLOCKED or DONE. Runs the active rules of the task owner
- * and the project owner (deduped). Never throws.
- */
 export async function emitTaskEvent(kind: "task_blocked" | "task_done", task: TaskEventTask, now: Date = new Date()): Promise<void> {
   try {
     const project = await prisma.project.findUnique({ where: { id: task.projectId }, select: { ownerId: true, workspaceId: true } });
     const owners = Array.from(new Set([task.ownerId, project?.ownerId].filter((v): v is string => Boolean(v))));
     const rules = await prisma.automationRule.findMany({
-      // Only rules from the workspace the task lives in.
       where: { ownerId: { in: owners }, workspaceId: project?.workspaceId ?? "", status: "ACTIVE", trigger: kind },
       select: { id: true, ownerId: true, workspaceId: true, trigger: true, action: true },
       take: 50,
@@ -202,15 +162,12 @@ export async function emitTaskEvent(kind: "task_blocked" | "task_done", task: Ta
     for (const rule of rules) {
       const action = parseAction(rule.action);
       if (!action) continue;
-      // Once per task per day: re-blocking tomorrow fires again, a double click doesn't.
       await runOnce(rule, `${kind}:${task.id}:${dayKey(now)}`, () => runTaskAction(rule, action, kind, task));
     }
   } catch (err: unknown) {
     console.error("[automation] task event failed:", err);
   }
 }
-
-// ── Scheduled triggers (daily cron) ────────────────────────────────────────
 
 async function runOverdueRule(rule: RuleRow, action: RuleAction, scope: Scope, now: Date): Promise<number> {
   const tasks = await prisma.task.findMany({
@@ -226,7 +183,6 @@ async function runOverdueRule(rule: RuleRow, action: RuleAction, scope: Scope, n
   let fired = 0;
   for (const t of tasks) {
     const task: TaskEventTask = { ...t, projectTitle: t.project.title };
-    // Once per task per due date: moving the due date and missing it again fires again.
     const key = `task_overdue:${t.id}:${t.dueDate ? dayKey(t.dueDate) : "none"}`;
     if (await runOnce(rule, key, () => runTaskAction(rule, action, "task_overdue", task))) fired += 1;
   }
@@ -234,8 +190,6 @@ async function runOverdueRule(rule: RuleRow, action: RuleAction, scope: Scope, n
 }
 
 async function digestOutcome(rule: RuleRow, _scope: Scope, now: Date): Promise<Outcome> {
-  // The daily digest is now the morning brief: tasks, today's meetings, who's
-  // waiting on a reply, what changed and goals, led by the few that matter.
   const { brief, timeZone } = await loadBrief(rule.ownerId, now, { withInbox: true });
   const email = briefEmail(brief, now, timeZone, APP_URL);
   return emailOwner(rule.ownerId, email.subject, email.body);
@@ -261,7 +215,6 @@ async function weeklyOutcome(rule: RuleRow, scope: Scope, now: Date): Promise<Ou
   return emailOwner(rule.ownerId, email.subject, email.body);
 }
 
-/** Run one scheduled rule now. `force` uses a unique key (the "Run now" button). */
 export async function runScheduledRule(rule: RuleRow, now: Date, force = false): Promise<Outcome | null> {
   const action = parseAction(rule.action);
   if (!action) return { status: "SKIPPED", detail: "Old text rule: recreate it to make it run." };
@@ -283,12 +236,9 @@ export async function runScheduledRule(rule: RuleRow, now: Date, force = false):
   }
 }
 
-/** Rules run this many at a time: enough to finish well inside the cron's 60s. */
 const CRON_CONCURRENCY = 5;
-/** Stop starting new rules after this long, so in-flight ones can finish and be recorded. */
 export const CRON_BUDGET_MS = 45_000;
 
-/** Called by the daily cron. Weekly reports only go out on Mondays (UTC). */
 export async function runScheduled(
   now: Date = new Date(),
   budgetMs: number = CRON_BUDGET_MS
@@ -301,8 +251,6 @@ export async function runScheduled(
     orderBy: { createdAt: "asc" },
     take: 500,
   });
-  // Start at a different rule each day, so if the budget runs out it isn't
-  // always the same (newest) rules that miss out.
   const shift = rules.length ? Math.floor(now.getTime() / 86_400_000) % rules.length : 0;
   const ordered = [...rules.slice(shift), ...rules.slice(0, shift)];
   let failed = 0;
@@ -330,10 +278,6 @@ export async function runScheduled(
   return { rules: rules.length, failed, notReached };
 }
 
-/**
- * Call after any task update. Fires task_blocked / task_done only on a real
- * transition into that status. Never throws.
- */
 export async function afterTaskStatusChange(taskId: string, previous: string, next: string): Promise<void> {
   if (previous === next || (next !== "BLOCKED" && next !== "DONE")) return;
   try {

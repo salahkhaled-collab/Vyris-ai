@@ -15,8 +15,6 @@ import {
   type OnboardingQuestion,
 } from "@/lib/onboarding";
 
-// The sign-up questions, one per screen, then "connect your email". Kept at
-// this path so existing links (welcome page, /onboarding/role) still land here.
 export default function OnboardingQuestionsPage() {
   const [answers, setAnswers] = useState<OnboardingAnswers>({});
   const [step, setStep] = useState(0);
@@ -26,8 +24,6 @@ export default function OnboardingQuestionsPage() {
 
   const lastAdvance = useRef(0);
 
-  // Coming back with the browser's Back button from Google/Microsoft restores
-  // this page from cache with the buttons still disabled; re-enable them.
   useEffect(() => {
     const onShow = (e: PageTransitionEvent) => e.persisted && setSaving(false);
     window.addEventListener("pageshow", onShow);
@@ -42,29 +38,25 @@ export default function OnboardingQuestionsPage() {
   }, []);
 
   const questions: OnboardingQuestion[] = [USE_QUESTION, ...questionsFor(answers.use), LANGUAGE_QUESTION];
-  const total = questions.length + 1; // + the connect screen
+  const total = questions.length + 1;
   const question = questions[step] as OnboardingQuestion | undefined;
   const isTeam = answers.use === "work" && answers.team === "team";
   const askSchoolName = question?.id === "studyLevel";
 
   function choose(q: OnboardingQuestion, optionId: string) {
-    // A double-click must not also answer the next screen's question.
     if (Date.now() - lastAdvance.current < 400) return;
-    // Changing work/student resets the path-specific answers.
     setAnswers((a) =>
       q.id === "use" && a.use !== optionId
         ? { use: optionId, ...(a.language ? { language: a.language } : {}) }
         : { ...a, [q.id]: optionId }
     );
     setError(null);
-    // The school-name screen waits for Continue so the name can be typed.
     if (q.id !== "studyLevel") {
       lastAdvance.current = Date.now();
       setStep((s) => s + 1);
     }
   }
 
-  /** Save everything and mark sign-up done. Returns false (and shows why) on failure. */
   async function save(): Promise<boolean> {
     setSaving(true);
     setError(null);
@@ -83,15 +75,12 @@ export default function OnboardingQuestionsPage() {
         throw new Error(data.message ?? `Could not save (${res.status}). Try again.`);
       }
       track("onboarding_complete");
-      // The server just set the workspace mode; update the browser's hint too, or
-      // the next page shows the old (Work) menu until the profile loads.
       try {
         const hint = JSON.parse(localStorage.getItem(WORKSPACE_HINT_KEY) ?? "null");
         if (hint && hint.role === "OWNER" && !hint.isTeam) {
           localStorage.setItem(WORKSPACE_HINT_KEY, JSON.stringify({ ...hint, mode: answers.use === "student" ? "STUDENT" : "WORK" }));
         }
       } catch {
-        // storage unavailable: the profile load corrects it a moment later
       }
       return true;
     } catch (err) {
@@ -101,18 +90,15 @@ export default function OnboardingQuestionsPage() {
     }
   }
 
-  // Team users land where invites are sent; everyone else on the dashboard.
   const destination = isTeam ? "/contacts" : "/dashboard";
 
   async function finish(connect?: "gmail" | "outlook") {
     if (!(await save())) return;
     if (connect === "gmail") return connectGoogle(["gmail", "calendar"], destination);
     if (connect === "outlook") return connectOutlook(destination);
-    // Full load so the menu picks up the workspace mode just set.
     window.location.assign(destination);
   }
 
-  // Outlook is always listed; until its Microsoft keys are set it shows as coming soon.
   const outlookFirst = answers.studentEmail === "outlook";
   const connectButtons = [
     { id: "gmail" as const, label: "Connect Gmail", disabled: false },

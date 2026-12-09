@@ -67,7 +67,6 @@ function KRRow({
       onUpdated(updated);
       setEditing(false);
     } catch {
-      // silently revert — the visible current value just won't have changed
     } finally {
       setSaving(false);
     }
@@ -142,7 +141,6 @@ function BetRow({
       const updated = await res.json();
       onUpdated(updated);
     } catch {
-      // silently fail — status just won't change on screen
     } finally {
       setChanging(false);
     }

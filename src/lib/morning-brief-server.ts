@@ -1,6 +1,3 @@
-// Gathers what the morning brief needs. Every source is optional: a missing
-// Google connection or a failing call leaves that section out, never the brief.
-
 import { eventKind } from "@/lib/event-kind";
 import { prisma } from "@/lib/prisma";
 import { scopeFilter } from "@/lib/ai/scope";
@@ -29,7 +26,6 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([p, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
 }
 
-/** Today's meetings (user's own day), or null when Calendar isn't connected. */
 export async function todaysMeetings(
   userId: string,
   timeZone: string,
@@ -84,13 +80,10 @@ export async function todaysMeetings(
     });
 }
 
-/** Emails waiting on the user's reply, or null if Gmail/Outlook isn't connected or fails. */
 export type InboxStatus = "ok" | "not_connected" | "failed" | "not_checked";
 
 export async function unansweredFor(userId: string, now: Date): Promise<{ list: Unanswered[] | null; status: InboxStatus }> {
   try {
-    // Outlook only when the user reads mail there (Gmail wins if both are
-    // connected; with Outlook off this is always "gmail", with no query).
     if ((await mailSourceFor(userId)) === "outlook") {
       const result = await withMicrosoftToken(userId, "mail", async (accessToken) => {
         const me = await getOutlookMailboxAddress(accessToken);
@@ -100,9 +93,6 @@ export async function unansweredFor(userId: string, now: Date): Promise<{ list: 
       if ("error" in result) return { list: null, status: "not_connected" };
       return result.value ? { list: result.value, status: "ok" } : { list: null, status: "failed" };
     }
-    // A rejected token is refreshed and retried once; if Google still says no,
-    // the connection is marked broken and this reads as "not connected" (the
-    // card then offers Connect) instead of failing again every morning.
     const result = await withGoogleToken(userId, "gmail", async (accessToken) => {
       const me = await getMailboxAddressStrict(accessToken);
       if (!me) return null;
@@ -120,17 +110,10 @@ export async function unansweredFor(userId: string, now: Date): Promise<{ list: 
 export interface LoadedBrief {
   brief: MorningBrief;
   timeZone: string;
-  /** The active workspace the brief was built for. */
   workspaceId: string;
-  /** Why "waiting on your reply" is missing, so the card doesn't say "connect Gmail" after a timeout. */
   inbox: InboxStatus;
 }
 
-/**
- * Everything for one user's brief. `withInbox` adds "waiting on your reply"
- * (about a dozen Gmail calls), so the daily email includes it and the Home
- * card asks for it only when the user opens the card's inbox section.
- */
 export async function loadBrief(
   userId: string,
   now: Date = new Date(),

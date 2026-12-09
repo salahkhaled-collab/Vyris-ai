@@ -102,9 +102,6 @@ export default function DecisionsPage() {
     setDecisions((prev) => prev.filter((d) => d.id !== decisionId));
   }
 
-  // Personal mode: only your own private decisions (no team-shared clutter).
-  // Team mode: everything the API already returns (your own + team-shared),
-  // matching the global Personal/Team choice made in Settings.
   const scoped = workspaceType === "PERSONAL" ? decisions.filter((d) => !d.teamId) : decisions;
 
   const open = scoped.filter((d) => d.status === "OPEN");

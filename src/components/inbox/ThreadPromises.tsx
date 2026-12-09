@@ -4,10 +4,6 @@ import { useState } from "react";
 import { Check, Handshake, Loader2 } from "lucide-react";
 import type { ProposedCommitment } from "@/lib/commitments";
 
-/**
- * Promises the AI found in this thread. Nothing is saved until the user
- * clicks Track on a promise.
- */
 export function ThreadPromises({ proposals, threadId }: { proposals: ProposedCommitment[]; threadId: string | null }) {
   const [state, setState] = useState<Record<number, "saving" | "saved" | string>>({});
   if (proposals.length === 0) return null;

@@ -9,11 +9,6 @@ import { MAX_NOTES_CHARS, meetingNotesPrompt, parseMeetingExtraction } from "@/l
 
 export const maxDuration = 60;
 
-/**
- * POST /api/ai/meeting-notes { notes }
- * Returns a proposal (summary, decisions, action items with matched owners).
- * Creates nothing: the user reviews it and creates tasks through the tasks API.
- */
 export async function POST(req: NextRequest) {
   if (!pythonLlmConfigured()) {
     return NextResponse.json({ error: "missing_llm_url", message: "The AI isn't configured." }, { status: 500 });

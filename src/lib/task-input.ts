@@ -1,7 +1,5 @@
 import type { TaskPriority, TaskStatus } from "@prisma/client";
 
-/** Pure checks for task input from the API, so bad input is a 400, never a crash. */
-
 export const MAX_TASK_TITLE = 300;
 export const MAX_BLOCKED_REASON = 500;
 const STATUSES: TaskStatus[] = ["TODO", "IN_PROGRESS", "BLOCKED", "DONE"];
@@ -10,7 +8,6 @@ const BAD_PRIORITY = { error: "invalid_priority", message: "Unknown task priorit
 
 type Err = { error: string; message: string };
 
-/** "" or null clears the date; anything else must be a real date. */
 export function parseDueDate(v: unknown): Date | null | Err {
   if (v === null || v === "") return null;
   if (typeof v !== "string" || v.length > 40) return { error: "invalid_due_date", message: "That due date isn't valid." };
@@ -77,7 +74,6 @@ export type TaskCreate = {
   dueDate: Date | null;
   assigneeId: string | null;
   priority: TaskPriority;
-  /** Makes this a subtask; the route checks it is a top-level task of the same project. */
   parentId: string | null;
 };
 

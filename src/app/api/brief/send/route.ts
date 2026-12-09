@@ -10,11 +10,6 @@ import { SITE_URL } from "@/lib/site-url";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/**
- * POST /api/brief/send: email the user today's morning brief now, so a new
- * user sees it the day they sign up instead of the next morning. Same email
- * as the daily one, sent the same way (their Gmail, else Resend). 3 a day.
- */
 export async function POST() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

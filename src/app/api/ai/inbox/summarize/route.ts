@@ -22,11 +22,8 @@ import {
 export const maxDuration = 60;
 
 const MAX_THREAD_CHARS = 12_000;
-// Only notes about HOW the user writes reach the drafter, so private notes
-// (clients, plans, people) can't leak into a reply sent to someone outside.
 const TONE_NOTE = /\b(tone|style|write|writing|email|emails|reply|replies|sign|signature|formal|casual|greet|greeting)\b/i;
 
-/** POST /api/ai/inbox/summarize { messageId } — summary + reply draft. Sends nothing. */
 export async function POST(req: NextRequest) {
   if (!pythonLlmConfigured()) {
     return NextResponse.json({ error: "missing_llm_url", message: "The AI isn't configured." }, { status: 500 });
@@ -41,21 +38,17 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    // Refreshes and retries once if Google rejects the token.
-    // Gmail or Outlook, whichever is connected.
     const gmail = await readThreadAndMailbox(session.user.id, messageId, "summarise emails");
     if ("error" in gmail) {
       return NextResponse.json({ error: "no_gmail", message: gmail.message }, { status: 401 });
     }
     const [thread, mailbox] = gmail.value;
-    // "Me" is the connected Gmail address (it can differ from the Vyris login).
     const myEmail = mailbox ?? session.user.email?.toLowerCase() ?? null;
     const isMe = (from: string) => {
       const addr = parseRecipient(from);
       return addr !== null && myEmail !== null && addr.toLowerCase() === myEmail;
     };
 
-    // Keep the most recent messages within the size budget.
     const kept: typeof thread.messages = [];
     let used = 0;
     for (const m of [...thread.messages].reverse()) {
@@ -84,8 +77,6 @@ export async function POST(req: NextRequest) {
           ),
         },
       ],
-      // Room for the summary, a reply draft (Arabic takes more tokens) and up
-      // to 5 promises without cutting the JSON off.
       maxTokens: 2200,
     });
     const summary = parseThreadSummary(completion.text);
@@ -93,7 +84,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "unparseable", message: "Couldn't summarise this thread. Try again." }, { status: 422 });
     }
 
-    // Reply goes to the last person who wasn't the user, threaded on their message.
     const lastOther = [...thread.messages].reverse().find((m) => parseRecipient(m.from) !== null && !isMe(m.from));
     return NextResponse.json({
       ...summary,

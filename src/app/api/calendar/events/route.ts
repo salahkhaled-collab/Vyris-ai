@@ -31,8 +31,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid_input", message: parsed.error }, { status: 400 });
   }
   const { kind, title, startTime, endTime, allDay, description, timeZone } = parsed;
-  // Reminders: a pop-up at the time, 15 minutes long, shown as free so they
-  // don't block the day. Both kinds are tagged so Vyris knows which is which.
   const tag = { extendedProperties: { private: { vyrisKind: kind } } };
   const reminderExtras =
     kind === "reminder"
@@ -43,8 +41,6 @@ export async function POST(req: NextRequest) {
       : {};
   const timedEnd = kind === "reminder" ? addMinutesWallClock(startTime, 15) : endTime ?? startTime;
 
-  // Google needs a timezone for wall-clock times ("2026-11-10T10:00:00") and an
-  // exclusive end date for all-day events (a one-day event ends the next day).
   const eventBody = allDay
     ? {
         summary: title,
@@ -147,8 +143,6 @@ export async function DELETE(req: NextRequest) {
       }
     );
 
-    // Google returns 204 No Content on success, and 410 Gone if it was already deleted —
-    // treat both as success so a double-click or stale UI doesn't surface a false error.
     if (!res.ok && res.status !== 410) {
       const errBody = await res.text();
       console.error("Google Calendar delete error:", res.status, errBody);

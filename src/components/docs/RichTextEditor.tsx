@@ -1,7 +1,5 @@
 "use client";
 
-// Tiptap editor for docs (ADR 0003, increment 2). Client-only: the page loads
-// it with next/dynamic (ssr: false) and Tiptap renders after mount.
 import { useEffect, useState } from "react";
 import { EditorContent, Extension, useEditor, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -13,7 +11,6 @@ import type { HocuspocusProvider } from "@hocuspocus/provider";
 import { Bold, Heading1, Heading2, Italic, Link2, List, ListOrdered, Quote } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// Every block gets dir="auto" so Arabic paragraphs flow right-to-left on their own.
 const AutoDir = Extension.create({
   name: "autoDir",
   addGlobalAttributes() {
@@ -26,7 +23,6 @@ const AutoDir = Extension.create({
   },
 });
 
-// Block styles with Tailwind variants: no typography plugin, no global CSS.
 const PROSE = cn(
   "min-h-[50vh] focus:outline-none text-[15px] leading-7 text-ink-text",
   "[&_h1]:font-display [&_h1]:text-2xl [&_h1]:mt-6 [&_h1]:mb-2 [&_h2]:font-display [&_h2]:text-xl [&_h2]:mt-5 [&_h2]:mb-2 [&_h3]:font-medium [&_h3]:mt-4",
@@ -37,13 +33,11 @@ const PROSE = cn(
   "[&_.is-editor-empty:first-child]:before:content-[attr(data-placeholder)] [&_.is-editor-empty:first-child]:before:text-muted [&_.is-editor-empty:first-child]:before:float-left [&_.is-editor-empty:first-child]:before:h-0 [&_.is-editor-empty:first-child]:before:pointer-events-none"
 );
 
-// Other people's carets and name labels (rendered by CollaborationCursor, colour set inline per user).
 const CURSOR_CSS = `
 .collaboration-cursor__caret{position:relative;margin-left:-1px;margin-right:-1px;border-left:1px solid;border-right:1px solid;word-break:normal;pointer-events:none}
 .collaboration-cursor__label{position:absolute;top:-1.4em;left:-1px;font-size:11px;font-weight:500;line-height:normal;white-space:nowrap;color:#fff;padding:1px 6px;border-radius:4px 4px 4px 0;user-select:none}
 `;
 
-/** Live co-editing: the synced provider and how this person appears to others. */
 export interface Collab {
   provider: HocuspocusProvider;
   user: { name: string; color: string };
@@ -55,9 +49,7 @@ export interface RichTextEditorProps {
   placeholder?: string;
   onChange?: (json: JSONContent) => void;
   onBlur?: () => void;
-  /** Gives the page the editor so it can replace content (reload, restore). */
   onReady?: (editor: Editor) => void;
-  /** When set, the body comes from the shared Y.Doc instead of `content`. */
   collab?: Collab | null;
 }
 
@@ -65,10 +57,8 @@ export default function RichTextEditor({ content, editable = true, placeholder =
   const editor = useEditor({
     immediatelyRender: false,
     editable,
-    // Live: the server seeds the Y.Doc from the saved content, so the editor starts empty.
     content: collab ? undefined : content ?? "",
     extensions: [
-      // Collaboration brings its own undo, so StarterKit's history is off when live.
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, ...(collab ? { history: false as const } : {}) }),
       Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" } }),
       Placeholder.configure({ placeholder }),
@@ -102,7 +92,6 @@ function Toolbar({ editor }: { editor: Editor }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [href, setHref] = useState("");
 
-  // Re-render on selection changes so the active states stay right.
   useEffect(() => {
     const bump = () => rerender((n) => n + 1);
     editor.on("transaction", bump);
@@ -124,7 +113,6 @@ function Toolbar({ editor }: { editor: Editor }) {
 
   function applyLink() {
     const url = href.trim();
-    // Only web and mail links; "javascript:" and other schemes are refused.
     const safe = /^(https?:|mailto:)/i.test(url) ? url : /^[a-z][a-z0-9+.-]*:/i.test(url) ? null : `https://${url}`;
     if (!url) run().extendMarkRange("link").unsetLink().run();
     else if (safe) run().extendMarkRange("link").setLink({ href: safe }).run();

@@ -40,7 +40,6 @@ const WIDGET_META: Record<string, { label: string; icon: typeof Target; href: st
   projects:   { label: "Projects", icon: FolderKanban, href: "/projects" },
 };
 
-/** Empty card: say so, and offer the one next step. */
 function EmptyCta({ text, href, action }: { text: string; href: string; action: string }) {
   return (
     <p className="text-xs text-muted">
@@ -51,8 +50,6 @@ function EmptyCta({ text, href, action }: { text: string; href: string; action: 
     </p>
   );
 }
-
-// ── Individual widget bodies - each fetches its own real data ─────────────
 
 function ObjectivesWidget() {
   const [items, setItems] = useState<{ id: string; title: string; keyResults: { current: number; target: number }[] }[] | null>(null);
@@ -173,8 +170,6 @@ const WIDGET_BODY: Record<string, () => JSX.Element> = {
   projects: ProjectsCard,
 };
 
-// ── Sortable card ────────────────────────────────────────────────────────
-
 function SortableWidget({
   id, editing, onHide, wide,
 }: { id: string; editing: boolean; onHide: (id: string) => void; wide?: boolean }) {
@@ -194,8 +189,6 @@ function SortableWidget({
   };
 
   return (
-    // Cards in a row share its height, and an odd last card spans both columns,
-    // so the grid has no holes.
     <div ref={setNodeRef} style={style} className={cn("h-full", wide && "md:col-span-2")}>
       <Panel className={cn("p-5 h-full", editing && "ring-1 ring-brass")}>
         <div className="flex items-center justify-between mb-4">
@@ -230,12 +223,9 @@ function SortableWidget({
   );
 }
 
-// ── Page ─────────────────────────────────────────────────────────────────
-
-/** Home: a Student workspace gets its own study home; Work keeps the original dashboard. */
 export default function DashboardPage() {
   const { workspace, loading } = useUser();
-  if (!workspace && loading) return <main className="flex-1" />; // mode not known yet
+  if (!workspace && loading) return <main className="flex-1" />;
   return workspace?.mode === "STUDENT" ? <StudentHome /> : <WorkDashboard />;
 }
 
@@ -252,7 +242,7 @@ function WorkDashboard() {
   const dirty = useRef(false);
 
   useEffect(() => {
-    if (loading || dirty.current) return; // a stale server response must not overwrite newer local edits
+    if (loading || dirty.current) return;
     const p = parseLayout(dashboardLayout);
     setOrder(p.order);
     setHidden(p.hidden);
@@ -315,7 +305,6 @@ function WorkDashboard() {
   }
 
   if (isMobile) {
-    // Phones get the Today screen: the brief, the next meeting, who's waiting.
     return (
       <main className="flex-1 overflow-y-auto scroll-thin px-4 pt-4 space-y-4">
         <TodayView variant="phone">

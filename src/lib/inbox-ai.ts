@@ -1,12 +1,3 @@
-// src/lib/inbox-ai.ts
-//
-// Prompts and strict parsers for the AI inbox: triage (priority, reason,
-// related project) and thread summaries with a reply draft. Pure and
-// client-safe; the model calls live in the API routes.
-//
-// Emails are written by strangers. Their text is DATA: the prompts say so, the
-// model can only classify and draft, and nothing here takes any action.
-
 import { parseProposals, type ProposedCommitment } from "./commitments";
 import { THREAD_LANGUAGE_RULE } from "./language";
 
@@ -36,7 +27,6 @@ export interface ThreadSummary {
   keyPoints: string[];
   needsReply: boolean;
   replyDraft: string;
-  /** Promises made in the thread, shown with a Track button. Never saved by the summary. */
   commitments: ProposedCommitment[];
 }
 
@@ -54,28 +44,23 @@ function extractJsonObject(text: string): unknown {
   }
 }
 
-/** Every complete `{...}` without nested braces in the text that parses as JSON. */
 function completeFlatObjects(text: string): unknown[] {
   const out: unknown[] = [];
   for (const m of text.matchAll(/\{[^{}]*\}/g)) {
     try {
       out.push(JSON.parse(m[0]));
     } catch {
-      // skip a fragment that isn't valid JSON
     }
   }
   return out;
 }
 
-/** Waiting longer than this on a needs-reply email earns a "waiting N days" flag. */
 export const WAITING_DAYS = 2;
 
 export function daysWaiting(timestamp: string, now: Date): number {
   const t = new Date(timestamp).getTime();
   return Number.isNaN(t) ? 0 : Math.floor((now.getTime() - t) / 86_400_000);
 }
-
-// ── Triage ─────────────────────────────────────────────────────────────────
 
 export function triagePrompt(projects: { id: string; title: string }[], userName: string | null): string {
   return [
@@ -109,7 +94,6 @@ export function triageUserMessage(emails: TriageInput[]): string {
     .join("\n");
 }
 
-/** Keep only results for emails we sent, with a valid priority and a project from the allowed list. */
 export function parseTriage(
   text: string,
   emailIds: string[],
@@ -117,8 +101,6 @@ export function parseTriage(
 ): Record<string, TriageResult> | null {
   const data = extractJsonObject(text);
   const full = (data as { results?: unknown } | null)?.results;
-  // A reply cut off at the token limit still holds every complete result
-  // before the cut: keep those instead of failing the whole inbox.
   const list = Array.isArray(full) ? full : completeFlatObjects(text);
   const allowedEmails = new Set(emailIds);
   const allowedProjects = new Set(projectIds);
@@ -134,19 +116,16 @@ export function parseTriage(
       ? (r.category as Category)
       : priority === "low"
         ? "promotions"
-        : "work"; // missing category: assume work, so a real client email is never skipped by the reply agent
+        : "work";
     out[id] = { priority, category, reason: clean(r.reason, 120), projectId };
   }
   return Object.keys(out).length > 0 ? out : null;
 }
 
-// ── Thread summary and reply draft ─────────────────────────────────────────
-
 export function threadPrompt(
   userName: string | null,
   userEmail: string | null,
   toneNotes: string[],
-  /** The user's today, e.g. "Saturday 2026-11-14", so "by Thursday" becomes a date. */
   today?: string
 ): string {
   return [
@@ -170,11 +149,6 @@ export function threadPrompt(
     .join("\n");
 }
 
-/**
- * Each message is labelled "the user" or "someone else" by comparing email
- * addresses in code, so the model never has to guess who the user is from a
- * display name (two people can share a name).
- */
 export function threadUserMessage(
   subject: string,
   messages: { from: string; date: string; text: string; fromUser: boolean }[]
@@ -202,15 +176,11 @@ export function parseThreadSummary(text: string): ThreadSummary | null {
   return { summary, keyPoints, needsReply: o.needsReply === true, replyDraft, commitments: parseProposals(o.commitments) };
 }
 
-/** "Re: " once, never "Re: Re: ". */
 export function replySubject(subject: string): string {
   const s = subject.trim();
   return /^re:/i.test(s) ? s : `Re: ${s}`;
 }
 
-// ── Contacts, filters and the reply queue ──────────────────────────────────
-
-/** Anyone saved in the user's Contacts is always "work", whatever the model said. */
 export function applyContactOverride(
   results: Record<string, TriageResult>,
   senderAddressById: Record<string, string | null>,
@@ -224,16 +194,9 @@ export function applyContactOverride(
   return out;
 }
 
-// ── Vyris's own automation emails ──────────────────────────────────────────
-
 const DIGEST_SUBJECT = /^(Vyris daily digest|Vyris weekly report)\b/i;
 const TASK_EVENT_SUBJECT = /^(Blocked|Done|Overdue): /;
 
-/**
- * Digest, weekly and task-event emails sent by Vyris automation rules. They
- * skip the model (no tokens, no made-up project tags) and are filed as FYI.
- * Task-event subjects only count when the user sent them to themselves.
- */
 export function isVyrisAutomationEmail(subject: string, senderAddress: string | null, mailbox: string | null): boolean {
   if (DIGEST_SUBJECT.test(subject.trim())) return true;
   const self = Boolean(senderAddress && mailbox && senderAddress.toLowerCase() === mailbox.toLowerCase());
@@ -258,7 +221,6 @@ export const FILTER_LABELS: Record<InboxFilter, string> = {
   low: "Low",
 };
 
-/** Whether a triaged email belongs under a filter. Untriaged emails only show under "All". */
 export function matchesFilter(result: TriageResult | undefined, filter: InboxFilter): boolean {
   if (filter === "all") return true;
   if (!result) return false;
@@ -274,10 +236,8 @@ export function matchesFilter(result: TriageResult | undefined, filter: InboxFil
   }
 }
 
-/** At most this many drafts per run, to keep it quick and cheap. */
 export const MAX_QUEUE = 8;
 
-/** Work emails waiting on the user: what the reply agent drafts for. Most urgent first. */
 export function replyCandidates<T extends { id: string }>(emails: T[], triage: Record<string, TriageResult>): T[] {
   return emails
     .filter((e) => {
@@ -288,17 +248,11 @@ export function replyCandidates<T extends { id: string }>(emails: T[], triage: R
     .slice(0, MAX_QUEUE);
 }
 
-// ── Provider rate limits ───────────────────────────────────────────────────
-
-/**
- * Recognise a provider rate-limit error (HTTP 429) from the LLM client's error
- * message and pull out the suggested wait. Returns null for any other error.
- */
 export function rateLimitWait(err: unknown): number | null {
   const message = err instanceof Error ? err.message : String(err);
   if (!/status 429\b/.test(message) && !/rate.?limit/i.test(message)) return null;
-  const match = /try again in (?:(\d+)m)?([\d.]+)s/i.exec(message);
-  const seconds = match ? Number(match[1] ?? 0) * 60 + Number(match[2]) : 20;
+  const match = /try again in (?:(\d+)m(?!s))?([\d.]+)(ms|s)\b/i.exec(message);
+  const seconds = match ? Number(match[1] ?? 0) * 60 + Number(match[2]) / (match[3].toLowerCase() === "ms" ? 1000 : 1) : 20;
   return Math.min(120, Math.max(1, Math.ceil(seconds)));
 }
 

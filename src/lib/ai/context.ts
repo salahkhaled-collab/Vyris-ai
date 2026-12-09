@@ -1,24 +1,3 @@
-// src/lib/ai/context.ts
-//
-// One place that decides what the assistant knows about the user before it
-// answers. Every chat route calls buildSystemPromptWithContext() instead of
-// assembling its own prompt, so the global chat and /api/ai/query can no
-// longer drift apart (the global chat used to ignore saved notes entirely).
-//
-// Design rules:
-//   * Server-only. Import it from API routes or server actions, never from a
-//     "use client" file.
-//   * Fail soft. Each section (profile, workspace counts, notes) loads on its
-//     own; if one fails, the others still reach the prompt and the chat keeps
-//     working. A missing table must never take the chat down again.
-//   * Notes are untrusted data. They are flattened to single lines, stripped of
-//     angle brackets, size-capped, fenced in <saved_notes>, and labelled as
-//     data, so a note cannot close the fence or pose as an instruction.
-//   * Access control is not reinvented: workspace counts reuse scopeFilter and
-//     taskAccessWhere, and "overdue" uses the shared rule in lib/attention.
-//   * No model names or provider code lives here, so it works unchanged with
-//     any model tier.
-
 import type { PrismaClient, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { scopeFilter, type Scope } from "./scope";
@@ -28,18 +7,13 @@ import { safeTimeZone } from "@/lib/calendar";
 import { groupAssignments } from "@/lib/study";
 import { describeAnswers, type OnboardingAnswers } from "@/lib/onboarding";
 
-// ── Types ───────────────────────────────────────────────────────────────
-
-/** The slice of the Prisma client this module touches; tests can pass a fake. */
 export type ContextDb = Pick<PrismaClient, "memory" | "user" | "project" | "task" | "workspace" | "assignment">;
 
 export interface ContextUser {
   name: string | null;
   role: Role | null;
   teamId: string | null;
-  /** Sign-up answers; optional so older callers and test fixtures still fit. */
   onboardingAnswers?: OnboardingAnswers | null;
-  /** IANA zone; decides what "due today" means for Student Mode. */
   timeZone?: string | null;
 }
 
@@ -52,54 +26,41 @@ export interface ContextNote {
 export interface WorkspaceSnapshot {
   activeProjects: number;
   openTasks: number;
-  /** Open, not blocked, and the due day has passed (same rule as the Projects page). */
   overdueTasks: number;
   blockedTasks: number;
 }
 
-/** Open assignments in a Student Mode workspace. */
 export interface StudySnapshot {
   overdue: number;
   today: number;
   week: number;
-  /** Soonest open assignments first (overdue included), at most 5. */
   next: { title: string; course: string | null; dueAt: Date }[];
 }
 
 export interface BuildContextInput {
   userId: string;
-  /** The caller's scope (active workspace). Everything the assistant sees comes from it. */
   scope: Scope;
-  /** Route-like page name, e.g. "strategy". Sanitised before use. */
   page?: string | null;
-  /** Injectable clock for tests. */
   now?: Date;
-  /** Injectable database for tests. */
   db?: ContextDb;
 }
 
 export interface AiContext {
   generatedAt: Date;
-  /** null when the profile lookup failed. */
   user: ContextUser | null;
   page: string | null;
-  /** null when the workspace counts failed. */
   workspace: WorkspaceSnapshot | null;
-  /** Student Mode only; absent or null in a Work workspace or when the lookup failed. */
   study?: StudySnapshot | null;
-  /** Newest first. Empty when none exist or the lookup failed. */
   notes: ContextNote[];
 }
 
 export interface ListNotesOptions {
-  /** 1 to 100; defaults to 50. */
   limit?: number;
   db?: ContextDb;
 }
 
 export interface NoteListResult {
   notes: ContextNote[];
-  /** Total saved notes for the user, which may exceed notes.length. */
   total: number;
 }
 
@@ -107,19 +68,14 @@ export type DeleteNoteResult =
   | { deleted: true }
   | { deleted: false; reason: "invalid_id" | "not_found" };
 
-// ── Limits ──────────────────────────────────────────────────────────────
-
 const MAX_NOTES = 50;
 const MAX_LIST_LIMIT = 100;
-const MAX_NOTE_CHARS = 300; // matches the cap the `remember` tool already applies
+const MAX_NOTE_CHARS = 300;
 const MAX_NOTES_BLOCK_CHARS = 4_000;
 const MAX_NAME_CHARS = 80;
 const MAX_PAGE_CHARS = 60;
 const MAX_ID_CHARS = 64;
 
-// ── Helpers ─────────────────────────────────────────────────────────────
-
-/** Collapse to one line, drop control characters and angle brackets, cap length. */
 function toSingleLine(value: string, maxChars: number): string {
   const cleaned = value
     // eslint-disable-next-line no-control-regex
@@ -136,7 +92,6 @@ function sanitizePage(page: string | null | undefined): string | null {
   return cleaned.length > 0 ? cleaned : null;
 }
 
-/** Await `work`; on failure log it and return `fallback` so one section cannot sink the rest. */
 async function settle<T>(label: string, work: Promise<T>, fallback: T): Promise<T> {
   try {
     return await work;
@@ -151,8 +106,6 @@ function clampLimit(limit: number | undefined): number {
   return Math.min(limit, MAX_LIST_LIMIT);
 }
 
-// ── Loaders ─────────────────────────────────────────────────────────────
-
 function loadUser(db: ContextDb, userId: string): Promise<ContextUser | null> {
   return db.user.findUnique({
     where: { id: userId },
@@ -164,11 +117,9 @@ const MAX_STUDY_NEXT = 5;
 const MAX_ASSIGNMENT_TITLE_CHARS = 80;
 const MAX_COURSE_NAME_CHARS = 60;
 
-/** Open assignments when the active workspace is in Student Mode; null otherwise. */
 async function loadStudy(db: ContextDb, scope: Scope, now: Date, timeZone: string): Promise<StudySnapshot | null> {
   const ws = await db.workspace.findUnique({ where: { id: scope.workspaceId }, select: { mode: true } });
   if (ws?.mode !== "STUDENT") return null;
-  // shortcut: counts stop at 200 open assignments, raise `take` if a student ever gets near that.
   const open = await db.assignment.findMany({
     where: { userId: scope.userId, workspaceId: scope.workspaceId, doneAt: null },
     orderBy: { dueAt: "asc" },
@@ -194,7 +145,6 @@ function loadNotes(db: ContextDb, scope: Scope, limit: number): Promise<ContextN
 }
 
 async function loadWorkspace(db: ContextDb, scope: Scope, now: Date): Promise<WorkspaceSnapshot> {
-  // Same visibility rule as every task route: owned, assigned to you, or in a project in scope.
   const tasks = taskAccessWhere(scope);
   const [activeProjects, openTasks, overdueTasks, blockedTasks] = await Promise.all([
     db.project.count({ where: { ...scopeFilter(scope), status: "ACTIVE" } }),
@@ -207,12 +157,6 @@ async function loadWorkspace(db: ContextDb, scope: Scope, now: Date): Promise<Wo
   return { activeProjects, openTasks, overdueTasks, blockedTasks };
 }
 
-// ── Public API: build and render ────────────────────────────────────────
-
-/**
- * Gather everything the assistant should know right now. Never throws for a
- * failed section; the failed part is simply absent from the result.
- */
 export async function buildAiContext(input: BuildContextInput): Promise<AiContext> {
   const db: ContextDb = input.db ?? prisma;
   const now = input.now ?? new Date();
@@ -237,7 +181,6 @@ export async function buildAiContext(input: BuildContextInput): Promise<AiContex
   return { generatedAt: now, user, page: sanitizePage(input.page), workspace, study, notes };
 }
 
-/** Newest-first notes, de-duplicated, flattened, and kept inside the size budget. */
 function selectNoteLines(notes: ContextNote[]): string[] {
   const seen = new Set<string>();
   const lines: string[] = [];
@@ -260,7 +203,6 @@ function selectNoteLines(notes: ContextNote[]): string[] {
   return lines;
 }
 
-/** Turn a context object into the text block appended to a system prompt. */
 export function renderContextBlock(ctx: AiContext): string {
   const lines: string[] = [`Context generated at ${ctx.generatedAt.toISOString()}.`];
 
@@ -314,7 +256,6 @@ export function renderContextBlock(ctx: AiContext): string {
   return lines.join("\n");
 }
 
-/** Convenience for chat routes: base prompt plus a fresh context block. */
 export async function buildSystemPromptWithContext(
   basePrompt: string,
   input: BuildContextInput
@@ -323,9 +264,6 @@ export async function buildSystemPromptWithContext(
   return `${basePrompt}\n\n${renderContextBlock(ctx)}`;
 }
 
-// ── Public API: list and delete saved notes ─────────────────────────────
-
-/** Newest-first saved notes for the signed-in user, plus the total count. */
 export async function listNotes(
   scope: Scope,
   options: ListNotesOptions = {}
@@ -339,11 +277,6 @@ export async function listNotes(
   return { notes, total };
 }
 
-/**
- * Delete one note, but only if it belongs to `userId`. A note that does not
- * exist and a note owned by someone else look identical to the caller, so the
- * route cannot be used to probe other users' ids.
- */
 export async function deleteNote(
   userId: string,
   noteId: string,

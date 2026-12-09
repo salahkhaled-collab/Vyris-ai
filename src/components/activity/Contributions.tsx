@@ -1,7 +1,5 @@
 "use client";
 
-// "Who did what" in one project: counts of real actions (never time spent),
-// plus each person's open tasks. Shown on the Activity page when a project is picked.
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { ContribRow } from "@/lib/contributions";

@@ -33,11 +33,6 @@ function isExtraction(value: unknown): value is MeetingExtraction {
   return typeof v.summary === "string" && Array.isArray(v.decisions) && Array.isArray(v.actionItems);
 }
 
-/**
- * Paste meeting notes, get a summary, decisions and action items, review them,
- * then create the chosen ones as tasks in a project. Nothing is written until
- * the user clicks Create.
- */
 export function MeetingNotesPanel() {
   const [notes, setNotes] = useState("");
   const [extracting, setExtracting] = useState(false);

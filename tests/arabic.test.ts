@@ -1,4 +1,3 @@
-// Arabic: every AI writer answers in the source language; Arabic mail survives sending.
 import assert from "node:assert/strict";
 const results: string[] = []; let fails = 0;
 async function check(name: string, fn: () => Promise<void> | void) { try { await fn(); results.push("PASS " + name); } catch (e: any) { fails++; results.push("FAIL " + name + " :: " + e.message); } }

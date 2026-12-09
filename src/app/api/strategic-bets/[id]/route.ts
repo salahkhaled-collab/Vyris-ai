@@ -11,7 +11,6 @@ async function canAccessBet(userId: string, betId: string) {
   if (!bet) return { bet: null, allowed: false };
 
   const scope = await getScope(userId);
-  // Another workspace's record is reported as not found, not forbidden.
   if (bet.workspaceId !== scope.workspaceId) return { bet: null, allowed: false, scope };
   const allowed = canSeeRecord(bet, scope);
 

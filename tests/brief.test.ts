@@ -1,7 +1,6 @@
-// Morning brief: what leads, what's left out, the email text, and the loader.
 import assert from "node:assert/strict";
 import { pickFocus, buildBrief, briefEmail } from "@/lib/morning-brief";
-const now = new Date("2026-11-15T05:25:00Z"); // 07:25 Cairo
+const now = new Date("2026-11-15T05:25:00Z");
 const tz = "Africa/Cairo";
 const empty = { overdue: [], blocked: [], dueSoon: [], idleProjects: [], total: 0 };
 const item = (o: any) => ({ taskId: "t", projectId: "p", dueDate: null, ...o });
@@ -39,7 +38,7 @@ async function check(name: string, fn: () => Promise<void> | void) { try { await
     assert.deepEqual(f.map((x) => x.kind), ["blocked", "promise", "promise"]); assert.match(f[1].why, /You told Omar by 2026-11-13/); assert.equal(f[2].title, "Chase Sara: Confirm budget");
   });
   await check("due today is the stored day, also west of UTC", () => {
-    const ny = new Date("2026-11-14T15:00:00Z"); // 10:00 on the 14th in New York
+    const ny = new Date("2026-11-14T15:00:00Z");
     const f = pickFocus({ report: { ...empty, dueSoon: [item({ title: "Today", projectTitle: "P", dueDate: "2026-11-14T00:00:00.000Z" }), item({ title: "Tomorrow", projectTitle: "P", dueDate: "2026-11-15T00:00:00.000Z" })] }, meetings: null, unanswered: null, changes: [], goals: [], now: ny, timeZone: "America/New_York" });
     assert.deepEqual(f.map((x) => x.title), ['"Today" is due today']);
   });
@@ -71,7 +70,6 @@ async function check(name: string, fn: () => Promise<void> | void) { try { await
     assert.ok(!e.body.includes("better one"));
   });
 
-  // Loader: Google optional, user zone used, cron path sends the brief
   const { prisma } = require("@/lib/prisma");
   const D = (n: string, v: any) => Object.defineProperty(prisma, n, { value: v, configurable: true, writable: true });
   D("user", { findUnique: async () => ({ timeZone: "Africa/Cairo", email: "s@x.co" }), findMany: async () => [] });

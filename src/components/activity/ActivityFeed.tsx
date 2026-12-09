@@ -1,8 +1,5 @@
 "use client";
 
-// The activity feed (ADR 0003): used full-size on /activity and compact inside
-// an expanded project. Refreshes every 15 s while the tab is visible.
-
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -25,7 +22,6 @@ function feedUrl(projectId: string | undefined, limit: number, before?: string) 
   return `/api/feed?${q}`;
 }
 
-/** Newest first, no duplicates (a refresh overlaps what is already loaded). */
 function merge(a: FeedEvent[], b: FeedEvent[]): FeedEvent[] {
   const byId = new Map<string, FeedEvent>();
   for (const e of [...a, ...b]) if (!byId.has(e.id)) byId.set(e.id, e);
@@ -49,7 +45,6 @@ export function ActivityFeed({ projectId, limit = 30, compact = false }: { proje
     [projectId, limit]
   );
 
-  // First page, then a quiet refresh every 15 s while the tab is visible.
   useEffect(() => {
     let alive = true;
     setEvents([]);

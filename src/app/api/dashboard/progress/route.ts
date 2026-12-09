@@ -9,7 +9,7 @@ const DAY = 86400000;
 
 function weekStart(d: Date) {
   const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); // Monday
+  x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
   return x;
 }
 
@@ -18,7 +18,6 @@ export async function GET() {
   if (!session?.user?.id) {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
-  // Team-aware: include tasks I own, tasks assigned to me, and tasks in my team's projects.
   const where = taskAccessWhere(await getScope(session.user.id));
 
   const since = weekStart(new Date());

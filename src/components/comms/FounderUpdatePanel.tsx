@@ -14,7 +14,6 @@ interface Result {
   check: string[];
 }
 
-/** Weekly founder update: drafted from this week's real work. Sends nothing. */
 export function FounderUpdatePanel() {
   const [audience, setAudience] = useState<Audience>("investors");
   const [note, setNote] = useState("");

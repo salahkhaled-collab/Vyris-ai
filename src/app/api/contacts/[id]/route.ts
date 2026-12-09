@@ -21,7 +21,6 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 
   const contact = await prisma.contact.findUnique({ where: { id: params.id } });
-  // A contact in another workspace is treated as not found here.
   if (!contact || contact.workspaceId !== (await getScope(session.user.id)).workspaceId) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (contact.ownerId !== session.user.id) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -57,7 +56,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   }
 
   const contact = await prisma.contact.findUnique({ where: { id: params.id } });
-  // A contact in another workspace is treated as not found here.
   if (!contact || contact.workspaceId !== (await getScope(session.user.id)).workspaceId) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (contact.ownerId !== session.user.id) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });

@@ -7,8 +7,6 @@ import { cn } from "@/lib/utils";
 import { useUser } from "@/lib/user-context";
 import { Plus, Trash2, Mail, Phone, Building2, X, Users, Send, Clock, Link as LinkIcon, Check } from "lucide-react";
 
-// ── Personal contact types ──────────────────────────────────────────────────
-
 interface Contact {
   id: string;
   name: string;
@@ -33,8 +31,6 @@ const tagTone: Record<string, string> = {
 };
 
 const emptyForm = { name: "", email: "", phone: "", company: "", role: "", notes: "", tag: "" };
-
-// ── Team types ────────────────────────────────────────────────────────────
 
 interface TeamMember {
   id: string;
@@ -66,8 +62,6 @@ interface PendingInvite {
 }
 
 type Tab = "team" | "personal";
-
-// ── Page ──────────────────────────────────────────────────────────────────
 
 export default function ContactsPage() {
   const [tab, setTab] = useState<Tab>("team");
@@ -103,8 +97,6 @@ export default function ContactsPage() {
     </>
   );
 }
-
-// ── Team tab: real accepted members + real pending invites ────────────────
 
 function TeamTab() {
   const { workspaceType, setWorkspaceType } = useUser();
@@ -161,7 +153,7 @@ function TeamTab() {
       const data = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) throw new Error(data.message ?? "Couldn't remove them.");
       if (self) {
-        window.location.assign("/dashboard"); // reload so the whole app sees the personal workspace
+        window.location.assign("/dashboard");
         return;
       }
       setMembers((prev) => prev.filter((x) => x.id !== m.id));
@@ -222,7 +214,6 @@ function TeamTab() {
     }
   }
 
-  /** withEmail=false creates a link-only invite you share yourself. */
   async function sendInvite(withEmail = true) {
     if ((withEmail && !inviteEmail.trim()) || inviting) return;
     setInviting(true);
@@ -494,8 +485,6 @@ function TeamTab() {
     </div>
   );
 }
-
-// ── Personal tab: existing real Contacts feature, unchanged logic ─────────
 
 function PersonalTab() {
   const { workspaceType } = useUser();

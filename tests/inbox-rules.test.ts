@@ -1,4 +1,3 @@
-// Built-in inbox sorting: works with no AI at all; the AI only refines it.
 import assert from "node:assert/strict";
 let me: any = { id: "u1", email: "salah@vyris.studio", name: "Salah" };
 const naPath = require.resolve("next-auth");
@@ -62,7 +61,6 @@ const ctx = { mailbox: "salah@vyris.studio", contactEmails: new Set(["omar@atlas
     assert.equal(t({ fromEmail: "Omar <omar@atlasretail.co>", labels: ["IMPORTANT"], unread: false, snippet: "Notes from today." }).priority, "fyi");
   });
 
-  // Route: rules always answer; AI refines; AI failures never surface as errors.
   process.env.PYTHON_LLM_URL = "http://fake-llm.local/v1/chat/completions";
   const { prisma } = require("@/lib/prisma");
   const D = (n: string, v: any) => Object.defineProperty(prisma, n, { value: v, configurable: true, writable: true });

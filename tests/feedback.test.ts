@@ -1,4 +1,3 @@
-// In-app feedback: saved for the owner, emailed to the owner, owner-only list, safe CSV.
 import assert from "node:assert/strict";
 let me: any = { id: "u1", email: "mona@nile.studio", name: "Mona" };
 process.env.ADMIN_EMAILS = "owner@vyris.app, second@vyris.app";

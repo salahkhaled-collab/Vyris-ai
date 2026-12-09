@@ -1,4 +1,3 @@
-// First five minutes: one Google screen, safe return paths, "send the brief now", and the first-week funnel.
 import assert from "node:assert/strict";
 let me: any = { id: "u1", email: "u1@x.co" };
 const naPath = require.resolve("next-auth");
@@ -32,7 +31,6 @@ const D = (s: string) => new Date(s);
   });
   delete (globalThis as any).window;
 
-  // POST /api/brief/send
   const serverPath = require.resolve("@/lib/morning-brief-server");
   const enginePath = require.resolve("@/lib/automation/engine");
   let sent: any[] = []; let outcome: any = { status: "SUCCESS", detail: "Sent from your Gmail." }; let loadFails = false;
@@ -74,11 +72,11 @@ const D = (s: string) => new Date(s);
     { id: "a", createdAt: D("2026-11-01T10:00:00Z"), activated: true, gmail: true, brief: true },
     { id: "b", createdAt: D("2026-11-05T10:00:00Z"), activated: true, gmail: true, brief: false },
     { id: "c", createdAt: D("2026-11-10T10:00:00Z"), activated: false },
-    { id: "d", createdAt: D("2026-11-18T10:00:00Z"), activated: true, gmail: true, brief: true }, // < 7 days ago
+    { id: "d", createdAt: D("2026-11-18T10:00:00Z"), activated: true, gmail: true, brief: true },
   ];
   const activeDays = new Map([
-    ["a", new Set(["2026-11-01", "2026-11-09"])], // back on day 8
-    ["b", new Set(["2026-11-05", "2026-11-11"])], // day 6 only: not "after a week"
+    ["a", new Set(["2026-11-01", "2026-11-09"])],
+    ["b", new Set(["2026-11-05", "2026-11-11"])],
     ["d", new Set(["2026-11-18", "2026-11-19"])],
   ]);
   const m = M.computeMetrics({ now, users, activeDays, waitlist: [] });

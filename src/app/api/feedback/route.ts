@@ -9,11 +9,6 @@ import { consume, HOUR } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-/**
- * POST /api/feedback { message?, mood?, page? }: saves feedback for the
- * founder and emails the owner (ADMIN_EMAILS) a copy. The email is best-effort:
- * the feedback is saved even if it can't be sent.
- */
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

@@ -29,7 +29,6 @@ const input =
   "bg-panel-2 border border-line rounded-lg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass";
 const OPEN_GROUPS: DueGroup[] = ["overdue", "today", "week", "later"];
 
-/** Today at 23:59 as a datetime-local value. */
 function tonight(): string {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, "0");
@@ -116,7 +115,6 @@ export default function StudyPage() {
     try {
       await send(`/api/courses/${id}`, "DELETE");
       setCourses((prev) => prev.filter((c) => c.id !== id));
-      // The API keeps the assignments; they just lose their course.
       setAssignments((prev) => prev.map((a) => (a.courseId === id ? { ...a, courseId: null, course: null } : a)));
       if (filter === id) setFilter("all");
     } catch (e) {
@@ -155,7 +153,6 @@ export default function StudyPage() {
       const updated: StudyAssignment = await send(`/api/assignments/${a.id}`, "PATCH", { done });
       setAssignments((prev) => prev.map((x) => (x.id === a.id ? updated : x)));
     } catch (e) {
-      // Undo only this item, so other changes made meanwhile stay.
       setAssignments((prev) => prev.map((x) => (x.id === a.id ? a : x)));
       setError(errText(e));
     }
@@ -169,7 +166,6 @@ export default function StudyPage() {
     try {
       await send(`/api/assignments/${id}`, "DELETE");
     } catch (e) {
-      // Put back only this item.
       if (removed) setAssignments((prev) => (prev.some((a) => a.id === id) ? prev : [...prev, removed]));
       setError(errText(e));
     }
@@ -279,7 +275,6 @@ export default function StudyPage() {
 
         {!loading && (
           <div className="grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start">
-            {/* Courses */}
             <Panel className="overflow-hidden">
               <div className="px-5 py-4 border-b border-line">
                 <h2 className="font-display text-lg">Courses</h2>
@@ -396,7 +391,6 @@ export default function StudyPage() {
               </div>
             </Panel>
 
-            {/* Assignments */}
             <div className="space-y-4">
               <Panel className="p-5 space-y-3">
                 <h2 className="font-display text-lg">Add an assignment</h2>

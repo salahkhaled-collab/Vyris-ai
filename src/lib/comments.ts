@@ -1,7 +1,3 @@
-// lib/comments.ts
-//
-// Pure checks for comments (ADR 0003), so bad input is a 400, never a crash.
-
 export const COMMENT_MAX = 4000;
 export const MAX_MENTIONS = 20;
 export const COMMENT_TARGETS = ["TASK", "PROJECT", "DOC"] as const;
@@ -9,7 +5,6 @@ export type CommentTargetKind = (typeof COMMENT_TARGETS)[number];
 
 type Err = { error: string; message: string };
 
-/** What the API returns for each comment. */
 export const commentSelect = {
   id: true,
   body: true,
@@ -23,7 +18,6 @@ export function isCommentTarget(v: unknown): v is CommentTargetKind {
   return COMMENT_TARGETS.includes(v as CommentTargetKind);
 }
 
-/** Trimmed body of 1..COMMENT_MAX characters. */
 export function parseCommentBody(v: unknown): string | Err {
   const body = typeof v === "string" ? v.trim() : "";
   if (!body) return { error: "missing_body", message: "Write something first." };
@@ -46,7 +40,6 @@ export function parseCommentCreate(
   return { targetKind: o.targetKind, targetId: o.targetId, body, mentions: mentions.slice(0, MAX_MENTIONS) };
 }
 
-/** Keep only mentioned ids that are members of the active workspace, in the order given. */
 export function filterMentions(mentions: string[], memberIds: Iterable<string>): string[] {
   const ok = new Set(memberIds);
   return mentions.filter((id) => ok.has(id));

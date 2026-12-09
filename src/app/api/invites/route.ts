@@ -21,11 +21,9 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  // Invites are for the active workspace, and only its admins may manage them.
   const ws = await getActiveWorkspace(session.user.id);
   const user = { teamId: ws.teamId, accessLevel: levelForRole(ws.role) };
 
-  // Pending invites carry live join links: only team admins may see them.
   if (!user?.teamId || user.accessLevel !== "ADMIN") {
     return NextResponse.json({ invites: [] });
   }
@@ -74,7 +72,6 @@ export async function POST(req: NextRequest) {
   try {
     body = await req.json();
   } catch {
-    // empty body is fine — link-only invite
   }
 
   if (body.role !== undefined && body.role !== null && !VALID_ROLES.includes(body.role)) {
@@ -108,7 +105,6 @@ export async function POST(req: NextRequest) {
     data: {
       teamId: user.teamId,
       invitedBy: session.user.id,
-      // Unguessable join token (the column default is a cuid, which is not).
       token: randomBytes(32).toString("base64url"),
       email: inviteEmail || null,
       role: (body.role as "CEO" | "FOUNDER" | "EXECUTIVE" | "MANAGER" | "OTHER" | undefined) ?? null,

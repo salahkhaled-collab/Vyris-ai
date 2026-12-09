@@ -24,7 +24,6 @@ const SELECT = {
   createdAt: true,
 } as const;
 
-/** GET /api/commitments: open promises (late first) and the last 10 closed. Only the user's own. */
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -58,7 +57,6 @@ export async function GET() {
   );
 }
 
-/** POST /api/commitments { text, direction, counterpart?, dueDate?, source?, sourceRef? } */
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -80,7 +78,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Tracking the same promise from the same thread twice does nothing.
   if (sourceRef) {
     const existing = await prisma.commitment.findFirst({
       where: { ...ownedFilter(scope), sourceRef, text: v.value.text, direction: v.value.direction },

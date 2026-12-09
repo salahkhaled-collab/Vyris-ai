@@ -1,15 +1,11 @@
 "use client";
 
-// 3D view of one project's work (ADR 0002, phase 1). Loaded with next/dynamic
-// (no SSR) so three.js ships only to this page. Cards are real tasks, files and docs;
-// this component only draws them and reports clicks and moves.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Html, Line, MapControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { columnHeaders } from "@/lib/spaces/layout";
 
-// App colours: ink (floor), panel (cards), ink-text, brass (selection), signal.
 const FLOOR = "#f5f2ed";
 const CARD = "#ffffff";
 const SELECT = "#6e2f3a";
@@ -28,7 +24,6 @@ export interface CanvasCard {
 
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-/** A connection line between two cards (by key). */
 export interface CanvasLink {
   id: string;
   a: string;
@@ -90,7 +85,6 @@ function Card({
       >
         <meshStandardMaterial color={CARD} emissive={selected ? SELECT : "#000000"} emissiveIntensity={selected ? 0.12 : 0} />
       </RoundedBox>
-      {/* Status strip on the card's left edge. */}
       <mesh position={[-CARD_W / 2 + 0.06, 0.11, 0]}>
         <boxGeometry args={[0.07, 0.02, CARD_D - 0.16]} />
         <meshStandardMaterial color={card.color} />
@@ -113,7 +107,6 @@ function Card({
   );
 }
 
-/** Moves the camera target smoothly to the focused card. */
 function FocusRig({ controls, focus }: { controls: React.MutableRefObject<any>; focus: [number, number] | null }) {
   const goal = useRef<THREE.Vector3 | null>(null);
   useEffect(() => {
@@ -154,7 +147,6 @@ export default function SpaceCanvas({
   const [dragging, setDragging] = useState(false);
   const headers = useMemo(() => columnHeaders(hasFiles, hasDocs), [hasFiles, hasDocs]);
   const byKey = useMemo(() => new Map(cards.map((c) => [c.key, c])), [cards]);
-  // Frame every card on first load: centre on them and back off far enough to fit the widest row.
   const view = useMemo(() => {
     const xs = cards.map((c) => c.x);
     const zs = cards.map((c) => c.y);
@@ -167,7 +159,6 @@ export default function SpaceCanvas({
   }, []);
 
   return (
-    // flat: no tone mapping, so the app's colours render as they are (off-white, not grey).
     <Canvas flat shadows dpr={[1, 2]} camera={{ position: view.camera, fov: 42 }} onPointerMissed={() => onSelect(null)}>
       <color attach="background" args={[FLOOR]} />
       <ambientLight intensity={2.6} />
@@ -182,7 +173,6 @@ export default function SpaceCanvas({
         shadow-camera-top={40}
         shadow-camera-bottom={-40}
       />
-      {/* Floor: unlit so it is exactly the app's off-white; a second plane only catches soft shadows. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[200, 200]} />
         <meshBasicMaterial color={FLOOR} />
@@ -196,7 +186,6 @@ export default function SpaceCanvas({
           <div className="text-[12px] uppercase tracking-[0.14em] text-muted whitespace-nowrap select-none">{h.label}</div>
         </Html>
       ))}
-      {/* Connections: drawn just above the floor, under the cards. */}
       {links.map((l) => {
         const a = byKey.get(l.a);
         const b = byKey.get(l.b);

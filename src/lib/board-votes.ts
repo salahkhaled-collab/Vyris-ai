@@ -1,9 +1,3 @@
-// src/lib/board-votes.ts
-//
-// Dot voting on whiteboards: a small "● N" text badge grouped with the voted
-// shape, so it moves with it. Pure helpers; the editor turns new badge
-// skeletons into elements.
-
 export type VEl = {
   id: string;
   type: string;
@@ -26,22 +20,16 @@ export const isBadge = (e: VEl) => e.customData?.vyris === "votes";
 export const votable = (e: VEl) => !e.isDeleted && !isBadge(e) && VOTABLE.has(e.type);
 export const voteText = (n: number) => `● ${n}`;
 
-/** A changed copy Excalidraw will accept as newer. */
 export function bump<T extends VEl>(e: T, patch: Partial<VEl>): T {
   return { ...e, ...patch, version: e.version + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() } as T;
 }
 
-/** Live vote count per voted shape id. */
 export function voteCounts(els: readonly VEl[]): Map<string, number> {
   const m = new Map<string, number>();
   for (const e of els) if (!e.isDeleted && isBadge(e)) m.set(String(e.customData?.for), Number(e.customData?.count) || 0);
   return m;
 }
 
-/**
- * One vote on each selected shape. Returns the full element list with existing
- * badges and newly grouped shapes updated, plus skeletons for badges to create.
- */
 export function addVotes(els: readonly VEl[], selected: Record<string, boolean>) {
   const out = [...els];
   const create: Record<string, unknown>[] = [];
@@ -71,7 +59,6 @@ export function addVotes(els: readonly VEl[], selected: Record<string, boolean>)
   return { elements: out, create };
 }
 
-/** Remove every vote badge (marked deleted so undo still works). */
 export function clearVotes(els: readonly VEl[]): VEl[] {
   return els.map((e) => (!e.isDeleted && isBadge(e) ? bump(e, { isDeleted: true }) : e));
 }

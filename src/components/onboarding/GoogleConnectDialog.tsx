@@ -7,11 +7,6 @@ import { connectGoogle } from "@/lib/google-connect";
 import type { GoogleFeature } from "@/lib/google-scopes";
 import { track } from "@/lib/analytics";
 
-/**
- * Shown before sending someone to Google. While Vyris is in Google's review,
- * Google shows a "Google hasn't verified this app" screen; most people quit
- * there unless they were told what it is and how to get past it.
- */
 export function GoogleConnectDialog({
   open,
   onClose,

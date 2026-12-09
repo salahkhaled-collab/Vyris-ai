@@ -15,7 +15,6 @@ interface SavedEmail {
   source?: "gmail" | "outlook";
 }
 
-/** Open the saved email in the service it came from. */
 function savedEmailUrl(e: SavedEmail): string {
   if (e.source === "outlook") {
     return `https://outlook.office.com/mail/deeplink/read/${encodeURIComponent(e.messageId)}`;
@@ -23,7 +22,6 @@ function savedEmailUrl(e: SavedEmail): string {
   return `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(e.threadId)}`;
 }
 
-/** Emails saved to a project from the Inbox. Loads when the project is expanded. */
 export function ProjectEmails({
   projectId,
   myId,

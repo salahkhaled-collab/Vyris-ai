@@ -8,8 +8,6 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-// ── NextAuth required models ───────────────────────────────────
-
 model Account {
   id                       String  @id @default(cuid())
   userId                   String
@@ -50,8 +48,6 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-// ── Vyris domain models ─────────────────────────────────────────
-
 enum Role {
   CEO
   FOUNDER
@@ -65,7 +61,6 @@ enum AccessLevel {
   MEMBER
 }
 
-/// Which product experience a workspace uses (ADR 0001).
 enum WorkspaceMode {
   WORK
   STUDENT
@@ -77,15 +72,10 @@ enum WorkspaceRole {
   MEMBER
 }
 
-/// One set of data and members, in Work or Student mode. Every workspace has
-/// exactly one Team, which stays the "shared with these people" group, so the
-/// existing teamId columns keep their meaning (ADR 0001).
 model Workspace {
   id        String        @id @default(cuid())
   name      String
   mode      WorkspaceMode @default(WORK)
-  /// True for a shared team workspace, false for a personal one. A personal
-  /// workspace behaves exactly like a solo account did before (no team scope).
   isTeam    Boolean       @default(false)
   teamId    String        @unique
   team      Team          @relation(fields: [teamId], references: [id])
@@ -151,20 +141,17 @@ model User {
   email             String?             @unique
   emailVerified     DateTime?
   image             String?
-  password          String? //new
+  password          String?
 
   role              Role?
   accessLevel       AccessLevel    @default(MEMBER)
   dashboardLayout   String[]       @default([])
   workspaceType     WorkspaceType?
-  /// IANA zone from the user's browser, e.g. "Africa/Cairo". Decides which
-  /// calendar day the daily numbers belong to.
   timeZone          String?
-  /// Hour (0-23, in timeZone) the morning notification goes out. Null = 7.
   pushHour          Int?
   onboarded         Boolean        @default(false)
-  /// Sign-up answers (see src/lib/onboarding.ts). Null for accounts made before them.
   onboardingAnswers Json?
+  botsSeededAt      DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -172,12 +159,9 @@ model User {
   accounts Account[]
   sessions Session[]
 
-  /// During Milestone 1, teamId and accessLevel are a cache of the ACTIVE
-  /// workspace (its team, and the user's role there). See ADR 0001.
   teamId String?
   team   Team?   @relation(fields: [teamId], references: [id])
 
-  /// The workspace the app opens in.
   activeWorkspaceId    String?
   activeWorkspace      Workspace?        @relation("ActiveWorkspace", fields: [activeWorkspaceId], references: [id])
   workspaceMemberships WorkspaceMember[]
@@ -223,7 +207,7 @@ model Team {
 model TeamMessage {
   id        String   @id @default(cuid())
   content   String   @db.Text
-  channel   String   @default("message") // "message" | "email"
+  channel   String   @default("message")
   createdAt DateTime @default(now())
 
   teamId String
@@ -294,8 +278,6 @@ model Project {
   activityEvents ActivityEvent[]
   docs           Doc[]
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -304,8 +286,6 @@ model Project {
   @@index([workspaceId])
 }
 
-/// A Gmail thread the user saved to a project. Only metadata (subject, sender,
-/// snippet) is kept; the body stays in Gmail. Visible to anyone who can see the project.
 model ProjectEmail {
   id         String   @id @default(cuid())
   projectId  String
@@ -350,8 +330,6 @@ model Decision {
 
   options DecisionOption[]
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -390,8 +368,6 @@ model Objective {
   keyResults KeyResult[]
   tasks      Task[]
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -437,8 +413,6 @@ model StrategicBet {
 
   tasks Task[]
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -476,8 +450,6 @@ model Risk {
   teamId String?
   team   Team?   @relation(fields: [teamId], references: [id])
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -506,8 +478,6 @@ model AutomationRule {
 
   runs AutomationRun[]
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -522,8 +492,6 @@ enum AutomationRunStatus {
   SKIPPED
 }
 
-/// One execution of a rule. dedupeKey stops a rule firing twice for the same
-/// thing (e.g. "overdue" for the same task every day).
 model AutomationRun {
   id        String              @id @default(cuid())
   ruleId    String
@@ -552,33 +520,23 @@ model Task {
   ownerId String
   owner   User   @relation("TaskOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
-  // Who is responsible for doing the task. Null means "the owner" — a solo
-  // user never sets this, so existing rows and solo workflows are unchanged.
   assigneeId String?
   assignee   User?   @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
 
-  // Only meaningful while status is BLOCKED; cleared when the task is unblocked.
   blockedReason String? @db.Text
 
-  /// When the task was last marked DONE; cleared if it is reopened. Null for
-  /// tasks finished before this column existed (their finish time is unknown).
   completedAt DateTime?
 
-  // Drift Signals: a task optionally points at ONE of these two —
-  // enforced in the API layer, not the DB (Prisma has no native XOR constraint).
   objectiveId String?
   objective   Objective? @relation(fields: [objectiveId], references: [id], onDelete: SetNull)
 
   strategicBetId String?
   strategicBet   StrategicBet? @relation(fields: [strategicBetId], references: [id], onDelete: SetNull)
 
-  /// ADR 0003. Existing tasks get MEDIUM.
   priority   TaskPriority     @default(MEDIUM)
-  /// A subtask points at its parent task in the same project; deleting the parent deletes its subtasks.
   parentId   String?
   parent     Task?            @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
   subtasks   Task[]           @relation("Subtasks")
-  /// "This task waits on those tasks" (same project only, enforced in the API).
   dependsOn  TaskDependency[] @relation("TaskWaits")
   blockingOf TaskDependency[] @relation("TaskBlocks")
 
@@ -609,8 +567,6 @@ model Contact {
   teamId String?
   team   Team?   @relation(fields: [teamId], references: [id])
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -637,8 +593,6 @@ model Document {
   teamId String?
   team   Team?   @relation(fields: [teamId], references: [id])
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -659,8 +613,6 @@ model AiConversation {
 
   messages AiMessage[]
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -672,7 +624,6 @@ model AiMessage {
   id        String   @id @default(cuid())
   role      String
   content   String   @db.Text
-  /// Changes the assistant proposed in this reply (shown again after a reload).
   actions   Json?
   createdAt DateTime @default(now())
 
@@ -689,8 +640,6 @@ model Memory {
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -698,34 +647,27 @@ model Memory {
   @@index([workspaceId])
 }
 
-/// Someone who asked for early access on /waitlist. Not a user account.
 model WaitlistEntry {
   id        String   @id @default(cuid())
   email     String   @unique
   name      String?
   company   String?
-  /// Where they came from (utm_source or ref), if the link carried one.
   source    String?
   createdAt DateTime @default(now())
 
   @@index([createdAt])
 }
 
-/// Fixed-window counters for abuse limits (login attempts, invites, signups).
-/// Keys look like "login:<email>" or "invite:<userId>". Safe to empty at any time.
 model RateLimit {
   key         String   @id
   count       Int      @default(0)
   windowStart DateTime
 }
 
-/// One row per user per day: the numbers behind "unusual changes".
-/// Written by the daily cron and when risk signals are loaded.
 model WorkspaceSnapshot {
   id           String   @id @default(cuid())
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  /// "YYYY-MM-DD" (UTC)
   day          String
   openTasks    Int
   overdue      Int
@@ -738,8 +680,8 @@ model WorkspaceSnapshot {
 }
 
 enum CommitmentDirection {
-  MINE // the user promised it to someone
-  THEIRS // someone promised it to the user
+  MINE
+  THEIRS
 }
 
 enum CommitmentStatus {
@@ -748,10 +690,6 @@ enum CommitmentStatus {
   DROPPED
 }
 
-/// Vyris Bots: a named assistant with its own instructions and the tool areas it
-/// may use (tool-select group names). It runs as the person using it, with their
-/// access and the usual Approve step; a bot never adds permissions. Shared bots are
-/// visible to everyone in the workspace; only the owner can edit them.
 model Bot {
   id           String    @id @default(cuid())
   workspaceId  String
@@ -763,15 +701,13 @@ model Bot {
   instructions String
   areas        String[]
   shared       Boolean   @default(false)
-  /// Built-in template it was made from (null for a custom bot).
   template     String?
-  /// Schedule (phase 2): "DAILY" or "WEEKLY", or null for chat only. Hour and day are
-  /// in the owner's time zone (day 0 = Sunday). The task is what it does on each run.
   scheduleKind String?
   scheduleHour Int?
   scheduleDay  Int?
   scheduleTask String?
   lastRunAt    DateTime?
+  paused       Boolean   @default(false)
   runs         BotRun[]
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -780,20 +716,15 @@ model Bot {
   @@index([ownerId])
 }
 
-/// One scheduled (or "run now") bot run: its reply and the changes it proposed.
-/// Proposals wait here until the owner approves or dismisses each one.
 model BotRun {
   id          String   @id @default(cuid())
   botId       String
   bot         Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
   workspaceId String
   userId      String
-  /// SUCCESS, FAILED or SKIPPED.
   status      String
   reply       String
-  /// PendingAction[] proposed by the run.
   actions     Json     @default("[]")
-  /// actionId -> "done" | "dismissed", so a proposal is handled once.
   handled     Json     @default("{}")
   createdAt   DateTime @default(now())
 
@@ -801,30 +732,21 @@ model BotRun {
   @@index([userId, createdAt])
 }
 
-/// A promise made in an email, a meeting or by hand: "I'll send the proposal
-/// Thursday" (MINE) or "Omar will confirm the budget" (THEIRS). Personal to
-/// the user who tracks it.
 model Commitment {
   id          String              @id @default(cuid())
   ownerId     String
   owner       User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   text        String              @db.Text
-  /// Who it's owed to (MINE) or who owes it (THEIRS): a name or email.
   counterpart String?
   direction   CommitmentDirection
-  /// Calendar date the promise is due, stored at midnight UTC.
   dueDate     DateTime?
   status      CommitmentStatus    @default(OPEN)
-  /// "email", "manual" or "assistant".
   source      String              @default("manual")
-  /// Gmail thread id when it came from an email.
   sourceRef   String?
   doneAt      DateTime?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
 
-  /// Workspace this record lives in (ADR 0001). Nullable until the backfill
-  /// is verified; always set from the server-side scope, never the request.
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id])
 
@@ -832,13 +754,10 @@ model Commitment {
   @@index([workspaceId])
 }
 
-/// One row per user per day they opened the app, for active-user and
-/// retention numbers. Holds no content, only that the day had a visit.
 model UserActivityDay {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  /// "YYYY-MM-DD", UTC.
   day       String
   createdAt DateTime @default(now())
 
@@ -846,25 +765,18 @@ model UserActivityDay {
   @@index([day])
 }
 
-/// What users tell the founder from the in-app "Send feedback" button.
 model Feedback {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   message   String   @db.Text
-  /// "bad", "ok" or "great": how useful Vyris feels right now.
   mood      String?
-  /// The page they were on, e.g. "/inbox".
   page      String?
   createdAt DateTime @default(now())
 
   @@index([createdAt])
 }
 
-/// A browser or phone that asked for Vyris notifications (Web Push). The
-/// endpoint is the push service URL for that one device; p256dh and auth are
-/// its public encryption keys (not secrets of ours). Removed when the push
-/// service says the device is gone (404/410).
 model PushSubscription {
   id         String    @id @default(cuid())
   userId     String
@@ -872,7 +784,6 @@ model PushSubscription {
   endpoint   String    @unique @db.Text
   p256dh     String
   auth       String
-  /// e.g. "Chrome on Android", for the settings list.
   device     String?
   createdAt  DateTime  @default(now())
   lastSentAt DateTime?
@@ -880,8 +791,6 @@ model PushSubscription {
   @@index([userId])
 }
 
-/// Student Mode: a course the user takes. Private to its owner, inside one
-/// workspace (always set from the server-side scope, never the request).
 model Course {
   id          String       @id @default(cuid())
   userId      String
@@ -889,7 +798,6 @@ model Course {
   workspaceId String
   workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   name        String
-  /// Optional short code, e.g. "CS 101".
   code        String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -898,14 +806,12 @@ model Course {
   @@index([userId, workspaceId])
 }
 
-/// Student Mode: something due. Same privacy as Course.
 model Assignment {
   id          String    @id @default(cuid())
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  /// Deleting a course keeps its assignments, just without a course.
   courseId    String?
   course      Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
   title       String
@@ -925,9 +831,6 @@ enum SpaceItemKind {
   DOC
 }
 
-/// Where a project's task or file card sits in its 3D space (ADR 0002). The
-/// card itself is the real Task/Document; this row only stores its position.
-/// Shared by everyone who can see the project.
 model SpaceItem {
   id          String        @id @default(cuid())
   workspaceId String
@@ -935,7 +838,6 @@ model SpaceItem {
   projectId   String
   project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   kind        SpaceItemKind
-  /// The Task or Document id (no foreign key: two possible tables).
   refId       String
   x           Float
   y           Float
@@ -946,9 +848,6 @@ model SpaceItem {
   @@index([workspaceId])
 }
 
-/// ADR 0002 phase 2: a connection line between two cards in a project space.
-/// Ends are card keys ("TASK:<id>", "FILE:<id>", "DOC:<id>"), stored in sorted order
-/// (a line has no direction). Shown only when the viewer can see both ends.
 model SpaceLink {
   id          String    @id @default(cuid())
   workspaceId String
@@ -971,7 +870,6 @@ enum TaskPriority {
   URGENT
 }
 
-/// ADR 0003: task waits on another task of the same project.
 model TaskDependency {
   taskId      String
   task        Task     @relation("TaskWaits", fields: [taskId], references: [id], onDelete: Cascade)
@@ -989,13 +887,10 @@ enum CommentTarget {
   DOC
 }
 
-/// ADR 0003: one comment system for tasks and projects (documents later).
-/// Visible to whoever can see the target. No foreign key on targetId: two tables.
 model Comment {
   id          String        @id @default(cuid())
   workspaceId String
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  /// Null for comments on a private doc that is not in a project.
   projectId   String?
   project     Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   targetKind  CommentTarget
@@ -1003,7 +898,6 @@ model Comment {
   authorId    String
   author      User          @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   body        String        @db.Text
-  /// User ids mentioned with @, checked to be workspace members.
   mentions    String[]      @default([])
   createdAt   DateTime      @default(now())
   editedAt    DateTime?
@@ -1012,22 +906,17 @@ model Comment {
   @@index([projectId])
 }
 
-/// ADR 0003: meaningful changes for the activity feed (never views or keystrokes).
 model ActivityEvent {
   id          String    @id @default(cuid())
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  /// Null for things outside a project; those are shown only to the actor.
   projectId   String?
   project     Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   actorId     String
   actor       User      @relation("ActivityActor", fields: [actorId], references: [id], onDelete: Cascade)
-  /// created | completed | reopened | assigned | commented | shared | uploaded | status
   verb        String
-  /// TASK | PROJECT | FILE | COMMENT
   targetKind  String
   targetId    String
-  /// Short human text, e.g. the task title, kept so the feed survives deletes.
   summary     String
   createdAt   DateTime  @default(now())
 
@@ -1038,7 +927,6 @@ model ActivityEvent {
 enum DocKind {
   DOC
   NOTE
-  /// Whiteboard (Excalidraw scene in content: { type: "board", elements }).
   BOARD
 }
 
@@ -1047,8 +935,6 @@ enum DocVisibility {
   PROJECT
 }
 
-/// ADR 0003 increment 2: a rich-text document or note (Tiptap JSON). PRIVATE:
-/// only the owner. PROJECT: everyone who can see the project can read and edit.
 model Doc {
   id          String        @id @default(cuid())
   workspaceId String
@@ -1059,12 +945,9 @@ model Doc {
   owner       User          @relation("DocOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   kind        DocKind       @default(DOC)
   title       String
-  /// Tiptap/ProseMirror JSON.
   content     Json
-  /// Plain text of content, for search, previews and the AI.
   text        String        @default("") @db.Text
   visibility  DocVisibility @default(PRIVATE)
-  /// Yjs state for live co-editing (increment 3). Null until the doc is first opened in a live session; content stays the readable copy.
   ydoc        Bytes?
   updatedById String?
   createdAt   DateTime      @default(now())
@@ -1076,7 +959,6 @@ model Doc {
   @@index([ownerId])
 }
 
-/// Saved snapshots of a Doc (at most one per author per 10 minutes, plus restores).
 model DocVersion {
   id        String   @id @default(cuid())
   docId     String

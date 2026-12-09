@@ -1,9 +1,3 @@
-// src/lib/contributions.ts
-//
-// "Who did what" for a project (ADR 0002 phase 6): counts of real actions from
-// the activity log, plus each person's open responsibilities (tasks assigned to
-// them). Never time spent or keystrokes. Pure, so the API and tests share it.
-
 export type ContribEvent = { actorId: string | null; actorName: string | null; verb: string; targetKind: string };
 export type ContribTask = { personId: string; personName: string | null; status: string; dueDate: Date | null };
 
@@ -18,7 +12,6 @@ export interface ContribRow {
   files: number;
   openTasks: number;
   overdue: number;
-  /** All counted actions (not open tasks), used for sorting. */
   total: number;
 }
 
@@ -36,12 +29,10 @@ const blank = (id: string, name: string | null): ContribRow => ({
   total: 0,
 });
 
-/** Which counter an activity event adds to (null = not counted, e.g. status changes or deletes). */
 export function contributionOf(e: Pick<ContribEvent, "verb" | "targetKind">): keyof ContribRow | null {
   if (e.verb === "completed" && e.targetKind === "TASK") return "tasksDone";
   if (e.verb === "created" && e.targetKind === "TASK") return "tasksCreated";
   if (e.verb === "created" && e.targetKind === "DOC") return "docsCreated";
-  // Doc edits are logged at most once per author per 10 minutes, so this counts work sessions, not keystrokes.
   if (e.verb === "edited" && e.targetKind === "DOC") return "docEdits";
   if (e.verb === "commented") return "comments";
   if (e.verb === "uploaded" && e.targetKind === "FILE") return "files";
@@ -71,7 +62,6 @@ export function summarizeContributions(events: ContribEvent[], tasks: ContribTas
   return [...rows.values()].sort((a, b) => b.total - a.total || b.openTasks - a.openTasks || a.name.localeCompare(b.name));
 }
 
-/** "7" | "30" | "all" -> the start date (null = all time). Anything else means 30 days. */
 export function contributionSince(range: string | null, now: Date = new Date()): { range: "7" | "30" | "all"; since: Date | null } {
   if (range === "all") return { range: "all", since: null };
   const days = range === "7" ? 7 : 30;

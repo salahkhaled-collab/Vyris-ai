@@ -1,9 +1,3 @@
-// src/lib/attention-server.ts
-//
-// Loads one user's tasks and projects and builds the attention report
-// (lib/attention). Shared by the AI's get_attention tool and the automation
-// daily digest, so both always agree. Server-only.
-
 import { prisma } from "@/lib/prisma";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
 import { taskAccessWhere } from "@/lib/task-access";

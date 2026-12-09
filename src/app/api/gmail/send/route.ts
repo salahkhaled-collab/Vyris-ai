@@ -38,7 +38,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid_recipient", message: "That email address doesn't look right." }, { status: 400 });
   }
 
-  // Header values are sanitised inside buildRawMessage (no line breaks can reach the headers).
   const raw = buildRawMessage({
     to: recipient,
     subject,
@@ -56,7 +55,6 @@ export async function POST(req: NextRequest) {
           Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json",
         },
-        // threadId keeps a reply in the same Gmail conversation.
         body: JSON.stringify(thread ? { raw, threadId: thread } : { raw }),
       }
     );

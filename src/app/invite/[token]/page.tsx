@@ -29,7 +29,6 @@ export default function InvitePage() {
       }
       setTeamName(data.teamName);
       setState("success");
-      // Full load: the sidebar and every page must pick up the newly opened team.
       setTimeout(() => window.location.assign("/dashboard"), 1500);
     } catch {
       setState("error");
@@ -38,7 +37,6 @@ export default function InvitePage() {
   }
 
   useEffect(() => {
-    // Auto-accept once signed in, so the flow is one click from the email.
     if (status === "authenticated" && state === "idle") {
       accept();
     }

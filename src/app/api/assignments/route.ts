@@ -6,7 +6,6 @@ import { assignmentSelect, ownWhere, ownsCourse, studyScope } from "@/lib/study-
 const MAX_LIST = 500;
 const MAX_ASSIGNMENTS = 2000;
 
-/** Open assignments, plus ones finished in the last 30 days. */
 export async function GET() {
   const scope = await studyScope();
   if (scope instanceof NextResponse) return scope;

@@ -1,7 +1,5 @@
 "use client";
 
-// Uploaded files (the original /documents page, moved here unchanged when
-// rich-text docs got their own tab).
 import { useEffect, useRef, useState } from "react";
 import { Panel } from "@/components/ui/Panel";
 import { useUser } from "@/lib/user-context";

@@ -12,12 +12,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-/** One front door: sign up or log in. Signed-in users go straight to the app. */
 export default async function Home() {
   const session = await getServerSession(authOptions);
   if (session?.user?.id) {
-    // Read from the database: the session token keeps the value from sign-in,
-    // so it can still say "not onboarded" after onboarding is finished.
     const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { onboarded: true } });
     redirect(user?.onboarded ? "/dashboard" : "/onboarding");
   }

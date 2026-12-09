@@ -1,9 +1,3 @@
-// src/lib/gmail.ts
-//
-// Shared Gmail helpers for every route that talks to the Gmail API: header and
-// body parsing, inbox listing, thread loading, and building outgoing messages.
-// Server-only. Callers pass a Google access token from getGoogleAccessToken.
-
 import { MAX_DAYS_WAITING, MIN_DAYS_WAITING, pickUnanswered, type ThreadLastMessage, type Unanswered } from "@/lib/unanswered";
 
 export const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -30,9 +24,7 @@ export interface InboxMessage {
   snippet: string;
   unread: boolean;
   timestamp: string;
-  /** Gmail's own labels (CATEGORY_PROMOTIONS, IMPORTANT, ...): signals for built-in sorting. */
   labels: string[];
-  /** Sent to a mailing list (List-Unsubscribe or Precedence: bulk/list). */
   bulk: boolean;
 }
 
@@ -40,7 +32,6 @@ export interface ThreadMessage {
   id: string;
   from: string;
   date: string;
-  /** RFC 822 Message-ID header, for threading replies. */
   messageIdHeader: string;
   text: string;
 }
@@ -86,7 +77,6 @@ export function extractBody(payload: GmailPart | undefined): { html: string | nu
   return { html: html || null, text };
 }
 
-/** Gmail snippets arrive HTML-escaped ("Children&#39;s"); turn entities back into text. */
 export function decodeEntities(text: string): string {
   return text
     .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
@@ -99,7 +89,6 @@ export function decodeEntities(text: string): string {
     .replace(/&amp;/g, "&");
 }
 
-/** Rough HTML to text for feeding the model (never rendered). */
 export function htmlToText(html: string): string {
   return html
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
@@ -117,7 +106,6 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
-/** Drop quoted history ("On ... wrote:" and "> " lines) so each message is just what was new. */
 export function stripQuoted(text: string): string {
   const lines = text.split(/\r?\n/);
   const out: string[] = [];
@@ -134,12 +122,9 @@ async function gmailFetch<T>(token: string, path: string): Promise<T> {
   const res = await fetch(`${GMAIL}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
-    // A hung Gmail call must not hold a request past the function time limit.
     signal: AbortSignal.timeout(GMAIL_TIMEOUT_MS),
   });
   if (!res.ok) {
-    // A 401 is retried once with a refreshed token by withGoogleToken (src/lib/google-token.ts), which logs
-    // "[google] connection marked broken" if it still fails; so a single 401 here is a warning, not an error.
     if (res.status === 401) console.warn("Gmail API 401 (will refresh and retry)");
     else console.error("Gmail API error:", res.status, await res.text().catch(() => ""));
     throw new GmailError(res.status, res.status === 404 ? "Email not found." : "Could not reach Gmail.");
@@ -179,7 +164,6 @@ const METADATA_PARAMS = (() => {
   return meta.toString();
 })();
 
-/** One message's metadata (sender, subject, snippet, date). Throws GmailError(404) if it isn't in this mailbox. */
 export async function getMessageMeta(token: string, messageId: string): Promise<InboxMessage> {
   const m = await gmailFetch<GmailMessageMeta>(token, `/messages/${encodeURIComponent(messageId)}?${METADATA_PARAMS}`);
   return toInboxMessage(m);
@@ -189,7 +173,6 @@ export async function listInbox(token: string, max = 15): Promise<InboxMessage[]
   return searchMessages(token, "in:inbox", max, "INBOX");
 }
 
-/** Messages matching a Gmail search query (metadata only), newest first. */
 export async function searchMessages(token: string, q: string, max = 10, labelId?: string): Promise<InboxMessage[]> {
   const params = new URLSearchParams({ maxResults: String(max), q });
   if (labelId) params.set("labelIds", labelId);
@@ -214,7 +197,6 @@ export async function searchMessages(token: string, q: string, max = 10, labelId
 
 const MAX_MESSAGE_CHARS = 4_000;
 
-/** Load the whole thread a message belongs to, as plain text, oldest first. */
 export async function getThreadForMessage(token: string, messageId: string): Promise<GmailThread> {
   const msg = await gmailFetch<{ threadId: string }>(
     token,
@@ -240,7 +222,6 @@ export async function getThreadForMessage(token: string, messageId: string): Pro
   return { threadId: thread.id, subject: getHeader(first, "Subject") || "(No subject)", messages };
 }
 
-/** The connected Gmail address. It can differ from the Vyris login email. */
 export async function getMailboxAddress(token: string): Promise<string | null> {
   try {
     const profile = await gmailFetch<{ emailAddress?: string }>(token, "/profile");
@@ -250,14 +231,10 @@ export async function getMailboxAddress(token: string): Promise<string | null> {
   }
 }
 
-// ── Outgoing mail ──────────────────────────────────────────────────────────
-
-/** Header values may never contain line breaks; one injected CRLF could add a hidden Bcc. */
 export function safeHeaderValue(value: string): string {
   return value.replace(/[\r\n]+/g, " ").trim();
 }
 
-/** RFC 2047 encode non-ASCII header text (e.g. Arabic subjects). */
 export function encodeHeaderWord(value: string): string {
   const safe = safeHeaderValue(value);
   // eslint-disable-next-line no-control-regex
@@ -266,7 +243,6 @@ export function encodeHeaderWord(value: string): string {
 
 const EMAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 
-/** Accept "a@b.com" or "Name <a@b.com>"; return the bare address, or null if invalid. */
 export function parseRecipient(value: string): string | null {
   const v = safeHeaderValue(value);
   const angle = /<([^<>]+)>\s*$/.exec(v);
@@ -293,10 +269,6 @@ export function buildRawMessage(input: {
   return Buffer.from(message).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/**
- * Inbox threads still waiting on the user's reply (see lib/unanswered).
- * At most `max` threads are checked: one list call plus one per thread.
- */
 export async function findUnansweredThreads(token: string, myAddress: string, now: Date, max = 10): Promise<Unanswered[]> {
   const q = `in:inbox -from:me older_than:${MIN_DAYS_WAITING}d newer_than:${MAX_DAYS_WAITING}d -category:promotions -category:social -category:updates -category:forums`;
   const list = await gmailFetch<{ threads?: { id: string }[] }>(
@@ -327,10 +299,6 @@ export async function findUnansweredThreads(token: string, myAddress: string, no
   return pickUnanswered(last, myAddress, now);
 }
 
-/**
- * Like getMailboxAddress, but a REJECTED token (401) throws, so callers can
- * refresh and retry. Any other failure still just returns null.
- */
 export async function getMailboxAddressStrict(token: string): Promise<string | null> {
   try {
     const profile = await gmailFetch<{ emailAddress?: string }>(token, "/profile");

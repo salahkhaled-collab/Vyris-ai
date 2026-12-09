@@ -14,10 +14,8 @@ import { clientIp, consume, resetLimit, MINUTE } from "@/lib/rate-limit";
 const LOGIN_FAILURES_ALLOWED = 10;
 const LOGIN_FAILURES_PER_EMAIL = 50;
 const LOGIN_WINDOW_MS = 15 * MINUTE;
-/** bcrypt hash of a random string, compared when an account has no password. */
 const DUMMY_HASH = "$2b$10$Z9XIXdCTxQgJm4FDEm7RKe.1.m.3IcpG10nJFE5kp787u8XrxIOGC";
 
-/** Columns the Account table has. Microsoft also sends ext_expires_in, which would make saving fail. */
 const ACCOUNT_FIELDS = [
   "userId", "type", "provider", "providerAccountId", "refresh_token", "access_token", "expires_at",
   "refresh_token_expires_in", "token_type", "scope", "id_token", "session_state",
@@ -36,7 +34,6 @@ function prismaAdapter(): Adapter {
   };
 }
 
-/** "Connect Outlook" (Microsoft 365 and Outlook.com). Only on once its keys are set. */
 const outlookProviders = isOutlookConfigured()
   ? [
       AzureADProvider({
@@ -58,8 +55,6 @@ export const authOptions: NextAuthOptions = {
         where: { id: user.id },
         data: { role: "CEO", accessLevel: "ADMIN" },
       });
-      // Personal workspace from the start (ADR 0001). If this fails, the first
-      // request creates it instead, so sign-in never breaks over it.
       await getActiveWorkspace(user.id).catch((err) => console.error("[workspace] create on sign-up failed:", err));
     },
   },
@@ -69,8 +64,6 @@ export const authOptions: NextAuthOptions = {
       clientId: process.env.GOOGLE_CLIENT_ID as string,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
       allowDangerousEmailAccountLinking: false,
-      // Sign-in asks for basic profile only. Gmail and Calendar are requested
-      // later from their Connect buttons (see src/lib/google-scopes.ts).
       authorization: {
         params: {
           scope: BASE_GOOGLE_SCOPES.join(" "),
@@ -94,11 +87,6 @@ export const authOptions: NextAuthOptions = {
 
         try {
           const email = credentials.email.toLowerCase().trim();
-          // Slow down password guessing. Each attempt is counted before the
-          // password is checked (one atomic increment), so parallel requests
-          // can't all slip under the limit. The tight limit is per email AND
-          // network, so a stranger can't lock the real owner out from elsewhere;
-          // the loose per-email limit caps guessing spread across many networks.
           const raw = (req?.headers ?? {}) as Record<string, unknown>;
           const ip = clientIp(
             new Headers(
@@ -114,8 +102,6 @@ export const authOptions: NextAuthOptions = {
           }
           const user = await prisma.user.findUnique({ where: { email } });
 
-          // Compare against a dummy hash when there is no password, so response
-          // time doesn't reveal which emails have accounts.
           const valid = await compare(credentials.password, user?.password ?? DUMMY_HASH);
           if (!user?.password || !valid) {
             return null;
@@ -150,8 +136,6 @@ export const authOptions: NextAuthOptions = {
           where: { provider: "google", providerAccountId: account.providerAccountId },
           select: { scope: true },
         });
-        // A plain sign-in asks for profile scopes only and must not replace a
-        // stored Gmail/Calendar grant. A Connect click always replaces it.
         if (existing && shouldReplaceGrant(existing.scope, account.scope)) {
           await prisma.account.updateMany({
             where: {
@@ -170,10 +154,6 @@ export const authOptions: NextAuthOptions = {
         }
       }
 
-      // Outlook is connect-only: it links to the account you're signed in to.
-      // Signing UP or IN with Microsoft is refused, because Microsoft's email
-      // claim isn't verified (it must never decide which Vyris user you are) and
-      // its casing can differ from ours, which would create a duplicate user.
       if (account?.provider === OUTLOOK_PROVIDER) {
         const current = await getServerSession(authOptions).catch(() => null);
         const currentId = current?.user?.id ?? null;
@@ -182,11 +162,9 @@ export const authOptions: NextAuthOptions = {
           where: { provider_providerAccountId: { provider: OUTLOOK_PROVIDER, providerAccountId: account.providerAccountId } },
           select: { userId: true },
         });
-        // Already linked to someone else: refuse, and never touch their tokens.
         if (linked && linked.userId !== currentId) return "/inbox?error=OutlookInUse";
       }
 
-      // Reconnecting Outlook: store the fresh tokens and scopes (own row only).
       if (account?.provider === OUTLOOK_PROVIDER && account.access_token) {
         const current = await getServerSession(authOptions).catch(() => null);
         await prisma.account.updateMany({

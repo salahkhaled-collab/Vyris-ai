@@ -21,7 +21,6 @@ interface Member {
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** Comments on a task, project or doc (ADR 0003), with @mentions of workspace members. */
 export function Comments({ targetKind, targetId }: { targetKind: "TASK" | "PROJECT" | "DOC"; targetId: string }) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
@@ -42,7 +41,6 @@ export function Comments({ targetKind, targetId }: { targetKind: "TASK" | "PROJE
     void load();
   }, [load]);
 
-  // A comment the assistant posted (after Approve) shows up without a reload.
   useEffect(() => {
     const onAction = (e: Event) => {
       if ((e as CustomEvent<{ tool?: string }>).detail?.tool === "add_comment") void load();
@@ -66,7 +64,6 @@ export function Comments({ targetKind, targetId }: { targetKind: "TASK" | "PROJE
 
   function onChange(value: string) {
     setDraft(value);
-    // An "@word" right before the caret opens the picker.
     const caret = box.current?.selectionStart ?? value.length;
     const m = /(^|\s)@([^\s@]*)$/.exec(value.slice(0, caret));
     setQuery(m && members.length ? m[2].toLowerCase() : null);
@@ -91,7 +88,6 @@ export function Comments({ targetKind, targetId }: { targetKind: "TASK" | "PROJE
     setSending(true);
     setError(null);
     try {
-      // Only mentions whose "@Name" is still in the text.
       const mentions = mentioned.filter((m) => body.includes(`@${label(m)}`)).map((m) => m.id);
       const res = await fetch("/api/comments", {
         method: "POST",

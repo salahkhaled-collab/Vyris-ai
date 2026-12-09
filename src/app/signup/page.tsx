@@ -22,7 +22,6 @@ export default function SignUpPage() {
     e.preventDefault();
     setError(null);
 
-    // Basic Validation
     if (!email || !password || !confirmPassword) {
       setError("Please fill out all required fields.");
       return;
@@ -58,7 +57,6 @@ export default function SignUpPage() {
       setSuccess(true);
       track("sign_up", { method: "password" });
 
-      // Auto Sign-in with the Credentials Provider
       const signInRes = await signIn("credentials", {
         email,
         password,
@@ -66,7 +64,6 @@ export default function SignUpPage() {
       });
 
       if (signInRes?.error) {
-        // Fallback if auto-login fails: redirect to login
         router.replace("/login?signup_success=true");
       } else {
         router.replace("/onboarding");
@@ -173,7 +170,6 @@ export default function SignUpPage() {
           <div className="flex-1 border-t border-line" />
         </div>
 
-        {/* OAuth Option */}
         <button
           onClick={() => signIn("google", { callbackUrl: "/onboarding" })}
           className="w-full flex items-center justify-center gap-3 px-6 py-3 rounded-lg text-sm font-medium bg-panel-2 border border-line hover:bg-black/[0.05] transition-colors text-ink-text"

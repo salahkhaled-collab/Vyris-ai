@@ -11,7 +11,6 @@ async function canAccessObjective(userId: string, objectiveId: string) {
   if (!objective) return { objective: null, allowed: false };
 
   const scope = await getScope(userId);
-  // Another workspace's record is reported as not found, not forbidden.
   if (objective.workspaceId !== scope.workspaceId) return { objective: null, allowed: false, scope };
   const allowed = canSeeRecord(objective, scope);
 

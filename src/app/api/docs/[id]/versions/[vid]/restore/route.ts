@@ -5,7 +5,6 @@ import { logActivity } from "@/lib/activity";
 import { docAccessWhere, docEventProject, contentText } from "@/lib/docs";
 import { loadDoc, notFound, requireScope } from "@/lib/docs-server";
 
-/** Put a version's title and content back on the doc; the restore is itself a new version. */
 export async function POST(_req: NextRequest, { params }: { params: { id: string; vid: string } }) {
   const auth = await requireScope();
   if ("res" in auth) return auth.res;
@@ -19,7 +18,6 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
   await prisma.$transaction([
     prisma.doc.update({
       where: { id: version.doc.id },
-      // ydoc: null makes the realtime server rebuild the live doc from the restored content.
       data: { title: version.title, content, text: contentText(version.content), updatedById: scope.userId, ydoc: null },
     }),
     prisma.docVersion.create({ data: { docId: version.doc.id, title: version.title, content, authorId: scope.userId } }),

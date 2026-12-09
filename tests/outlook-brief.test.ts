@@ -1,6 +1,3 @@
-// Morning brief "waiting on your reply" from Outlook: same rows and rules as
-// Gmail (lib/unanswered), two Graph calls, token retry, and Gmail untouched
-// when Outlook is off. No network: Prisma and fetch are stubbed.
 import assert from "node:assert/strict";
 process.env.AZURE_AD_CLIENT_ID = "test-client";
 process.env.AZURE_AD_CLIENT_SECRET = "test-secret";
@@ -20,7 +17,6 @@ const ago = (days: number, hours = 0) => new Date(now.getTime() - days * 86_400_
 const ME = "me@uni.edu";
 const person = (name: string, address: string) => ({ emailAddress: { name, address } });
 
-// Conversations, as Graph returns them.
 let inbox: any[] = [];
 let sent: any[] = [];
 let calls: string[] = [];
@@ -59,7 +55,6 @@ const scenario = () => {
     { conversationId: "lina", subject: "Tomorrow?", receivedDateTime: ago(1), from: person("Lina", "lina@x.co"), inferenceClassification: "focused" },
     { conversationId: "bot", subject: "Your receipt", receivedDateTime: ago(6), from: person("Shop", "no-reply@shop.com"), inferenceClassification: "focused" },
     { conversationId: "promo", subject: "Sale", receivedDateTime: ago(6), from: person("Brand", "hello@brand.com"), inferenceClassification: "other" },
-    // Karim wrote, I answered, he wrote again 3 days ago: waiting again.
     { conversationId: "karim", subject: "Contract", receivedDateTime: ago(10), from: person("Karim", "karim@firm.co"), inferenceClassification: "focused" },
     { conversationId: "karim", subject: "RE: Contract", receivedDateTime: ago(3), from: person("Karim", "karim@firm.co"), inferenceClassification: "focused" },
   ];
@@ -109,7 +104,6 @@ const scenario = () => {
     scenario();
     const outlook = await M.findOutlookUnansweredThreads("tok", ME, now);
     const msg = (from: string, iso: string, subject = "") => ({ internalDate: String(new Date(iso).getTime()), payload: { headers: [{ name: "From", value: from }, { name: "Subject", value: subject }] } });
-    // What Gmail's search would return for the same conversations (inbox, 2-14 days, no promotions).
     gmailThreads = [
       { id: "omar", messages: [msg("Omar Adel <omar@client.co>", ago(5), "Quote for March")] },
       { id: "sara", messages: [msg("Dr Sara <sara@uni.edu>", ago(4), "Lab report"), msg(`Me <${ME}>`, ago(3))] },

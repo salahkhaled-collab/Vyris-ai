@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { sendMorningPushes } from "@/lib/push-server";
-import { queueDueBots } from "@/lib/bots-runner";
+import { executeRun, queueDueBots, releaseQueuedRuns } from "@/lib/bots-runner";
+import { seedPendingUsers } from "@/lib/bots-rules-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,12 +13,20 @@ function sameSecret(given: string, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/**
- * GET /api/cron/push — runs once an hour (vercel.json has one daily job per
- * hour, which the Hobby plan allows). Sends the morning notification to
- * users whose chosen hour it is where they live. Same CRON_SECRET as the
- * automations cron.
- */
+const RULE_BATCH = 8;
+const START_RULE_BATCHES_UNTIL_MS = 25_000;
+
+async function runInBatches(ids: string[], size: number, deadline: number, run: (id: string) => Promise<{ status: string }>): Promise<number> {
+  let done = 0;
+  let i = 0;
+  for (; i < ids.length && Date.now() < deadline; i += size) {
+    const results = await Promise.allSettled(ids.slice(i, i + size).map(run));
+    done += results.filter((r) => r.status === "fulfilled").length;
+  }
+  if (i < ids.length) await releaseQueuedRuns(ids.slice(i)).catch((err) => console.error("[cron] releasing bot runs failed:", err));
+  return done;
+}
+
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return NextResponse.json({ error: "not_configured" }, { status: 503 });
@@ -25,34 +34,41 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const now = new Date();
-  // Notifications and scheduled bots run side by side within the same job.
+  const startedAt = Date.now();
   const [r, bots] = await Promise.all([
     sendMorningPushes(now, Date.now() + 50_000).catch((err: unknown) => {
       console.error("[cron] notifications failed:", err);
       return { users: 0, sent: 0, notReached: 0 };
     }),
-    queueDueBots(now)
-      .then(async ({ due, queued }) => {
-        // Each run in its own function call, so one slow AI turn never delays the others.
+    seedPendingUsers()
+      .catch((err: unknown) => {
+        console.error("[cron] bot setup failed:", err);
+        return 0;
+      })
+      .then(async (seeded) => {
+        const { due, queued, ruleRuns } = await queueDueBots(now);
         const origin = req.nextUrl.origin;
-        const results = await Promise.allSettled(
-          queued.map((runId) =>
-            fetch(`${origin}/api/cron/bot-run?runId=${encodeURIComponent(runId)}`, {
-              method: "POST",
-              headers: { authorization: `Bearer ${secret}` },
-              signal: AbortSignal.timeout(55_000),
-            })
-          )
-        );
+        const [results, ruleDone] = await Promise.all([
+          Promise.allSettled(
+            queued.map((runId) =>
+              fetch(`${origin}/api/cron/bot-run?runId=${encodeURIComponent(runId)}`, {
+                method: "POST",
+                headers: { authorization: `Bearer ${secret}` },
+                signal: AbortSignal.timeout(55_000),
+              })
+            )
+          ),
+          runInBatches(ruleRuns, RULE_BATCH, startedAt + START_RULE_BATCHES_UNTIL_MS, executeRun),
+        ]);
         const started = results.filter((r) => r.status === "fulfilled" && r.value.ok).length;
-        return { due, queued: queued.length, started };
+        return { due, queued: queued.length + ruleRuns.length, started: started + ruleDone, seeded };
       })
       .catch((err: unknown) => {
         console.error("[cron] scheduled bots failed:", err);
-        return { due: 0, queued: 0, started: 0 };
+        return { due: 0, queued: 0, started: 0, seeded: 0 };
       }),
   ]);
-  console.log(`[cron] bots ${now.toISOString()}: ${bots.queued} queued of ${bots.due} due, ${bots.started} finished in time`);
+  console.log(`[cron] bots ${now.toISOString()}: ${bots.queued} queued of ${bots.due} due, ${bots.started} finished in time, ${bots.seeded} user(s) set up`);
   console.log(`[cron] notifications ${now.toISOString()}: ${r.sent} sent to ${r.users} user(s), ${r.notReached} not reached`);
   return NextResponse.json({ ...r, bots });
 }

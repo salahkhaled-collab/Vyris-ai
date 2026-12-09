@@ -8,7 +8,6 @@ import { ownedFilter } from "@/lib/ai/scope";
 
 type Ctx = { params: { id: string } };
 
-/** PATCH /api/commitments/:id { status?, dueDate? }: mark done, drop, reopen or move the date. Own rows only. */
 export async function PATCH(req: NextRequest, { params }: Ctx) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -42,7 +41,6 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   return NextResponse.json({ ok: true });
 }
 
-/** DELETE /api/commitments/:id: remove one of your own promises. */
 export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

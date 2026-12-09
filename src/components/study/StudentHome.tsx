@@ -17,7 +17,6 @@ interface CourseSummary {
   openAssignments: number;
 }
 
-/** Home in a Student workspace: deadlines, today's plan, the week, courses. No work widgets. */
 export function StudentHome() {
   const hello = useGreeting();
   const [assignments, setAssignments] = useState<StudyAssignment[] | null>(null);

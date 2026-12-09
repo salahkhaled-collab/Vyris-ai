@@ -1,4 +1,3 @@
-// Gmail labels: only Vyris labels change, permission asked only when needed.
 import assert from "node:assert/strict";
 let me: any = { id: "u1", email: "salah@vyris.studio" };
 const naPath = require.resolve("next-auth");

@@ -15,7 +15,6 @@ async function canAccessDecision(userId: string, decisionId: string) {
   if (!decision) return { decision: null, allowed: false };
 
   const scope = await getScope(userId);
-  // Another workspace's record is reported as not found, not forbidden.
   if (decision.workspaceId !== scope.workspaceId) return { decision: null, allowed: false, scope };
   const allowed = canSeeRecord(decision, scope);
 

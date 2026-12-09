@@ -1,4 +1,3 @@
-// "Who did what" (ADR 0002 phase 6): counted actions per person, open tasks, periods.
 import assert from "node:assert/strict";
 import { contributionOf, contributionSince, summarizeContributions } from "@/lib/contributions";
 

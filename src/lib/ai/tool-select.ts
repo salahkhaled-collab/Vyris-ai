@@ -1,11 +1,3 @@
-// src/lib/ai/tool-select.ts
-//
-// Send the model only the tools a request needs. Every tool schema costs
-// tokens on every model call (about 3,500 for all of them), and the AI plan
-// limits tokens per minute, so a smaller list means fewer "busy" errors.
-// Safe by default: if nothing in the request points to a group, the model
-// gets every tool, exactly as before.
-
 const GROUPS: Record<string, { tools: string[]; words: RegExp }> = {
   tasks: {
     tools: ["plan_project_tasks", "assign_task", "get_team_members", "create_project"],
@@ -53,14 +45,11 @@ const GROUPS: Record<string, { tools: string[]; words: RegExp }> = {
   },
 };
 
-/** Always sent: what most requests touch. */
 const CORE = ["get_projects", "get_tasks", "get_attention", "create_task", "update_task_status", "remember"];
 
-/** Broad questions ("what should I focus on today?") need the overview tools too. */
 const BROAD = /focus|priorit|today|overview|brief|summary|everything|what('?s| is) (up|next|urgent)|status|أولوي|ملخص|ركز/i;
 const BROAD_GROUPS = ["promises", "calendar", "decisions", "risks", "email"];
 
-/** The page the user is on pulls in that page's tools. */
 const PAGE_GROUPS: [RegExp, string[]][] = [
   [/^\/?tasks/, ["tasks"]],
   [/^\/?projects/, ["tasks", "docs", "activity"]],
@@ -75,11 +64,6 @@ const PAGE_GROUPS: [RegExp, string[]][] = [
   [/^\/?automation/, ["automation"]],
 ];
 
-/**
- * Tool names for this turn. `texts` = the new message plus the previous user
- * message (so "go ahead" keeps the earlier request's tools). Returns null when
- * nothing matched: the caller then sends every tool.
- */
 export function selectToolNames(texts: string[], page?: string | null): Set<string> | null {
   const text = texts.join("\n");
   const groups = new Set<string>();
@@ -91,17 +75,14 @@ export function selectToolNames(texts: string[], page?: string | null): Set<stri
   return new Set([...CORE, SEARCH_TOOL, ...[...groups].flatMap((g) => GROUPS[g].tools)]);
 }
 
-/** Cross-area search: sent with every normal request, but not given to bots (they stay inside their areas). */
 export const SEARCH_TOOL = "search_workspace";
 
-/** Keep the original order of the full tool list. */
 export function pickTools<T extends { name: string }>(all: readonly T[], names: Set<string> | null): T[] {
   return names ? all.filter((t) => names.has(t.name)) : [...all];
 }
 
 export const TOOL_GROUP_NAMES = Object.keys(GROUPS);
 
-/** Tools for a fixed set of areas (a Vyris Bot): the core tools plus those groups. Unknown names are ignored. */
 export function toolNamesForAreas(areas: string[]): Set<string> {
   return new Set([...CORE, ...areas.filter((a) => a in GROUPS).flatMap((a) => GROUPS[a].tools)]);
 }

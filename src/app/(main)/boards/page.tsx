@@ -4,7 +4,6 @@ import { Topbar } from "@/components/layout/Topbar";
 import { DocsList } from "@/components/docs/DocsList";
 import { useUser } from "@/lib/user-context";
 
-/** Whiteboards: the boards from Documents, on their own page in the menu. */
 export default function BoardsPage() {
   const { workspace } = useUser();
   const student = workspace?.mode === "STUDENT";

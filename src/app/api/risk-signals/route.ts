@@ -6,7 +6,6 @@ import { loadRiskSignals } from "@/lib/risk-signals-server";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/risk-signals: cross-module evidence of delivery, workload and strategy risk. */
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {

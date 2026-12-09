@@ -1,6 +1,3 @@
-// src/lib/overview.ts
-// Pure helpers for the Overview "My tasks" card (ADR 0003 increment 5).
-
 export type MyTask = {
   id: string;
   title: string;
@@ -9,7 +6,6 @@ export type MyTask = {
   project: { id: string; title: string } | null;
 };
 
-/** Open tasks only, blocked first, then by due date (no date last). */
 export function myOpenTasks(tasks: MyTask[], limit: number): MyTask[] {
   const t = (d: string | null) => (d ? new Date(d).getTime() : Infinity);
   return tasks
@@ -18,7 +14,6 @@ export function myOpenTasks(tasks: MyTask[], limit: number): MyTask[] {
     .slice(0, limit);
 }
 
-/** "Today", "Tomorrow", "3 days late", "12 Dec"; null when there is no due date. Compared by calendar day. */
 export function dueLabel(due: string | null, now: Date): { text: string; overdue: boolean } | null {
   if (!due) return null;
   const d = new Date(due);

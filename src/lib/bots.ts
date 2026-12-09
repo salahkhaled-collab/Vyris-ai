@@ -1,17 +1,8 @@
-// src/lib/bots.ts
-//
-// Vyris Bots: named assistants with their own job, instructions and tool areas.
-// A bot only narrows what the assistant does; it never adds access. It runs as
-// the person using it, through the same tools, access checks and Approve step.
-// Pure and client-safe (the Bots page and the API share these definitions).
-
-
 export const BOT_NAME_MAX = 60;
 export const BOT_DESCRIPTION_MAX = 200;
 export const BOT_INSTRUCTIONS_MAX = 2000;
 export const MAX_BOTS_PER_USER = 30;
 
-/** Areas a bot can use, in the order shown on the form, with plain labels. */
 export const BOT_AREAS: { id: string; label: string }[] = [
   { id: "tasks", label: "Tasks and projects" },
   { id: "promises", label: "Client promises" },
@@ -34,7 +25,6 @@ export interface BotTemplate {
   areas: string[];
 }
 
-/** Ready-made bots for small agencies; adding one makes an editable copy. */
 export const BOT_TEMPLATES: BotTemplate[] = [
   {
     id: "promise",
@@ -82,7 +72,6 @@ export type BotInput = { name: string; description: string; instructions: string
 
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+\n/g, "\n").trim().slice(0, max + 1) : "");
 
-/** Validate a create/update body. Unknown areas are an error (so the form and API agree). */
 export function validateBot(raw: unknown): { ok: true; value: BotInput } | { ok: false; error: string } {
   const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const name = clean(b.name, BOT_NAME_MAX).replace(/\s+/g, " ");
@@ -99,11 +88,6 @@ export function validateBot(raw: unknown): { ok: true; value: BotInput } | { ok:
   return { ok: true, value: { name, description, instructions, areas: areas as string[], shared: b.shared === true } };
 }
 
-/**
- * The bot's section of the system prompt. Its instructions are configuration
- * written by a person (possibly a teammate), so they are fenced, stripped of
- * angle brackets and placed under the app's own rules, which they cannot change.
- */
 export function botPromptSection(bot: { name: string; instructions: string }): string {
   const name = bot.name.replace(/[<>]/g, " ").slice(0, BOT_NAME_MAX);
   const text = bot.instructions.replace(/[<>]/g, " ").slice(0, BOT_INSTRUCTIONS_MAX);

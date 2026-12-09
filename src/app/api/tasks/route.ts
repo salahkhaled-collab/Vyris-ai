@@ -10,10 +10,6 @@ const STATUSES: TaskStatus[] = ["TODO", "IN_PROGRESS", "BLOCKED", "DONE"];
 const person = { select: { id: true, name: true } };
 const brief = { select: { id: true, title: true, status: true } };
 
-/**
- * Tasks visible to the caller across every project of the active workspace.
- * ?mine=1 (assigned to me, or mine with no assignee), ?projectId=, ?status=.
- */
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -22,7 +18,6 @@ export async function GET(req: NextRequest) {
   const scope = await getScope(session.user.id);
   const q = req.nextUrl.searchParams;
 
-  // taskAccessWhere sets its own OR, so extra conditions go in AND.
   const and: Prisma.TaskWhereInput[] = [];
   if (q.get("mine") === "1") {
     and.push({ OR: [{ assigneeId: scope.userId }, { ownerId: scope.userId, assigneeId: null }] });
@@ -56,14 +51,12 @@ export async function GET(req: NextRequest) {
       project: { select: { id: true, title: true } },
       owner: person,
       assignee: person,
-      // Related tasks are filtered by the same rule, so an assignee-only caller can't read the rest of a private project.
       subtasks: { ...brief, where: visible, orderBy: { createdAt: "asc" } },
       dependsOn: { where: { dependsOn: visible }, select: { dependsOn: brief } },
       blockingOf: { where: { task: visible }, select: { task: brief } },
     },
   });
 
-  // A parent title is shown only if the caller can see the parent (assignee-only access must not reveal it).
   const parentIds = Array.from(new Set(rows.map((r) => r.parentId).filter((id): id is string => !!id)));
   const parents = parentIds.length
     ? await prisma.task.findMany({ where: { id: { in: parentIds }, ...visible }, select: { id: true, title: true } })

@@ -1,6 +1,5 @@
 "use client";
 
-// A project's docs, shown inside the expanded project on /projects.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

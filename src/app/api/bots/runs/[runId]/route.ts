@@ -4,11 +4,6 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/task-access";
 
-/**
- * PATCH /api/bots/runs/[runId] { actionId, state: "done" | "dismissed" }: remember
- * that a saved proposal was handled, so it isn't offered again. Running it goes
- * through POST /api/ai/actions like any other approval.
- */
 export async function PATCH(req: NextRequest, { params }: { params: { runId: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -24,7 +19,6 @@ export async function PATCH(req: NextRequest, { params }: { params: { runId: str
   if (!run) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const ids = Array.isArray(run.actions) ? (run.actions as { id?: string }[]).map((a) => a.id) : [];
   if (!ids.includes(actionId)) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  // One atomic update, so two quick approvals can't overwrite each other's mark.
   await prisma.$executeRaw`UPDATE "BotRun" SET "handled" = jsonb_set("handled", ${[actionId]}::text[], to_jsonb(${state}::text), true) WHERE "id" = ${run.id}`;
   return NextResponse.json({ ok: true });
 }

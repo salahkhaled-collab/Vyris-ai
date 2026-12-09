@@ -15,7 +15,6 @@ import {
 
 const COMMENT_LIST_CAP = 200;
 
-
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -48,7 +47,6 @@ export async function POST(req: NextRequest) {
   if (!target) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const { projectId } = target;
 
-  // Only people in this workspace can be mentioned.
   const members = input.mentions.length
     ? await prisma.user.findMany({
         where: { id: { in: input.mentions }, ...workspaceMembersWhere(scope.workspaceId) },

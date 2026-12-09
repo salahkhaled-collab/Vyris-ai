@@ -1,12 +1,3 @@
-// Checks an AI server the way Vyris uses it, before Vyris is switched to it.
-//
-//   PYTHON_LLM_URL=https://<pod>-8000.proxy.runpod.net/v1/chat/completions \
-//   PYTHON_LLM_API_KEY=... PYTHON_LLM_MODEL=openai/gpt-oss-120b \
-//   node llm-server/smoke.mjs
-//
-// Same three settings Vyris reads in Vercel. Prints PASS/FAIL per check and
-// exits non-zero if anything fails. Sends only made-up test text.
-
 const url = process.env.PYTHON_LLM_URL?.trim();
 const key = process.env.PYTHON_LLM_API_KEY ?? "";
 const model = process.env.PYTHON_LLM_MODEL ?? "openai/gpt-oss-120b";
@@ -40,12 +31,10 @@ async function chat(body, apiKey = key, timeoutMs = 120_000) {
   try {
     json = JSON.parse(text);
   } catch {
-    // keep the text for the error
   }
   return { status: res.status, json, text };
 }
 
-// The same tool shape Vyris's assistant sends.
 const createTask = {
   type: "function",
   function: {

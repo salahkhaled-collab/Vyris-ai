@@ -42,8 +42,6 @@ export async function POST(req: NextRequest) {
         onboarded: false,
       },
     });
-    // Give the new account its personal workspace now, so it already exists
-    // when the first page loads.
     await getActiveWorkspace(user.id);
 
     return NextResponse.json({

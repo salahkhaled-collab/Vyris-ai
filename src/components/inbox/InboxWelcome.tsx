@@ -6,11 +6,6 @@ import { Sparkles, X } from "lucide-react";
 
 export const INBOX_SEEN_KEY = "vyris.inboxSeen";
 
-/**
- * After a new user connects Gmail they land here with ?welcome=1. Tells them
- * what just happened and the one next step (the morning brief), then gets out
- * of the way.
- */
 export function InboxWelcome({ sorted }: { sorted: boolean }) {
   const [show, setShow] = useState(false);
 
@@ -18,7 +13,6 @@ export function InboxWelcome({ sorted }: { sorted: boolean }) {
     try {
       window.localStorage.setItem(INBOX_SEEN_KEY, "1");
     } catch {
-      // storage unavailable: nothing to remember
     }
     const params = new URLSearchParams(window.location.search);
     if (params.get("welcome") === "1") {

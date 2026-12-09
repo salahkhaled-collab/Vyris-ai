@@ -40,8 +40,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Reject anything absurdly long to keep per-call cost bounded (~10 min cap).
-  const MAX_BYTES = 25 * 1024 * 1024; // Whisper's own upload limit is 25MB
+  const MAX_BYTES = 25 * 1024 * 1024;
   if (audio.size > MAX_BYTES) {
     return NextResponse.json(
       { error: "audio_too_large", message: "That recording is too long to transcribe." },

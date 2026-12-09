@@ -1,16 +1,19 @@
-// src/lib/ai/python-client.ts
-//
-// Client for Vyris's own LLM server. Works with ANY server that speaks the
-// OpenAI-compatible /v1/chat/completions protocol (vLLM, Ollama, LM Studio,
-// Together, Fireworks, your own Python FastAPI wrapper, ...). No Anthropic
-// or OpenAI SDK involved — it's a plain fetch.
-//
-// Env vars (set in Vercel -> Project Settings -> Environment Variables):
-//   PYTHON_LLM_URL      full endpoint, e.g. https://your-host/v1/chat/completions
-//   PYTHON_LLM_API_KEY  optional, sent as "Authorization: Bearer <key>"
-//   PYTHON_LLM_MODEL    optional, defaults to "vyris-local"
-
 const REQUEST_TIMEOUT_MS = 45_000;
+const MAX_RATE_LIMIT_RETRIES = 2;
+const MAX_RETRY_WAIT_MS = 5_000;
+
+export function shortRetryDelayMs(retryAfter: string | null, detail: string): number | null {
+  let ms: number | null = null;
+  const header = retryAfter === null || retryAfter.trim() === "" ? NaN : Number(retryAfter);
+  if (Number.isFinite(header) && header >= 0) {
+    ms = header * 1000;
+  } else {
+    const m = /try again in (?:(\d+)m(?!s))?([\d.]+)(ms|s)\b/i.exec(detail);
+    if (m) ms = Number(m[1] ?? 0) * 60_000 + Number(m[2]) * (m[3].toLowerCase() === "ms" ? 1 : 1000);
+  }
+  if (ms === null || !Number.isFinite(ms) || ms > MAX_RETRY_WAIT_MS) return null;
+  return Math.ceil(ms) + 100;
+}
 
 export type PythonToolCallMessage = {
   id: string;
@@ -21,8 +24,8 @@ export type PythonToolCallMessage = {
 export type PythonMessage = {
   role: "user" | "assistant" | "tool";
   content: unknown;
-  tool_calls?: PythonToolCallMessage[]; // assistant messages that requested tools
-  tool_call_id?: string; // tool messages answering a request
+  tool_calls?: PythonToolCallMessage[];
+  tool_call_id?: string;
 };
 
 export type PythonTool = {
@@ -41,7 +44,6 @@ export type PythonCompletion = {
   text: string;
   toolCalls: PythonToolCall[];
   assistantContent: unknown;
-  /** Ready-to-append assistant message (includes tool_calls) for agent loops. */
   assistantMessage: PythonMessage;
 };
 
@@ -109,7 +111,6 @@ export async function completeWithPythonLlm(input: {
   messages: PythonMessage[];
   tools?: readonly PythonTool[];
   maxTokens?: number;
-  /** Abort after this many ms (default 45s, never more). Lets callers fit a function time limit. */
   timeoutMs?: number;
 }): Promise<PythonCompletion> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -117,14 +118,11 @@ export async function completeWithPythonLlm(input: {
     headers.Authorization = `Bearer ${process.env.PYTHON_LLM_API_KEY}`;
   }
 
-  // OpenAI-compatible servers read the system prompt from the messages
-  // array — a top-level "system" field is ignored by most of them.
   const messages = [
     ...(input.system ? [{ role: "system", content: input.system }] : []),
     ...input.messages,
   ];
 
-  // Tool schemas: internal {name, description, input_schema} -> OpenAI function format.
   const tools = input.tools?.length
     ? input.tools.map((t) => ({
         type: "function",
@@ -136,23 +134,26 @@ export async function completeWithPythonLlm(input: {
   const timeout = Math.min(input.timeoutMs ?? REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS);
   const timer = setTimeout(() => controller.abort(), Math.max(timeout, 1));
 
-  try {
-    const response = await fetch(getPythonLlmUrl(), {
-      method: "POST",
-      headers,
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: process.env.PYTHON_LLM_MODEL ?? "vyris-local",
-        messages,
-        tools,
-        max_tokens: input.maxTokens,
-      }),
-    });
+  const deadline = Date.now() + timeout;
+  const body = JSON.stringify({
+    model: process.env.PYTHON_LLM_MODEL ?? "vyris-local",
+    messages,
+    tools,
+    max_tokens: input.maxTokens,
+  });
 
-    if (!response.ok) {
-      // Include the provider's error body so Vercel logs show the real reason.
+  try {
+    let response: Response;
+    for (let attempt = 0; ; attempt++) {
+      response = await fetch(getPythonLlmUrl(), { method: "POST", headers, signal: controller.signal, body });
+      if (response.ok) break;
+
       const detail = (await response.text().catch(() => "")).slice(0, 500);
-      throw new Error(`Python LLM request failed with status ${response.status}: ${detail}`);
+      const wait = response.status === 429 ? shortRetryDelayMs(response.headers.get("retry-after"), detail) : null;
+      if (wait === null || attempt >= MAX_RATE_LIMIT_RETRIES || Date.now() + wait + 1_000 > deadline) {
+        throw new Error(`Python LLM request failed with status ${response.status}: ${detail}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, wait));
     }
 
     return normalizeCompletion(await response.json());

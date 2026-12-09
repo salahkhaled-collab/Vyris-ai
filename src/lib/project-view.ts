@@ -1,7 +1,3 @@
-// src/lib/project-view.ts
-//
-// One line per project for the list: what's next, or what's stuck. Pure.
-
 import { overdueCutoff } from "./attention";
 
 export interface StepTask {
@@ -19,10 +15,6 @@ export interface NextStep {
 const dueDay = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-/**
- * Blocked work first (it stops everything else), then the open task due
- * soonest (late ones say so), then any open task. Null when all done.
- */
 export function nextStep(tasks: StepTask[], now: Date): NextStep | null {
   const open = tasks.filter((t) => t.status !== "DONE");
   if (open.length === 0) return null;
@@ -37,7 +29,6 @@ export function nextStep(tasks: StepTask[], now: Date): NextStep | null {
   return { text: `Next: ${open[0].title}`, tone: "muted" };
 }
 
-/** Share of tasks done, 0-100. */
 export function percentDone(tasks: { status: string }[]): number {
   if (tasks.length === 0) return 0;
   return Math.round((tasks.filter((t) => t.status === "DONE").length / tasks.length) * 100);

@@ -11,7 +11,6 @@ import type { CanvasCard } from "@/components/spaces/SpaceCanvas";
 import { STATUS_COLOR } from "@/lib/spaces/colors";
 import { minimapProjector, neighbours } from "@/lib/spaces/links";
 
-// three.js loads only here, in the browser.
 const SpaceCanvas = dynamic(() => import("@/components/spaces/SpaceCanvas"), {
   ssr: false,
   loading: () => <div className="h-full grid place-items-center text-sm text-muted">Loading 3D space...</div>,
@@ -42,10 +41,8 @@ interface SpaceData {
   project: { id: string; title: string };
   tasks: SpaceTask[];
   files: SpaceFile[];
-  /** Absent from older API versions. */
   docs?: SpaceDoc[];
   cards: { key: string; kind: "TASK" | "FILE" | "DOC"; refId: string; x: number; y: number }[];
-  /** Connections; absent from older API versions. */
   links?: { id: string; fromKey: string; toKey: string }[];
 }
 
@@ -168,7 +165,6 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
     }
   }
 
-  // Keyboard: arrow keys move through the list; Enter/Space flies to the card.
   const order = data ? [...STATUS_ORDER.flatMap((s) => data.tasks.filter((t) => t.status === s).map((t) => cardKey("TASK", t.id))), ...data.files.map((f) => cardKey("FILE", f.id)), ...docList.map((d) => cardKey("DOC", d.id))] : [];
   function onListKey(e: React.KeyboardEvent) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -194,7 +190,6 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
         statusText={data ? `${data.tasks.length} tasks · ${data.files.length} files${docList.length ? ` · ${docList.length} docs` : ""}` : undefined}
       />
       <main className="flex-1 min-h-0 flex !pb-0">
-        {/* Item list: the keyboard and screen-reader way through the space. */}
         <div
           ref={listRef}
           onKeyDown={onListKey}
@@ -423,7 +418,6 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
   );
 }
 
-/** Overview of the whole space; click a dot to fly to that card. */
 function Minimap({
   cards,
   links,

@@ -7,7 +7,6 @@ import { SCHEDULED_TRIGGERS, isTriggerKey } from "@/lib/automation/rules";
 
 export const maxDuration = 60;
 
-/** POST /api/automation-rules/[id]/run — "Run now" for a scheduled rule (owner only). */
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

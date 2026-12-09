@@ -39,7 +39,6 @@ const browserZone = () => {
   }
 };
 
-/** "Good evening, Salah" and the date, for the page header. */
 export function useGreeting(): { title: string; date: string } {
   const { data: session } = useSession();
   const now = new Date();
@@ -48,7 +47,6 @@ export function useGreeting(): { title: string; date: string } {
   return { title: `${greeting(now, tz)}${name ? `, ${name}` : ""}`, date: dateLabel(now, tz) };
 }
 
-/** Today's brief: fast first (tasks, meetings), then again with the inbox (about a dozen Gmail reads). */
 function useBrief() {
   const [data, setData] = useState<BriefData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -76,7 +74,6 @@ function useBrief() {
   return { data, failed, inboxLoaded };
 }
 
-/** Ticks on today's 3 things, kept on this device and reset each day. */
 function useDone(today: string) {
   const [done, setDone] = useState<Set<number>>(new Set());
   useEffect(() => {
@@ -95,7 +92,6 @@ function useDone(today: string) {
       try {
         window.localStorage.setItem(doneKey(today), JSON.stringify([...next]));
       } catch {
-        // ticks just won't survive a reload
       }
       return next;
     });
@@ -104,7 +100,6 @@ function useDone(today: string) {
 
 const NUDGE_KEY = "vyris.today.pushNudgeHidden";
 
-/** "Get this every morning" — only where notifications can work and aren't on yet. */
 function PushNudge() {
   const [show, setShow] = useState(false);
   useEffect(() => {
@@ -112,7 +107,6 @@ function PushNudge() {
     try {
       if (window.localStorage.getItem(NUDGE_KEY) === "1") return;
     } catch {
-      // storage unavailable: just ask
     }
     if (pushSupport() === "unsupported") return;
     Promise.all([fetch("/api/push", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)), currentEndpoint().catch(() => null)])
@@ -131,7 +125,6 @@ function PushNudge() {
     try {
       window.localStorage.setItem(NUDGE_KEY, "1");
     } catch {
-      // ignore
     }
     setShow(false);
   };
@@ -266,7 +259,6 @@ function MeetingCard({ brief, tz, now }: { brief: MorningBrief; tz: string; now:
   );
 }
 
-/** The user's own reminders for today ("Pay rent at 3"), apart from meetings. */
 function RemindersCard({ brief, tz }: { brief: MorningBrief; tz: string }) {
   const items = remindersToday(brief.meetings);
   if (items.length === 0) return null;
@@ -293,7 +285,6 @@ function RemindersCard({ brief, tz }: { brief: MorningBrief; tz: string }) {
   );
 }
 
-/** Who is waiting on a reply: three cards on a phone, a list on desktop. */
 function Waiting({ data, inboxLoaded, variant }: { data: BriefData; inboxLoaded: boolean; variant: "phone" | "desktop" }) {
   const waiting = data.brief.unanswered;
   const header = (
@@ -387,12 +378,6 @@ function Waiting({ data, inboxLoaded, variant }: { data: BriefData; inboxLoaded:
   );
 }
 
-/**
- * Home, led by the morning brief: the 3 things that matter (tick them off),
- * the next meeting, who is waiting on a reply. On a phone it's the whole
- * screen with its own greeting; on desktop it's the top of Home, beside the
- * sidebar, with the page header carrying the greeting.
- */
 export function TodayView({
   variant,
   children,
@@ -400,7 +385,6 @@ export function TodayView({
 }: {
   variant: "phone" | "desktop";
   children?: React.ReactNode;
-  /** Desktop: shown under the 3 things, so the two columns end close together. */
   below?: React.ReactNode;
 }) {
   const { data: session } = useSession();

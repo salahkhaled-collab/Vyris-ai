@@ -1,4 +1,3 @@
-// Weekly founder update: facts only, numbers checked, plain fallback, owner's data.
 import assert from "node:assert/strict";
 let me: any = { id: "u1", email: "u1@x.co", name: "Salah" };
 const naPath = require.resolve("next-auth");
@@ -78,7 +77,6 @@ const req = (body: unknown) => ({ json: async () => body }) as any;
   const { POST } = require("@/app/api/ai/founder-update/route");
   await check("API needs a session", async () => { me = null; assert.equal((await POST(req({}))).status, 401); me = { id: "u1", name: "Salah" }; });
   await check("AI draft returned with facts and the number check", async () => {
-    // The route uses today's date, so the subject must too (a fixed date fails once the week moves on).
     const period = F.periodLabel(new Date(), "Africa/Cairo");
     llm = reply(JSON.stringify({ subject: `Vyris update: ${period}`, body: "Highlights\n- Revenue up 35%\nShipped\n- Launch pricing page" }));
     const d = await (await POST(req({ audience: "investors", note: "" }))).json();

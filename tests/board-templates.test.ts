@@ -1,4 +1,3 @@
-// Miro-style whiteboard building blocks: stickies, templates, sticky -> task titles.
 import assert from "node:assert/strict";
 import { sticky, template, TEMPLATES, STICKY_COLORS, STICKY_SIZE, taskTitleFromText } from "@/lib/board-templates";
 

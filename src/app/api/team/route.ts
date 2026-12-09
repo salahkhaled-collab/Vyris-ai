@@ -11,7 +11,6 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  // The team is the active workspace (null in a personal workspace).
   const ws = await getActiveWorkspace(session.user.id);
   const user = { teamId: ws.teamId };
 
@@ -24,8 +23,6 @@ export async function GET() {
     select: { id: true, name: true, email: true, image: true },
   });
 
-  // Team-wide posts plus direct messages this user sent or received; other
-  // members' direct messages stay private. Latest 200, shown oldest first.
   const recent = await prisma.teamMessage.findMany({
     where: {
       teamId: user.teamId,
@@ -59,7 +56,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  // The team is the active workspace (null in a personal workspace).
   const ws = await getActiveWorkspace(session.user.id);
   const user = { teamId: ws.teamId };
 
@@ -78,8 +74,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "missing_fields" }, { status: 400 });
   }
 
-  // Only allow sending to someone actually on the same team — prevents
-  // using this endpoint to email arbitrary userIds.
   const recipient = await prisma.user.findFirst({
     where: { id: body.recipientId, ...workspaceMembersWhere(ws.workspaceId) },
     select: { id: true, name: true, email: true },

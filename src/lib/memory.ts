@@ -9,7 +9,6 @@ export async function getMemories(scope: Scope) {
   });
 }
 
-/** Saved in the active workspace, so a note made in one workspace doesn't follow you into another. */
 export async function saveMemory(scope: Scope, content: string) {
   return prisma.memory.create({ data: { userId: scope.userId, workspaceId: scope.workspaceId, content } });
 }

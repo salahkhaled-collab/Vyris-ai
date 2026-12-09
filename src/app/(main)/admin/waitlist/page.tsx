@@ -15,7 +15,6 @@ interface Entry {
   createdAt: string;
 }
 
-/** Owner-only list of waitlist sign-ups (ADMIN_EMAILS). */
 export default function WaitlistAdminPage() {
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [total, setTotal] = useState(0);

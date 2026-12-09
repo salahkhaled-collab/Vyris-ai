@@ -8,11 +8,6 @@ export const dynamic = "force-dynamic";
 
 const MAX_ROWS = 5000;
 
-/**
- * GET /api/admin/waitlist: everyone who joined the waitlist, newest first.
- * Owner only (ADMIN_EMAILS). Anyone else gets a plain 404 so the endpoint
- * doesn't advertise itself. ?format=csv downloads a spreadsheet.
- */
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

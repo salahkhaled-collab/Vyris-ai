@@ -6,7 +6,6 @@ import { getScope } from "@/lib/task-access";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/ai/memory?limit=50 — the signed-in user's saved notes, newest first. */
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -29,7 +28,6 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/** DELETE /api/ai/memory?id=<noteId> — remove one of the signed-in user's notes. */
 export async function DELETE(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {

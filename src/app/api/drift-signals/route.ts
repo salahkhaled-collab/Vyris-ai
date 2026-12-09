@@ -66,8 +66,6 @@ function toSignal(type: "objective" | "strategicBet", item: DriftInput) {
     };
 }
 
-//  has linked tasks, but neither the item nor any linked task
-//   has moved in STALE_THRESHOLD_DAYS.
 function computeDriftStatus(item: DriftInput): "unlinked" | "stale" | "ok" {
     if (item.tasks.length === 0) return "unlinked";
 

@@ -10,6 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function ArabicWaitlist() {
-  // Absolute links: the waitlist proxy serves this page but has no /signup or /login.
   return <ArabicWaitlistPage appUrl={SITE_URL} />;
 }

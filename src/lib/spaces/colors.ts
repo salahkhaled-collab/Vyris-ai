@@ -1,5 +1,3 @@
-// Card status colours for project spaces. Kept out of the 3D component so the
-// page can use them without pulling three.js into its first load.
 export const STATUS_COLOR: Record<string, string> = {
   TODO: "#9c8f7d",
   IN_PROGRESS: "#6e2f3a",

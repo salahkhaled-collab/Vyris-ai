@@ -1,6 +1,3 @@
-// Outlook (Microsoft Graph): mapping into the shapes the app already uses,
-// token refresh and retry, which service a user reads from, and saving a new
-// Microsoft account without the field our table doesn't have. No network.
 import assert from "node:assert/strict";
 process.env.AZURE_AD_CLIENT_ID = "test-client";
 process.env.AZURE_AD_CLIENT_SECRET = "test-secret";

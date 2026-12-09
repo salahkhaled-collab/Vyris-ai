@@ -1,12 +1,9 @@
-// Workspace increment 1 (ADR 0003): task priority/subtask input, dependency
-// cycles, comment input and mention filtering, Tasks page view helpers.
 import assert from "node:assert/strict";
 import { parseTaskCreate, parseTaskPatch } from "@/lib/task-input";
 import { wouldCreateCycle } from "@/lib/task-deps";
 import { COMMENT_MAX, filterMentions, parseCommentBody, parseCommentCreate } from "@/lib/comments";
 import { compareTasks, monthGrid } from "@/lib/task-view";
 
-// --- Task input: priority and parentId ---
 const created = parseTaskCreate({ title: " Ship ", priority: "HIGH", parentId: "t1" });
 assert.ok(!("error" in created));
 assert.equal(created.priority, "HIGH");
@@ -23,7 +20,6 @@ assert.deepEqual(parseTaskPatch({ priority: "URGENT" }), { priority: "URGENT" })
 assert.equal((parseTaskPatch({ priority: "NOPE" }) as any).error, "invalid_priority");
 assert.deepEqual(parseTaskPatch({ status: "DONE" }), { status: "DONE" }, "no priority unless sent");
 
-// --- Dependencies: a waits on b, b waits on c ---
 const edges = [
   { taskId: "a", dependsOnId: "b" },
   { taskId: "b", dependsOnId: "c" },
@@ -35,7 +31,6 @@ assert.equal(wouldCreateCycle(edges, "a", "c"), false, "shortcut is fine");
 assert.equal(wouldCreateCycle(edges, "d", "a"), false, "new task waiting on a chain");
 assert.equal(wouldCreateCycle([...edges, { taskId: "c", dependsOnId: "b" }], "x", "a"), false, "existing loop elsewhere doesn't hang");
 
-// --- Comments ---
 assert.equal(parseCommentBody("  hi "), "hi");
 assert.equal((parseCommentBody("   ") as any).error, "missing_body");
 assert.equal((parseCommentBody("x".repeat(COMMENT_MAX + 1)) as any).error, "body_too_long");
@@ -47,8 +42,7 @@ assert.equal((parseCommentCreate({ targetKind: "PROJECT", body: "x" }) as any).e
 assert.deepEqual(filterMentions(["u1", "outsider", "u2"], ["u2", "u1", "u3"]), ["u1", "u2"]);
 assert.deepEqual(filterMentions(["u1"], []), [], "personal workspace with nobody else");
 
-// --- View helpers ---
-const dec = monthGrid(2026, 11); // December 2026 starts on a Tuesday
+const dec = monthGrid(2026, 11);
 assert.equal(dec.length % 7, 0);
 assert.equal(dec[0], null);
 assert.equal(dec[1], "2026-12-01");

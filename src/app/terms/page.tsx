@@ -12,7 +12,6 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-ink text-ink-text">
-      {/* Premium Header */}
       <header className="max-w-4xl mx-auto pt-12 pb-6 px-6 flex items-center justify-between border-b border-line">
         <Link href="/" className="flex items-center gap-3 group">
           <VyrisMark size="md" className="transition-transform group-hover:scale-105" />
@@ -20,7 +19,6 @@ export default function TermsPage() {
             Vyris
           </span>
         </Link>
-        {/* Absolute: this page is also served through the waitlist proxy, which has no /login. */}
         <a
           href={`${SITE_URL}/login`}
           className="text-xs font-mono text-muted hover:text-brass transition-colors"
@@ -29,10 +27,8 @@ export default function TermsPage() {
         </a>
       </header>
 
-      {/* Main Terms of Service Container */}
       <main className="max-w-3xl mx-auto px-6 py-16">
         <div className="bg-panel border border-line rounded-2xl p-8 lg:p-12 relative overflow-hidden shadow-xl">
-          {/* Decorative drift orbit background element */}
           <svg
             className="absolute -right-24 -top-24 opacity-[0.04] animate-orbit-drift pointer-events-none"
             width="320"

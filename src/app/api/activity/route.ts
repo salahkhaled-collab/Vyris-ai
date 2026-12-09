@@ -5,7 +5,6 @@ import { recordVisit } from "@/lib/investor-metrics-server";
 
 export const dynamic = "force-dynamic";
 
-/** POST /api/activity: "this user opened the app today". Stores only the day. */
 export async function POST() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -14,6 +13,5 @@ export async function POST() {
   } catch (err) {
     console.error("Recording visit failed:", err);
   }
-  // Never an error to the browser: metrics must not get in the user's way.
   return NextResponse.json({ ok: true });
 }

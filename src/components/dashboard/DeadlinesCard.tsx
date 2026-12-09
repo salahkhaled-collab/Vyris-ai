@@ -30,7 +30,6 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["minute", 60_000],
 ];
 
-/** "in 2 days", "3 hours ago". */
 export function relativeDue(iso: string, now: Date): string {
   const diff = new Date(iso).getTime() - now.getTime();
   const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
@@ -40,7 +39,6 @@ export function relativeDue(iso: string, now: Date): string {
   return rtf.format(0, "minute");
 }
 
-/** "Tue, Dec 3, 11:59 PM" in the browser's zone. */
 export function dueDate(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
     weekday: "short",
@@ -51,11 +49,9 @@ export function dueDate(iso: string): string {
   });
 }
 
-/** Student dashboard: what's due soon, with a way into /study. */
 export function DeadlinesCard({ className, assignments }: { className?: string; assignments?: StudyAssignment[] | null }) {
   const [fetched, setItems] = useState<StudyAssignment[] | null>(null);
   const [failed, setFailed] = useState(false);
-  // A parent that already loaded the list passes it in (null while loading); otherwise fetch it here.
   const items = assignments !== undefined ? assignments : fetched;
   useEffect(() => {
     if (assignments !== undefined) return;

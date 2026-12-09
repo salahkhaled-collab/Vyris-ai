@@ -1,6 +1,3 @@
-// Vyris service worker: shows the morning reminder and opens Vyris when it's tapped.
-// Nothing is cached here; the app always loads fresh from the network.
-
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 

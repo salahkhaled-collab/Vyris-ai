@@ -7,7 +7,6 @@ import { validateBot } from "@/lib/bots";
 import { validateSchedule } from "@/lib/bot-schedule";
 import { botSelect } from "@/lib/bots-server";
 
-/** Only the owner edits or deletes a bot, and only inside the active workspace. */
 async function ownBot(userId: string, id: string) {
   const scope = await getScope(userId);
   const bot = await prisma.bot.findFirst({ where: { id, workspaceId: scope.workspaceId, ownerId: scope.userId }, select: { id: true } });
@@ -20,9 +19,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   const { bot } = await ownBot(session.user.id, params.id);
   if (!bot) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (body && typeof body.paused === "boolean" && Object.keys(body).length === 1) {
+    const updated = await prisma.bot.update({ where: { id: bot.id }, data: { paused: body.paused }, select: botSelect });
+    return NextResponse.json({ bot: { ...updated, mine: true } });
+  }
   const checked = validateBot(body);
   if (!checked.ok) return NextResponse.json({ error: "invalid_body", message: checked.error }, { status: 400 });
-  // Schedule (phase 2): omitted = unchanged, null = chat only.
   let schedule = {};
   if (body && "schedule" in body) {
     const s = validateSchedule(body.schedule);

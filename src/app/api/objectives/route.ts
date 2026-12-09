@@ -22,7 +22,6 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
   });
 
-  // progress is derived, never stored — computed fresh on every read
   const withProgress = objectives.map((o) => ({
     ...o,
     progress: computeProgress(o.keyResults),
@@ -75,8 +74,6 @@ export async function POST(req: NextRequest) {
       title: body.title.trim().slice(0, 300),
       quarter: body.quarter.trim().slice(0, 20),
       ownerId: session.user.id,
-      // Never trust a workspace or teamId from the client: both come from the
-      // caller's active workspace.
       workspaceId: scope.workspaceId,
       teamId: body.shareWithTeam ? scope.teamId : null,
       keyResults: {

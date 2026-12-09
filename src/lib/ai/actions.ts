@@ -1,10 +1,3 @@
-// src/lib/ai/actions.ts
-//
-// AI actions need the user's approval. When the assistant calls a tool that
-// creates or changes data, nothing runs: the call becomes a proposal shown in
-// the chat with Approve / Dismiss. Approving runs the same tool, as the user,
-// through POST /api/ai/actions, so every scope check in runTool still applies.
-
 import { prisma } from "@/lib/prisma";
 import { ownedFilter, scopeFilter, type Scope } from "./scope";
 import { workspaceMembersWhere } from "@/lib/workspace";
@@ -40,9 +33,7 @@ export function isWriteTool(name: string): name is VyrisToolName {
   return WRITE_TOOLS.has(name);
 }
 
-/** Longest text any proposed field may carry; longer proposals are refused, so nothing is hidden from the user. */
 export const MAX_FIELD_CHARS = 1000;
-/** Fields that carry a whole text (a comment, a doc body); still shown in full before approval. */
 const LONG_FIELDS: Record<string, Record<string, number>> = {
   add_comment: { body: 4000 },
   create_doc: { body: 8000 },
@@ -65,12 +56,6 @@ function tooLong(v: unknown): boolean {
   return false;
 }
 
-/**
- * One shared step before a proposal is shown AND before it runs: enum values
- * are trimmed and upper-cased and must be valid (no silent fallback to a
- * default), and no text field may exceed MAX_FIELD_CHARS. What the user
- * approves is exactly what runs.
- */
 export function normalizeActionInput(
   tool: string,
   input: Record<string, unknown>
@@ -109,13 +94,7 @@ export function normalizeActionInput(
   return { ok: true, input: out };
 }
 
-/**
- * Every field the action will save, as "Label: value" lines, so nothing is
- * hidden behind the one-line summary. Values are shown in full (they are
- * capped at MAX_FIELD_CHARS by normalizeActionInput).
- */
 export function actionDetails(input: Record<string, unknown>): string[] {
-  // "dueDateISO" -> "Due date", "projectId" -> "Project id"
   const label = (k: string) => {
     const words = k.replace(/ISO$/, "").replace(/([A-Z])/g, " $1").trim().toLowerCase();
     return words.charAt(0).toUpperCase() + words.slice(1);
@@ -125,8 +104,6 @@ export function actionDetails(input: Record<string, unknown>): string[] {
   const lines: string[] = [];
   for (const [k, v] of Object.entries(input)) {
     if (v === undefined || v === null || v === "") continue;
-    // Record ids are internal; the summary already names the record (looked
-    // up in the caller's scope), and an id carries nothing that gets saved.
     if (/Id$/.test(k)) continue;
     if (Array.isArray(v)) {
       v.forEach((item, i) => {
@@ -143,17 +120,13 @@ export function actionDetails(input: Record<string, unknown>): string[] {
 }
 
 export interface PendingAction {
-  /** The model's tool-call id; unique within one reply. */
   id: string;
   tool: VyrisToolName;
   input: Record<string, unknown>;
-  /** One line the user reads before approving, e.g. Create project "Q3 launch". */
   summary: string;
-  /** Every field that will be saved, shown under the summary. */
   details: string[];
 }
 
-/** What the model is told instead of a tool result: nothing happened yet. */
 export const AWAITING_APPROVAL = {
   ok: true,
   status: "awaiting_user_approval",
@@ -162,7 +135,6 @@ export const AWAITING_APPROVAL = {
 };
 
 const str = (v: unknown, max = 120): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
-/** Quote a value safely: embedded quotes can't make it read as two values. */
 const q = (v: string) => JSON.stringify(v);
 
 const STATUS_LABEL: Record<string, string> = {
@@ -176,10 +148,6 @@ const STATUS_LABEL: Record<string, string> = {
   DROPPED: "Dropped",
 };
 
-/**
- * Pure part of the summary: built from the tool input and names already looked
- * up. Kept separate so it can be tested without a database.
- */
 export function summarizeAction(
   tool: string,
   input: Record<string, unknown>,
@@ -254,7 +222,6 @@ export function summarizeAction(
   }
 }
 
-/** Summary with record names looked up inside the caller's scope (never outside it). */
 export async function describeAction(tool: string, input: Record<string, unknown>, scope: Scope): Promise<string> {
   const where = scopeFilter(scope);
   const names: Parameters<typeof summarizeAction>[2] = {};
@@ -269,7 +236,6 @@ export async function describeAction(tool: string, input: Record<string, unknown
       const p = await prisma.project.findFirst({ where: { id: projectId, ...where }, select: { title: true } });
       if (p) names.project = p.title;
     }
-    // add_comment names its target by kind + id.
     const targetId = str(input.targetId, 100);
     const targetKind = str(input.targetKind).toUpperCase();
     if (targetId && targetKind === "TASK") {
@@ -311,7 +277,6 @@ export async function describeAction(tool: string, input: Record<string, unknown
       if (u) names.person = u.name ?? u.email ?? undefined;
     }
   } catch {
-    // Names are a nicety; the summary still works without them.
   }
   return summarizeAction(tool, input, names);
 }

@@ -10,12 +10,7 @@ import { GraphError, OutlookReconnectNeeded, getOutlookMessageMeta, mailSourceFo
 
 const MAX_LINKS_PER_PROJECT = 200;
 
-/** Gmail message ids: short, URL-safe. */
 const GMAIL_ID = /^[A-Za-z0-9_-]{6,128}$/;
-/**
- * Outlook message ids are longer base64 and can hold '+', '/' and '='. They
- * only ever reach Graph URL-encoded, so these characters are safe.
- */
 const OUTLOOK_ID = /^[A-Za-z0-9_\-+/=]{6,512}$/;
 
 const SELECT = {
@@ -31,7 +26,6 @@ const SELECT = {
   createdAt: true,
 } as const;
 
-/** The project, if the caller can see it (own or same team). */
 async function visibleProject(userId: string, projectId: string) {
   const scope = await getScope(userId);
   return prisma.project.findFirst({
@@ -40,7 +34,6 @@ async function visibleProject(userId: string, projectId: string) {
   });
 }
 
-/** GET /api/projects/:id/emails — emails saved to this project, newest first. */
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -53,24 +46,13 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     orderBy: { receivedAt: "desc" },
     take: 50,
   });
-  // Which service each email came from, so the link opens the right one.
   return NextResponse.json({ emails: emails.map((e) => ({ ...e, source: savedEmailSource(e.threadId) })) });
 }
 
-/**
- * Gmail thread ids are short hex; Outlook conversation ids are long base64.
- * (There's no column for it, so it's told apart by the id's shape.)
- */
 function savedEmailSource(threadId: string): "gmail" | "outlook" {
   return /^[0-9a-f]{1,32}$/i.test(threadId) ? "gmail" : "outlook";
 }
 
-/**
- * POST /api/projects/:id/emails { messageId } — save a Gmail or Outlook thread
- * to a project (whichever mail service the caller reads from). Subject, sender
- * and snippet are read from the caller's own mailbox, never from the request,
- * so nobody can attach an email they don't have.
- */
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -82,7 +64,6 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: "invalid_input", message: "Pick an email first." }, { status: 400 });
   }
   const source = await mailSourceFor(userId);
-  // Gmail ids keep their original, stricter check.
   if (source !== "outlook" && !GMAIL_ID.test(messageId)) {
     return NextResponse.json({ error: "invalid_input", message: "Pick an email first." }, { status: 400 });
   }
@@ -93,7 +74,6 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   let meta;
   if (source === "outlook") {
     try {
-      // Refreshes and retries once if Microsoft rejects the token.
       const result = await withMicrosoftToken(userId, "mail", (accessToken) => getOutlookMessageMeta(accessToken, messageId));
       if ("error" in result) {
         return NextResponse.json({ error: "no_outlook", message: "Connect Outlook to save emails." }, { status: 401 });
@@ -111,7 +91,6 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
   } else {
     try {
-      // Refreshes and retries once if Google rejects the token.
       const result = await withGoogleToken(userId, "gmail", (accessToken) => getMessageMeta(accessToken, messageId));
       if ("error" in result) {
         return NextResponse.json({ error: "no_gmail", message: googleConnectMessage(result.error, "save emails") }, { status: 401 });
@@ -142,7 +121,6 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     snippet: meta.snippet.slice(0, 500),
     receivedAt: new Date(meta.timestamp),
   };
-  // One row per thread per project: saving a newer message of the same thread refreshes it.
   const email = await prisma.projectEmail.upsert({
     where: { projectId_threadId: { projectId: project.id, threadId: meta.threadId } },
     create: { ...data, projectId: project.id, threadId: meta.threadId, linkedById: userId },
@@ -152,7 +130,6 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   return NextResponse.json({ email, project: { id: project.id, title: project.title } }, { status: 201 });
 }
 
-/** DELETE /api/projects/:id/emails?linkId=… — unlink (whoever saved it, or the project owner). */
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

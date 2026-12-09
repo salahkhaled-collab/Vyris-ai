@@ -11,13 +11,11 @@ export default function OnboardingWelcomePage() {
   const { completeOnboarding } = useUser();
   const [skipping, setSkipping] = useState(false);
 
-  // Skipping still marks onboarding done, or "/" would send the user back here.
   async function skip() {
     setSkipping(true);
     try {
       await completeOnboarding();
     } catch {
-      // Not fatal: the dashboard works either way.
     }
     router.push("/dashboard");
   }

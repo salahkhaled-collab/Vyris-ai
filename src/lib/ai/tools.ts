@@ -1,4 +1,3 @@
-
 import { eventKind } from "@/lib/event-kind";
 import { prisma } from "@/lib/prisma";
 import { ownedFilter, scopeFilter, type Scope } from "./scope";
@@ -34,13 +33,10 @@ const MAX_ATTENTION_ITEMS = 20;
 const MAX_DECISION_OPTIONS = 6;
 const MAX_POINTS_PER_SIDE = 6;
 const MAX_RECOMMENDATION = 1200;
-// Below assistant.ts MAX_TOOL_RESULT_CHARS (12,000) so JSON escaping never cuts the result mid-way.
 const MAX_DOC_READ = 10_000;
-/** People's writing (docs, comments) as data: angle brackets removed so it can't fake prompt markup. */
 const peopleText = (v: string) => v.replace(/[<>]/g, " ");
 const MAX_DOC_WRITE = 8000;
 
-/** Clean a list of short strings (pros/cons): trimmed, non-empty, capped. */
 function cleanList(value: unknown, max: number): string[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -53,7 +49,6 @@ type ProjectMatch =
   | { ok: true; project: { id: string; title: string } }
   | { ok: false; error: string; candidates?: string[] };
 
-/** Find one project in scope by id, or by an exact-then-unique title match. */
 async function resolveProject(
   where: ReturnType<typeof scopeFilter>,
   projectId: string,
@@ -82,15 +77,10 @@ async function resolveProject(
   return { ok: true, project: chosen };
 }
 
-/**
- * Text from outside Vyris (emails, invites) for the model to read: one line,
- * length-capped, and without angle brackets so it can't fake prompt markup.
- */
 function untrusted(value: string, max: number): string {
   return value.replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-/** Parse an optional ISO date; undefined means "invalid", null means "none given". */
 function parseOptionalDate(value: unknown): Date | null | undefined {
   const raw = s(value);
   if (!raw) return null;
@@ -503,7 +493,6 @@ export const VYRIS_TOOLS = [
       properties: {
         title: { type: "string" },
         body: { type: "string", description: "At most 8000 characters." },
-        // Models often send null for "no project"; strict providers reject that unless the schema allows it.
         projectId: { type: ["string", "null"], description: "Share with this project. Omit or null for a private doc." },
       },
       required: ["title", "body"],
@@ -548,7 +537,6 @@ export const VYRIS_TOOLS = [
 
 export type VyrisToolName = (typeof VYRIS_TOOLS)[number]["name"];
 
-//    Executors 
 export async function runTool(
   name: VyrisToolName,
   input: Record<string, unknown>,
@@ -661,8 +649,6 @@ export async function runTool(
     case "search_contacts": {
       const query = (input.query as string) ?? "";
       return prisma.contact.findMany({
-        // The search terms go inside AND: a second top-level OR would replace
-        // the scope's "mine or shared" OR and expose teammates' private contacts.
         where: {
           ...where,
           AND: [
@@ -704,7 +690,6 @@ export async function runTool(
         data: { title, description: s(input.description) || null, ownerId: scope.userId, workspaceId: scope.workspaceId },
         select: { id: true, title: true, status: true },
       });
-      // Changes approved through the assistant show in the activity feed like any other.
       await logActivity(scope, { verb: "created", targetKind: "PROJECT", targetId: created.id, projectId: created.id, summary: created.title });
       return { ok: true, created };
     }
@@ -734,7 +719,6 @@ export async function runTool(
       const status = pick(input.status, ["TODO", "IN_PROGRESS", "BLOCKED", "DONE"] as const, "TODO");
       const task = await prisma.task.findFirst({ where: { id: taskId, ...taskScope }, select: { id: true, status: true, projectId: true } });
       if (!task) return { ok: false, error: "Task not found." };
-      // A blocked reason only lives while the task is BLOCKED; any other status clears it.
       const blockedReason = status === "BLOCKED" ? s(input.blockedReason).slice(0, MAX_BLOCKED_REASON) || null : null;
       const completedAt = completedAtChange(task.status, status);
       const updated = await prisma.task.update({
@@ -814,7 +798,6 @@ export async function runTool(
         return { ok: false, error: `At most ${MAX_PLAN_TASKS} tasks per plan. Split it into phases.` };
       }
 
-      // Validate everything first, so a bad entry never leaves a half-created plan.
       const planned: { title: string; dueDate: Date | null }[] = [];
       for (const [index, item] of raw.entries()) {
         const entry = typeof item === "object" && item !== null ? (item as Record<string, unknown>) : {};
@@ -940,7 +923,6 @@ export async function runTool(
           start: e.start?.dateTime ?? e.start?.date ?? null,
           end: e.end?.dateTime ?? e.end?.date ?? null,
           allDay: !e.start?.dateTime,
-          // A reminder is the user's own item (no other people); don't call it a meeting.
           kind: eventKind(e),
           attendees: (e.attendees ?? [])
             .filter((a) => !a.self && !a.resource && a.email)
@@ -961,7 +943,6 @@ export async function runTool(
       let found;
       if ((await mailSourceFor(scope.userId)) === "outlook") {
         try {
-          // Gmail-style query, translated for Microsoft Graph.
           const result = await withMicrosoftToken(scope.userId, "mail", (accessToken) => searchOutlookMessages(accessToken, query, max));
           if ("error" in result) {
             return { ok: false, error: "Outlook isn't connected. Tell the user to connect it from the Inbox page." };
@@ -975,7 +956,6 @@ export async function runTool(
         }
       } else {
         try {
-          // Refreshes and retries once if Google rejects the token.
           const result = await withGoogleToken(scope.userId, "gmail", (accessToken) => searchMessages(accessToken, query, max));
           if ("error" in result) {
             return { ok: false, error: "Gmail isn't connected. Tell the user to connect it from the Inbox page." };
@@ -1101,10 +1081,8 @@ export async function runTool(
     }
 
     case "get_commitments": {
-      // Promises are personal: always the caller's own, even in a team.
       const select = { id: true, text: true, counterpart: true, direction: true, dueDate: true, status: true } as const;
       const [openRows, closedRows, user] = await Promise.all([
-        // Oldest due first, so late promises are never the ones left out.
         prisma.commitment.findMany({
           where: { ...ownedFilter(scope), status: "OPEN" },
           select,
@@ -1251,7 +1229,6 @@ export async function runTool(
       const q = s(input.query).slice(0, 100);
       if (q.length < 2) return { ok: false, error: "Search for at least 2 characters." };
       const has = { contains: q, mode: "insensitive" as const };
-      // Every search sits in AND next to the access filter, never replacing it.
       const [projects, tasks, contacts, promises, decisions, docs] = await Promise.all([
         prisma.project.findMany({ where: { ...where, AND: [{ OR: [{ title: has }, { description: has }] }] }, select: { id: true, title: true, status: true }, take: 8 }),
         prisma.task.findMany({
@@ -1291,7 +1268,6 @@ export async function runTool(
     }
 
     case "add_board_stickies": {
-      // Read-modify-write guarded by updatedAt: an autosave landing in between must not be undone.
       for (let attempt = 0; attempt < 2; attempt++) {
       const board = await prisma.doc.findFirst({
         where: { id: s(input.docId), kind: "BOARD", ...docAccessWhere(scope) },
@@ -1306,14 +1282,13 @@ export async function runTool(
       const content = (board.content ?? {}) as { type?: string; elements?: unknown[]; pending?: unknown[] };
       const elements = Array.isArray(content.elements) ? content.elements : [];
       const pending = Array.isArray(content.pending) ? content.pending : [];
-      // Place after existing elements and anything already waiting to be placed.
       const at = rightOfContent([...elements, ...pending]);
       const next = { type: "board", elements, pending: [...pending, ...stickyGroup(s(input.title).slice(0, 60) || "Ideas", at.x, at.y, items)] };
       const saved = await prisma.doc.updateMany({
         where: { id: board.id, updatedAt: board.updatedAt },
         data: { content: next as Prisma.InputJsonValue, text: contentText(next), updatedById: scope.userId },
       });
-      if (saved.count === 0) continue; // someone saved meanwhile: re-read and append to their version
+      if (saved.count === 0) continue;
       await logActivity(scope, { verb: "edited", targetKind: "DOC", targetId: board.id, projectId: docEventProject(board), summary: board.title });
       return { ok: true, added: items.length, board: board.title, link: `/docs/${board.id}` };
       }

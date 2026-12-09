@@ -1,9 +1,9 @@
 "use client";
 
-// Vyris Bots: ready-made and custom assistants, each with its own job and tool areas.
 import { useEffect, useState } from "react";
-import { Clock, MessageSquare, Pencil, Play, Plus, Trash2, Users } from "lucide-react";
+import { Clock, MessageSquare, Pause, Pencil, Play, Plus, Trash2, Users } from "lucide-react";
 import { PendingActions, type PendingActionView } from "@/components/ai/PendingActions";
+import { ChatText } from "@/components/ai/ChatText";
 import { DAY_NAMES, SCHEDULE_TASK_MAX, describeSchedule, scheduleOf } from "@/lib/bot-schedule";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
@@ -26,6 +26,7 @@ interface BotRow {
   scheduleDay: number | null;
   scheduleTask: string | null;
   lastRunAt: string | null;
+  paused: boolean;
 }
 type Sched = { kind: "" | "DAILY" | "WEEKLY"; hour: number; day: number; task: string };
 type Draft = { id?: string; name: string; description: string; instructions: string; areas: string[]; shared: boolean; sched: Sched };
@@ -40,7 +41,7 @@ interface RunRow {
 }
 const noSched: Sched = { kind: "", hour: 9, day: 5, task: "" };
 
-const BTN = "px-3 py-1.5 rounded-lg text-xs font-medium";
+const BTN = "px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap";
 const blank: Draft = { name: "", description: "", instructions: "", areas: ["tasks"], shared: false, sched: noSched };
 const areaLabel = (id: string) => BOT_AREAS.find((a) => a.id === id)?.label ?? id;
 
@@ -51,6 +52,9 @@ export default function BotsPage() {
   const [error, setError] = useState<string | null>(null);
   const [runs, setRuns] = useState<RunRow[]>([]);
   const [running, setRunning] = useState<string | null>(null);
+  const mineBots = (bots ?? []).filter((b) => b.mine && scheduleOf(b));
+  const allPaused = mineBots.length > 0 && mineBots.every((b) => b.paused);
+  const availableTemplates = BOT_TEMPLATES.filter((t) => !(bots ?? []).some((b) => b.mine && b.template === t.id));
 
   async function load() {
     const r = await fetch("/api/bots").catch(() => null);
@@ -119,10 +123,11 @@ export default function BotsPage() {
           </div>
         )}
 
+        {availableTemplates.length > 0 && (
         <section>
           <h2 className="font-display text-lg mb-3">Ready-made bots</h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {BOT_TEMPLATES.map((t) => (
+            {availableTemplates.map((t) => (
               <Panel key={t.id} className="p-4 flex flex-col">
                 <div className="font-medium text-sm">{t.name}</div>
                 <p className="text-xs text-muted mt-1 flex-1">{t.description}</p>
@@ -144,14 +149,27 @@ export default function BotsPage() {
             ))}
           </div>
         </section>
+        )}
 
         <section>
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-display text-lg">Your bots</h2>
-            <button onClick={() => setDraft({ ...blank })} className={cn(BTN, "flex items-center gap-1.5 bg-panel-2")}>
-              <Plus className="w-3.5 h-3.5" strokeWidth={2} />
-              New bot
-            </button>
+            <div className="flex gap-2">
+              {mineBots.length > 0 && (
+                <button
+                  onClick={() => void send("/api/bots", "PATCH", { paused: !allPaused })}
+                  disabled={busy}
+                  className={cn(BTN, "flex items-center gap-1.5 bg-panel-2 disabled:opacity-50")}
+                >
+                  {allPaused ? <Play className="w-3.5 h-3.5" strokeWidth={1.9} /> : <Pause className="w-3.5 h-3.5" strokeWidth={1.9} />}
+                  {allPaused ? "Resume all" : "Pause all"}
+                </button>
+              )}
+              <button onClick={() => setDraft({ ...blank })} className={cn(BTN, "flex items-center gap-1.5 bg-panel-2")}>
+                <Plus className="w-3.5 h-3.5" strokeWidth={2} />
+                New bot
+              </button>
+            </div>
           </div>
 
           {draft && (
@@ -303,10 +321,10 @@ export default function BotsPage() {
                 {b.mine && scheduleOf(b) && (
                   <div className="flex items-center gap-1 text-[11px] text-muted mt-2">
                     <Clock className="w-3 h-3" strokeWidth={1.75} />
-                    {describeSchedule(scheduleOf(b))}
+                    {b.paused ? `Paused (${describeSchedule(scheduleOf(b))})` : `On: ${describeSchedule(scheduleOf(b))}`}
                   </div>
                 )}
-                <div className="flex gap-2 mt-3">
+                <div className="flex flex-wrap gap-2 mt-3">
                   <button onClick={() => openAskVyris({ botId: b.id })} className={cn(BTN, "flex items-center gap-1.5 bg-brass text-white")}>
                     <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.9} />
                     Chat
@@ -322,6 +340,18 @@ export default function BotsPage() {
                         <Play className="w-3.5 h-3.5" strokeWidth={1.9} />
                         {running === b.id ? "Running..." : "Run now"}
                       </button>
+                      {scheduleOf(b) && (
+                        <button
+                          onClick={() => void send(`/api/bots/${encodeURIComponent(b.id)}`, "PATCH", { paused: !b.paused })}
+                          disabled={busy}
+                          aria-pressed={b.paused}
+                          aria-label={`${b.paused ? "Resume" : "Pause"} ${b.name}`}
+                          className={cn(BTN, "flex items-center gap-1.5 bg-panel-2 disabled:opacity-50")}
+                        >
+                          {b.paused ? <Play className="w-3.5 h-3.5" strokeWidth={1.9} /> : <Pause className="w-3.5 h-3.5" strokeWidth={1.9} />}
+                          {b.paused ? "Resume" : "Pause"}
+                        </button>
+                      )}
                       <button
                         onClick={() =>
                           setDraft({
@@ -369,7 +399,7 @@ export default function BotsPage() {
                       {run.status !== "SUCCESS" && ` · ${runLabel(run)}`}
                     </span>
                   </div>
-                  <p dir="auto" className="text-sm mt-2 whitespace-pre-wrap">{run.reply}</p>
+                  <ChatText text={run.reply} className="text-sm mt-2" />
                   {run.actions.length > 0 && (
                     <div className="mt-3">
                       <PendingActions actions={run.actions} handled={run.handled} runId={run.id} onSettled={(id, st) => remember(run.id, id, st)} />
@@ -385,7 +415,6 @@ export default function BotsPage() {
   );
 }
 
-/** RUNNING for more than 10 minutes means the run was cut off. */
 function runLabel(run: { status: string; createdAt: string }): string {
   if (run.status === "RUNNING") return Date.now() - new Date(run.createdAt).getTime() > 10 * 60_000 ? "Didn't finish" : "Running...";
   return run.status === "FAILED" ? "Failed" : "Skipped";

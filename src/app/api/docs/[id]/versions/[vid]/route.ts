@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { docAccessWhere } from "@/lib/docs";
 import { notFound, requireScope } from "@/lib/docs-server";
 
-/** One version of a visible doc, with its content. */
 export async function GET(_req: NextRequest, { params }: { params: { id: string; vid: string } }) {
   const auth = await requireScope();
   if ("res" in auth) return auth.res;

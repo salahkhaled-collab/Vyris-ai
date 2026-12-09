@@ -1,6 +1,3 @@
-// A Google token that Google rejects: refresh once and retry; if still
-// rejected, mark the connection broken (so the app shows Connect and daily jobs
-// skip the user) and say so. No network: Prisma and fetch are stubbed.
 import assert from "node:assert/strict";
 const { prisma } = require("@/lib/prisma");
 const D = (n: string, v: any) => Object.defineProperty(prisma, n, { value: v, configurable: true, writable: true });

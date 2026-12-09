@@ -19,7 +19,6 @@ interface Entry {
 
 const MOOD_EMOJI: Record<Mood, string> = { bad: "😕", ok: "🙂", great: "🤩" };
 
-/** Owner-only list of in-app feedback (ADMIN_EMAILS). */
 export default function FeedbackAdminPage() {
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "closed" | "error">("loading");
