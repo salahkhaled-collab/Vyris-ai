@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { sendMorningPushes } from "@/lib/push-server";
-import { executeRun, queueDueBots } from "@/lib/bots-runner";
+import { executeRun, queueDueBots, releaseQueuedRuns } from "@/lib/bots-runner";
 import { seedPendingUsers } from "@/lib/bots-rules-server";
 
 export const dynamic = "force-dynamic";
@@ -13,12 +13,17 @@ function sameSecret(given: string, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-async function runInBatches(ids: string[], size: number, run: (id: string) => Promise<{ status: string }>): Promise<number> {
+const RULE_BATCH = 8;
+const START_RULE_BATCHES_UNTIL_MS = 25_000;
+
+async function runInBatches(ids: string[], size: number, deadline: number, run: (id: string) => Promise<{ status: string }>): Promise<number> {
   let done = 0;
-  for (let i = 0; i < ids.length; i += size) {
+  let i = 0;
+  for (; i < ids.length && Date.now() < deadline; i += size) {
     const results = await Promise.allSettled(ids.slice(i, i + size).map(run));
     done += results.filter((r) => r.status === "fulfilled").length;
   }
+  if (i < ids.length) await releaseQueuedRuns(ids.slice(i)).catch((err) => console.error("[cron] releasing bot runs failed:", err));
   return done;
 }
 
@@ -29,6 +34,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const now = new Date();
+  const startedAt = Date.now();
   const [r, bots] = await Promise.all([
     sendMorningPushes(now, Date.now() + 50_000).catch((err: unknown) => {
       console.error("[cron] notifications failed:", err);
@@ -52,7 +58,7 @@ export async function GET(req: NextRequest) {
               })
             )
           ),
-          runInBatches(ruleRuns, 8, executeRun),
+          runInBatches(ruleRuns, RULE_BATCH, startedAt + START_RULE_BATCHES_UNTIL_MS, executeRun),
         ]);
         const started = results.filter((r) => r.status === "fulfilled" && r.value.ok).length;
         return { due, queued: queued.length + ruleRuns.length, started: started + ruleDone, seeded };

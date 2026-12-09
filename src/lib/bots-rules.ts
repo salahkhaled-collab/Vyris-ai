@@ -47,7 +47,7 @@ export function promiseReport(rows: PromiseRow[], now: Date, timeZone: string): 
   const weekEnd = addDays(today, 7);
   const dated = rows
     .filter((r) => r.dueDate)
-    .map((r) => ({ ...r, day: dayIn(r.dueDate as Date, timeZone) }))
+    .map((r) => ({ ...r, day: (r.dueDate as Date).toISOString().slice(0, 10) }))
     .sort((a, b) => a.day.localeCompare(b.day));
   const who = (r: PromiseRow) => r.counterpart?.trim() || "someone";
   const lateMine = dated.filter((r) => r.day < today && r.direction === "MINE");

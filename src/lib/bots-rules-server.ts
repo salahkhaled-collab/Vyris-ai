@@ -62,7 +62,7 @@ async function weekly(scope: Scope, now: Date, timeZone: string): Promise<RuleRe
   const rows: WeeklyProject[] = projects.map((p) => {
     const mine = tasks.filter((t) => t.projectId === p.id);
     const open = mine.filter((t) => t.status !== "DONE");
-    const dated = open.filter((t) => t.dueDate).map((t) => ({ title: t.title, day: dayIn(t.dueDate as Date, timeZone) }));
+    const dated = open.filter((t) => t.dueDate).map((t) => ({ title: t.title, day: (t.dueDate as Date).toISOString().slice(0, 10) }));
     return {
       title: p.title,
       done: mine.filter((t) => t.status === "DONE").map((t) => t.title),
@@ -151,6 +151,18 @@ export async function runRuleBot(
 }
 
 export async function seedDefaultBots(userId: string, workspaceId: string): Promise<number> {
+  const now = new Date();
+  const claim = await prisma.user.updateMany({ where: { id: userId, botsSeededAt: null }, data: { botsSeededAt: now } });
+  if (claim.count !== 1) return 0;
+  try {
+    return await createMissingBots(userId, workspaceId, now);
+  } catch (err) {
+    await prisma.user.update({ where: { id: userId }, data: { botsSeededAt: null } }).catch(() => null);
+    throw err;
+  }
+}
+
+async function createMissingBots(userId: string, workspaceId: string, now: Date): Promise<number> {
   const existing = await prisma.bot.findMany({ where: { ownerId: userId, workspaceId, template: { in: [...RULE_BOTS] } }, select: { template: true } });
   const have = new Set(existing.map((b) => b.template));
   const missing = BOT_TEMPLATES.filter((t) => (RULE_BOTS as readonly string[]).includes(t.id) && !have.has(t.id));
@@ -170,15 +182,15 @@ export async function seedDefaultBots(userId: string, workspaceId: string): Prom
           scheduleHour: s.hour,
           scheduleDay: s.day,
           scheduleTask: t.description,
+          lastRunAt: now,
         };
       }),
     });
   }
-  await prisma.user.update({ where: { id: userId }, data: { botsSeededAt: new Date() } });
   return missing.length;
 }
 
-export async function seedPendingUsers(limit = 100): Promise<number> {
+export async function seedPendingUsers(limit = 20): Promise<number> {
   const users = await prisma.user.findMany({
     where: { botsSeededAt: null, activeWorkspaceId: { not: null } },
     select: { id: true, activeWorkspaceId: true },

@@ -10,7 +10,7 @@ import { runRuleBot } from "@/lib/bots-rules-server";
 
 const REPLY_MAX = 8000;
 export const MAX_RUNS_PER_HOUR = 10;
-export const MAX_RULE_RUNS_PER_HOUR = 40;
+export const MAX_RULE_RUNS_PER_HOUR = 24;
 const KEEP_RUNS = 30;
 export const QUEUED = "Queued";
 const STARTED = "Running";
@@ -134,4 +134,13 @@ export function hasOpenProposals(actions: unknown, handled: unknown): boolean {
   const ids = Array.isArray(actions) ? actions.map((a) => (a as { id?: unknown })?.id).filter((x): x is string => typeof x === "string") : [];
   const done = handled && typeof handled === "object" ? (handled as Record<string, unknown>) : {};
   return ids.some((id) => !done[id]);
+}
+
+export async function releaseQueuedRuns(runIds: string[]): Promise<number> {
+  if (!runIds.length) return 0;
+  const runs = await prisma.botRun.findMany({ where: { id: { in: runIds }, status: "RUNNING", reply: QUEUED }, select: { id: true, botId: true } });
+  if (!runs.length) return 0;
+  await prisma.botRun.deleteMany({ where: { id: { in: runs.map((r) => r.id) }, reply: QUEUED } });
+  await prisma.bot.updateMany({ where: { id: { in: runs.map((r) => r.botId) } }, data: { lastRunAt: null } });
+  return runs.length;
 }

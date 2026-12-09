@@ -102,4 +102,8 @@ assert.match(plan.reply, /Messy: 4 tasks/);
 assert.ok(!plan.reply.includes("Old empty"));
 assert.equal(plannerReport([], now, tz).empty, true);
 
+const ny = promiseReport([{ text: "call", counterpart: "Sam", direction: "MINE", dueDate: new Date("2026-12-09T00:00:00Z") }], new Date("2026-12-09T15:00:00Z"), "America/New_York");
+assert.match(ny.reply, /Due today/);
+assert.ok(!ny.reply.includes("Late"));
+
 console.log("bots-rules ok");
