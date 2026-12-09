@@ -510,6 +510,16 @@ export const VYRIS_TOOLS = [
     },
   },
   {
+    name: "search_workspace",
+    description:
+      "Search everything the user can see for a word or name (a client, a person, a topic): projects, tasks, contacts, promises, decisions and docs, in one call. Use it for 'everything about X' and when you don't know which area holds something. Returns short matches with ids; use the other tools for details.",
+    input_schema: {
+      type: "object",
+      properties: { query: { type: "string", description: "At least 2 characters." } },
+      required: ["query"],
+    },
+  },
+  {
     name: "add_board_stickies",
     description:
       "Add a group of sticky notes to a whiteboard, inside a labelled frame placed to the right of what is already there (for brainstorm ideas, clusters of existing stickies, next steps). Get the board id from get_docs (kind BOARD). Needs approval; only when the user asks. Never removes or changes existing stickies.",
@@ -1235,6 +1245,49 @@ export async function runTool(
       });
       await logActivity(scope, { verb: "created", targetKind: "DOC", targetId: created.id, projectId: docEventProject(created), summary: title });
       return { ok: true, created: { id: created.id, title: created.title, link: `/docs/${created.id}` } };
+    }
+
+    case "search_workspace": {
+      const q = s(input.query).slice(0, 100);
+      if (q.length < 2) return { ok: false, error: "Search for at least 2 characters." };
+      const has = { contains: q, mode: "insensitive" as const };
+      // Every search sits in AND next to the access filter, never replacing it.
+      const [projects, tasks, contacts, promises, decisions, docs] = await Promise.all([
+        prisma.project.findMany({ where: { ...where, AND: [{ OR: [{ title: has }, { description: has }] }] }, select: { id: true, title: true, status: true }, take: 8 }),
+        prisma.task.findMany({
+          where: { ...taskScope, AND: [{ title: has }] },
+          select: { id: true, title: true, status: true, dueDate: true, project: { select: { title: true } } },
+          orderBy: { updatedAt: "desc" },
+          take: 12,
+        }),
+        prisma.contact.findMany({
+          where: { ...where, AND: [{ OR: [{ name: has }, { company: has }, { tag: has }] }] },
+          select: { id: true, name: true, company: true },
+          take: 8,
+        }),
+        prisma.commitment.findMany({
+          where: { ...ownedFilter(scope), AND: [{ OR: [{ text: has }, { counterpart: has }] }] },
+          select: { id: true, text: true, counterpart: true, direction: true, dueDate: true, status: true },
+          take: 10,
+        }),
+        prisma.decision.findMany({ where: { ...where, AND: [{ OR: [{ title: has }, { context: has }] }] }, select: { id: true, title: true, status: true }, take: 6 }),
+        prisma.doc.findMany({
+          where: { AND: [docAccessWhere(scope), { OR: [{ title: has }, { text: has }] }] },
+          select: { id: true, title: true, kind: true },
+          orderBy: { updatedAt: "desc" },
+          take: 8,
+        }),
+      ]);
+      const clean = (v: string | null) => (v ? peopleText(v).slice(0, 160) : v);
+      return {
+        query: q,
+        projects: projects.map((p) => ({ ...p, title: clean(p.title) })),
+        tasks: tasks.map((t) => ({ ...t, title: clean(t.title), project: t.project?.title ? clean(t.project.title) : null })),
+        contacts: contacts.map((c) => ({ ...c, name: clean(c.name), company: clean(c.company) })),
+        promises: promises.map((c) => ({ ...c, text: clean(c.text), counterpart: clean(c.counterpart) })),
+        decisions: decisions.map((d) => ({ ...d, title: clean(d.title) })),
+        docs: docs.map((d) => ({ ...d, title: clean(d.title) })),
+      };
     }
 
     case "add_board_stickies": {

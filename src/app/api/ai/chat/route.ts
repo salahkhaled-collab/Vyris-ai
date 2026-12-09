@@ -79,6 +79,8 @@ export async function POST(req: NextRequest) {
     context?: DraftContext;
     page?: string;
     botId?: string;
+
+    path?: string;
   };
 
   try {
@@ -143,6 +145,7 @@ export async function POST(req: NextRequest) {
   }
   const page = typeof body.page === "string" ? body.page.slice(0, 40) : null;
   const botId = typeof body.botId === "string" ? body.botId.slice(0, 64) : null;
+  const path = typeof body.path === "string" ? body.path.slice(0, 200) : null;
 
   try {
     const { reply, pendingActions } = await runAssistantTurn({
@@ -151,6 +154,7 @@ export async function POST(req: NextRequest) {
       history: messages.slice(0, -1),
       page,
       botId,
+      path,
     });
     return NextResponse.json({ reply, pendingActions });
   } catch (err) {

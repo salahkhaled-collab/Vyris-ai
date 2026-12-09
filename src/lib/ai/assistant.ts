@@ -13,6 +13,7 @@ import { VYRIS_TOOLS, runTool, type VyrisToolName } from "@/lib/ai/tools";
 import { pickTools, selectToolNames, toolNamesForAreas } from "@/lib/ai/tool-select";
 import { botPromptSection } from "@/lib/bots";
 import { loadUsableBot } from "@/lib/bots-server";
+import { describeOpenItem } from "@/lib/ai/open-item";
 import { VYRIS_STUDENT_PROMPT, VYRIS_SYSTEM_PROMPT } from "@/lib/ai/system-prompt";
 import { prisma } from "@/lib/prisma";
 import { buildSystemPromptWithContext } from "@/lib/ai/context";
@@ -58,6 +59,8 @@ export interface AssistantTurnInput {
   page?: string | null;
   /** A Vyris Bot the user picked: its instructions and tool areas narrow this turn. */
   botId?: string | null;
+  /** The page's URL path, e.g. /projects/abc/space: the open project or doc is looked up (access-checked). */
+  path?: string | null;
   /** Server jobs only (scheduled bots): run in this workspace instead of the active one. Never set from a request. */
   scope?: Scope;
 }
@@ -100,9 +103,13 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
     scope,
     page: input.page ?? null,
   });
-  const system = bot ? `${baseSystem}
+  const openItem = await describeOpenItem(scope, input.path).catch(() => null);
+  const withItem = openItem ? `${baseSystem}
 
-${botPromptSection(bot)}` : baseSystem;
+${openItem}` : baseSystem;
+  const system = bot ? `${withItem}
+
+${botPromptSection(bot)}` : withItem;
   const messages: PythonMessage[] = [
     ...input.history.slice(-MAX_HISTORY_MESSAGES),
     { role: "user", content: input.text },

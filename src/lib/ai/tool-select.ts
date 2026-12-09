@@ -88,8 +88,11 @@ export function selectToolNames(texts: string[], page?: string | null): Set<stri
   const p = (page ?? "").toLowerCase();
   for (const [re, gs] of PAGE_GROUPS) if (re.test(p)) gs.forEach((g) => groups.add(g));
   if (groups.size === 0) return null;
-  return new Set([...CORE, ...[...groups].flatMap((g) => GROUPS[g].tools)]);
+  return new Set([...CORE, SEARCH_TOOL, ...[...groups].flatMap((g) => GROUPS[g].tools)]);
 }
+
+/** Cross-area search: sent with every normal request, but not given to bots (they stay inside their areas). */
+export const SEARCH_TOOL = "search_workspace";
 
 /** Keep the original order of the full tool list. */
 export function pickTools<T extends { name: string }>(all: readonly T[], names: Set<string> | null): T[] {
@@ -103,4 +106,4 @@ export function toolNamesForAreas(areas: string[]): Set<string> {
   return new Set([...CORE, ...areas.filter((a) => a in GROUPS).flatMap((a) => GROUPS[a].tools)]);
 }
 export const CORE_TOOLS = CORE;
-export const ALL_GROUPED_TOOLS = [...CORE, ...Object.values(GROUPS).flatMap((g) => g.tools)];
+export const ALL_GROUPED_TOOLS = [...CORE, "search_workspace", ...Object.values(GROUPS).flatMap((g) => g.tools)];
