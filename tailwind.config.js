@@ -18,8 +18,8 @@ module.exports = {
         muted: "#6b645a",
       },
       fontFamily: {
-        display: ["var(--font-display)", "serif"],
-        sans: ["var(--font-sans)", "sans-serif"],
+        display: ['"Times New Roman"',"Times", "serif"],
+        sans: ["Arial", "Helvetica", "sans-serif"],
         mono: ["var(--font-mono)", "monospace"],
       },
       keyframes: {
