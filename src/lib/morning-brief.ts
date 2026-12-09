@@ -1,4 +1,5 @@
 import type { AttentionReport } from "./attention";
+import { prettyDay } from "./bots-rules";
 import type { ObjectiveSignal } from "./risk-signals";
 import type { UnusualChange } from "./trends";
 import type { Unanswered } from "./unanswered";
@@ -67,7 +68,7 @@ export function pickFocus(input: BriefInput): BriefFocus[] {
     latePromises.map((c) => ({
       kind: "promise" as const,
       title: `Keep your promise: ${c.text}`,
-      why: c.counterpart ? `You told ${c.counterpart}${c.dueDate ? ` by ${c.dueDate}` : ""}` : "You promised this and it's late",
+      why: c.counterpart ? `You told ${c.counterpart}${c.dueDate ? ` by ${prettyDay(c.dueDate.slice(0, 10))}` : ""}` : "You promised this and it's late",
     }))
   );
 
@@ -96,7 +97,7 @@ export function pickFocus(input: BriefInput): BriefFocus[] {
     theirLate.map((c) => ({
       kind: "promise" as const,
       title: `Chase ${c.counterpart ?? "them"}: ${c.text}`,
-      why: c.dueDate ? `They promised it by ${c.dueDate}` : "They promised this and it's late",
+      why: c.dueDate ? `They promised it by ${prettyDay(c.dueDate.slice(0, 10))}` : "They promised this and it's late",
     }))
   );
 

@@ -205,7 +205,7 @@ export default function TasksPage() {
             value={projectFilter}
             onChange={(e) => setProjectFilter(e.target.value)}
             aria-label="Project"
-            className={cn(input, "py-1.5")}
+            className={cn(input, "py-1.5 max-w-[14rem] truncate")}
           >
             <option value="">All projects</option>
             {projects.map(([id, title]) => (
@@ -263,7 +263,7 @@ export default function TasksPage() {
 
         {!loading && shown.length > 0 && view === "list" && (
           <Panel className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[44rem] text-sm">
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-wide text-muted border-b border-line">
                   <th className="px-4 py-2 font-medium">Task</th>

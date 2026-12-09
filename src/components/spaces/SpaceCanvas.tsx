@@ -153,7 +153,8 @@ export default function SpaceCanvas({
     const minX = Math.min(...xs, -4), maxX = Math.max(...xs, 4);
     const minZ = Math.min(...zs, -1), maxZ = Math.max(...zs, 2);
     const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
-    const h = Math.max(8, (maxX - minX + 3) * 0.95, (maxZ - minZ + 3) * 1.1);
+    const aspect = typeof window === "undefined" ? 1.6 : window.innerWidth / Math.max(1, window.innerHeight);
+    const h = Math.max(8, (maxX - minX + 3) * 0.95 * Math.max(1, 1.6 / aspect), (maxZ - minZ + 3) * 1.1);
     return { target: [cx, 0, cz] as [number, number, number], camera: [cx, h, cz + h * 0.75] as [number, number, number] };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

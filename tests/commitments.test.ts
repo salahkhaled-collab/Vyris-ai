@@ -137,7 +137,7 @@ const req = (body: unknown) => ({ json: async () => body }) as any;
     assert.equal(b[0].text, "Send the revised quote"); assert.equal(b[0].owner, "me"); assert.equal(b[0].overdue, true);
     const { pickFocus } = require("@/lib/morning-brief");
     const f = pickFocus({ report: { overdue: [], blocked: [], dueSoon: [], idleProjects: [], total: 0 }, meetings: null, unanswered: null, changes: [], goals: [], commitments: b, now: new Date(), timeZone: "Africa/Cairo" });
-    assert.equal(f[0].kind, "promise"); assert.match(f[0].why, /You told Omar by 2026-11-13/);
+    assert.equal(f[0].kind, "promise"); assert.match(f[0].why, /You told Omar by Fri 13 Nov/);
     D("commitment", { findMany: async () => { throw new Error("db down"); } });
     assert.deepEqual(await loadOpenCommitments({ userId: "u1", workspaceId: "ws_test", teamId: null }, new Date()), [], "a failing table never blocks the brief");
   });
