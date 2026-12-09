@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Inter, IBM_Plex_Mono } from "next/font/google";
+import { IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "@/lib/user-context";
 import { AuthProvider } from "@/lib/auth-provider";
@@ -7,18 +7,6 @@ import { CookieConsent } from "@/components/marketing/CookieConsent";
 import { Analytics } from "@/components/marketing/Analytics";
 import { SITE_URL } from "@/lib/site-url";
 
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-display",
-  display: "swap",
-});
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
@@ -72,7 +60,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${inter.variable} ${plexMono.variable}`}
+      className={plexMono.variable}
     >
       <body className="min-h-screen">
         <AuthProvider>
