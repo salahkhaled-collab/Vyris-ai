@@ -88,12 +88,20 @@ export function NewObjectiveForm({ onCreated }: { onCreated: () => void }) {
 
       <div className="space-y-3">
         {krs.map((kr, i) => (
-          <div key={i} className="grid grid-cols-1 lg:grid-cols-4 gap-2">
+          <div key={i} className="grid grid-cols-1 lg:grid-cols-5 gap-2">
             <input dir="auto"
               className="bg-panel rounded-lg px-3 py-2 text-xs border border-line lg:col-span-2"
               placeholder="Key result label"
               value={kr.label}
               onChange={(e) => updateKR(i, { label: e.target.value })}
+            />
+            <input
+              type="number"
+              className="bg-panel rounded-lg px-3 py-2 text-xs border border-line"
+              placeholder="Current (0 if new)"
+              aria-label="Current value"
+              value={kr.current}
+              onChange={(e) => updateKR(i, { current: e.target.value })}
             />
             <input
               type="number"

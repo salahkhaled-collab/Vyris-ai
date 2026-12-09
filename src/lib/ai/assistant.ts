@@ -10,6 +10,7 @@
 import { completeWithPythonLlm, type PythonMessage } from "@/lib/ai/python-client";
 import { rateLimitWait } from "@/lib/inbox-ai";
 import { VYRIS_TOOLS, runTool, type VyrisToolName } from "@/lib/ai/tools";
+import { pickTools, selectToolNames } from "@/lib/ai/tool-select";
 import { VYRIS_STUDENT_PROMPT, VYRIS_SYSTEM_PROMPT } from "@/lib/ai/system-prompt";
 import { prisma } from "@/lib/prisma";
 import { buildSystemPromptWithContext } from "@/lib/ai/context";
@@ -94,6 +95,10 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
     ...input.history.slice(-MAX_HISTORY_MESSAGES),
     { role: "user", content: input.text },
   ];
+  // Only the tools this request needs (all of them when unsure); the previous user
+  // message counts too, so a short "go ahead" keeps the earlier request's tools.
+  const lastUser = [...input.history].reverse().find((m) => m.role === "user")?.content ?? "";
+  const tools = pickTools(VYRIS_TOOLS, selectToolNames([input.text, lastUser], input.page));
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const left = deadline - Date.now();
@@ -101,7 +106,7 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
       return done("That took longer than I can spend on one reply. Ask again to continue.");
     }
     const call = () =>
-      completeWithPythonLlm({ system, messages, tools: VYRIS_TOOLS, maxTokens: MAX_TOKENS, timeoutMs: deadline - Date.now() });
+      completeWithPythonLlm({ system, messages, tools, maxTokens: MAX_TOKENS, timeoutMs: deadline - Date.now() });
     let completion;
     try {
       completion = await call();
