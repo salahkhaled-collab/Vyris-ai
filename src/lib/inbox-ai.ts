@@ -297,8 +297,8 @@ export function replyCandidates<T extends { id: string }>(emails: T[], triage: R
 export function rateLimitWait(err: unknown): number | null {
   const message = err instanceof Error ? err.message : String(err);
   if (!/status 429\b/.test(message) && !/rate.?limit/i.test(message)) return null;
-  const match = /try again in (?:(\d+)m)?([\d.]+)s/i.exec(message);
-  const seconds = match ? Number(match[1] ?? 0) * 60 + Number(match[2]) : 20;
+  const match = /try again in (?:(\d+)m(?!s))?([\d.]+)(ms|s)\b/i.exec(message);
+  const seconds = match ? Number(match[1] ?? 0) * 60 + Number(match[2]) / (match[3].toLowerCase() === "ms" ? 1000 : 1) : 20;
   return Math.min(120, Math.max(1, Math.ceil(seconds)));
 }
 

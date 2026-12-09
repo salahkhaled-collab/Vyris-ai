@@ -43,3 +43,12 @@ assert.equal(calls, 1);
 globalThis.fetch = realFetch;
 console.log("llm-retry ok");
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// The "busy" wait shown to users understands milliseconds and m+s.
+import("@/lib/inbox-ai").then(({ rateLimitWait }) => {
+  assert.equal(rateLimitWait(new Error("status 429: try again in 224.99ms")), 1);
+  assert.equal(rateLimitWait(new Error("status 429: try again in 7.5s")), 8);
+  assert.equal(rateLimitWait(new Error("status 429: try again in 1m2s")), 62);
+  assert.equal(rateLimitWait(new Error("status 429: slow down")), 20);
+  assert.equal(rateLimitWait(new Error("status 500")), null);
+});
