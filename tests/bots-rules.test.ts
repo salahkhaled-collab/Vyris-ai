@@ -39,7 +39,7 @@ const promises = promiseReport(
   tz
 );
 assert.equal(promises.empty, false);
-assert.match(promises.reply, /Late: you promised[\s\S]*send the proposal \(to Omar, due 2026-12-07\)/);
+assert.match(promises.reply, /Late: you promised[\s\S]*send the proposal \(to Omar, due Mon 7 Dec\)/);
 assert.match(promises.reply, /Late: waiting on them[\s\S]*Lina: the budget[\s\S]*Hi Lina, just checking on the budget/);
 assert.match(promises.reply, /Due today[\s\S]*logo files/);
 assert.match(promises.reply, /Due in the next 7 days[\s\S]*invoice \(to someone/);
@@ -64,7 +64,7 @@ const weekly = weeklyReport([
   { title: "Launch", done: ["Brief"], inProgress: ["Design"], blocked: [], overdue: [{ title: "Copy", day: "2026-12-01" }], dueNext: [] },
   { title: "Quiet", done: [], inProgress: [], blocked: [], overdue: [], dueNext: [] },
 ]);
-assert.match(weekly.reply, /\*\*Launch\*\*\n- Done this week: Brief\n- In progress: Design\n- Late: Copy \(2026-12-01\)/);
+assert.match(weekly.reply, /\*\*Launch\*\*\n- Done this week: Brief\n- In progress: Design\n- Late: Copy \(Tue 1 Dec\)/);
 assert.ok(!weekly.reply.includes("Quiet"));
 assert.equal(weeklyReport([]).empty, true);
 

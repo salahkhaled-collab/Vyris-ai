@@ -51,16 +51,6 @@ function buildDraftCommsPrompt(ctx: DraftContext): string {
 }
 
 export async function POST(req: NextRequest) {
-  if (!pythonLlmConfigured()) {
-    return NextResponse.json(
-      {
-        error: "missing_llm_url",
-        message: "The AI is temporarily unavailable.",
-      },
-      { status: 500 }
-    );
-  }
-
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json(
@@ -138,6 +128,9 @@ export async function POST(req: NextRequest) {
   const page = typeof body.page === "string" ? body.page.slice(0, 40) : null;
   const botId = typeof body.botId === "string" ? body.botId.slice(0, 64) : null;
   const path = typeof body.path === "string" ? body.path.slice(0, 200) : null;
+  if (!pythonLlmConfigured() && !botId) {
+    return NextResponse.json({ error: "missing_llm_url", message: "The AI is temporarily unavailable." }, { status: 500 });
+  }
 
   try {
     const { reply, pendingActions } = await runAssistantTurn({

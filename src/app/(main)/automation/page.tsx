@@ -21,6 +21,7 @@ import {
   type TriggerKey,
 } from "@/lib/automation/rules";
 import { DictationButton } from "@/components/ui/DictationButton";
+import { ChatText } from "@/components/ai/ChatText";
 
 interface AutomationRun {
   status: "SUCCESS" | "FAILED" | "SKIPPED";
@@ -288,7 +289,11 @@ export default function AutomationPage() {
                       : "bg-panel-2 text-ink-text/90"
                   )}
                 >
-                  <p className="whitespace-pre-wrap break-words" dir="auto">{m.content}</p>
+                  {m.role === "user" ? (
+                    <p className="whitespace-pre-wrap break-words" dir="auto">{m.content}</p>
+                  ) : (
+                    <ChatText text={m.content} />
+                  )}
                   {m.pendingActions && m.pendingActions.length > 0 && (
                     <div className="mt-3">
                       <PendingActions actions={m.pendingActions} />

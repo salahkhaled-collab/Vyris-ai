@@ -22,6 +22,15 @@ export type RuleResult = { reply: string; empty: boolean; proposals: RuleProposa
 
 const MAX_ITEMS = 8;
 
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function prettyDay(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return `${DAYS[dt.getUTCDay()]} ${d} ${MONTHS[m - 1]}`;
+}
+
 export function addDays(day: string, n: number): string {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
@@ -55,7 +64,7 @@ export function promiseReport(rows: PromiseRow[], now: Date, timeZone: string): 
   const dueToday = dated.filter((r) => r.day === today);
   const thisWeek = dated.filter((r) => r.day > today && r.day <= weekEnd);
   const line = (r: PromiseRow & { day: string }) =>
-    r.direction === "MINE" ? `- ${r.text} (to ${who(r)}, due ${r.day})` : `- ${who(r)}: ${r.text} (due ${r.day})`;
+    r.direction === "MINE" ? `- ${r.text} (to ${who(r)}, due ${prettyDay(r.day)})` : `- ${who(r)}: ${r.text} (due ${prettyDay(r.day)})`;
   return finish(
     [
       ...section("Late: you promised", lateMine.map(line)),
@@ -101,8 +110,8 @@ export function weeklyReport(projects: WeeklyProject[]): RuleResult {
       ...(p.done.length ? [`- Done this week: ${p.done.slice(0, 5).join("; ")}${p.done.length > 5 ? ` (+${p.done.length - 5})` : ""}`] : []),
       ...(p.inProgress.length ? [`- In progress: ${p.inProgress.slice(0, 5).join("; ")}`] : []),
       ...(p.blocked.length ? [`- Blocked: ${p.blocked.slice(0, 5).join("; ")}`] : []),
-      ...(p.overdue.length ? [`- Late: ${p.overdue.slice(0, 5).map((t) => `${t.title} (${t.day})`).join("; ")}`] : []),
-      ...(p.dueNext.length ? [`- Due next week: ${p.dueNext.slice(0, 5).map((t) => `${t.title} (${t.day})`).join("; ")}`] : []),
+      ...(p.overdue.length ? [`- Late: ${p.overdue.slice(0, 5).map((t) => `${t.title} (${prettyDay(t.day)})`).join("; ")}`] : []),
+      ...(p.dueNext.length ? [`- Due next week: ${p.dueNext.slice(0, 5).map((t) => `${t.title} (${prettyDay(t.day)})`).join("; ")}`] : []),
     ];
     if (rows.length) blocks.push(`**${p.title}**`, ...rows, "");
   }

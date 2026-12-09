@@ -6,6 +6,7 @@ import { ASK_EVENT, ASK_STATE_EVENT, type AskDetail } from "@/lib/ask-vyris";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { DictationButton } from "@/components/ui/DictationButton";
+import { ChatText } from "@/components/ai/ChatText";
 import {
   Bot,
   X,
@@ -377,9 +378,13 @@ export function GlobalAIChat() {
                       : "bg-panel-2 text-ink-text/90 border border-line"
                   )}
                 >
-                  <p className="whitespace-pre-wrap break-words" dir="auto">
-                    {m.role === "assistant" ? m.content.replace(/\*\*(.+?)\*\*/g, "$1") : m.content}
-                  </p>
+                  {m.role === "assistant" ? (
+                    <ChatText text={m.content} />
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words" dir="auto">
+                      {m.content}
+                    </p>
+                  )}
                   {m.pendingActions && m.pendingActions.length > 0 && (
                     <div className="mt-2.5">
                       <PendingActions actions={m.pendingActions} />

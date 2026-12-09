@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Clock, MessageSquare, Pause, Pencil, Play, Plus, Trash2, Users } from "lucide-react";
 import { PendingActions, type PendingActionView } from "@/components/ai/PendingActions";
+import { ChatText } from "@/components/ai/ChatText";
 import { DAY_NAMES, SCHEDULE_TASK_MAX, describeSchedule, scheduleOf } from "@/lib/bot-schedule";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
@@ -40,7 +41,7 @@ interface RunRow {
 }
 const noSched: Sched = { kind: "", hour: 9, day: 5, task: "" };
 
-const BTN = "px-3 py-1.5 rounded-lg text-xs font-medium";
+const BTN = "px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap";
 const blank: Draft = { name: "", description: "", instructions: "", areas: ["tasks"], shared: false, sched: noSched };
 const areaLabel = (id: string) => BOT_AREAS.find((a) => a.id === id)?.label ?? id;
 
@@ -53,6 +54,7 @@ export default function BotsPage() {
   const [running, setRunning] = useState<string | null>(null);
   const mineBots = (bots ?? []).filter((b) => b.mine && scheduleOf(b));
   const allPaused = mineBots.length > 0 && mineBots.every((b) => b.paused);
+  const availableTemplates = BOT_TEMPLATES.filter((t) => !(bots ?? []).some((b) => b.mine && b.template === t.id));
 
   async function load() {
     const r = await fetch("/api/bots").catch(() => null);
@@ -121,10 +123,11 @@ export default function BotsPage() {
           </div>
         )}
 
+        {availableTemplates.length > 0 && (
         <section>
           <h2 className="font-display text-lg mb-3">Ready-made bots</h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {BOT_TEMPLATES.map((t) => (
+            {availableTemplates.map((t) => (
               <Panel key={t.id} className="p-4 flex flex-col">
                 <div className="font-medium text-sm">{t.name}</div>
                 <p className="text-xs text-muted mt-1 flex-1">{t.description}</p>
@@ -146,6 +149,7 @@ export default function BotsPage() {
             ))}
           </div>
         </section>
+        )}
 
         <section>
           <div className="flex items-center justify-between mb-3">
@@ -320,7 +324,7 @@ export default function BotsPage() {
                     {b.paused ? `Paused (${describeSchedule(scheduleOf(b))})` : `On: ${describeSchedule(scheduleOf(b))}`}
                   </div>
                 )}
-                <div className="flex gap-2 mt-3">
+                <div className="flex flex-wrap gap-2 mt-3">
                   <button onClick={() => openAskVyris({ botId: b.id })} className={cn(BTN, "flex items-center gap-1.5 bg-brass text-white")}>
                     <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.9} />
                     Chat
@@ -395,7 +399,7 @@ export default function BotsPage() {
                       {run.status !== "SUCCESS" && ` · ${runLabel(run)}`}
                     </span>
                   </div>
-                  <p dir="auto" className="text-sm mt-2 whitespace-pre-wrap">{run.reply}</p>
+                  <ChatText text={run.reply} className="text-sm mt-2" />
                   {run.actions.length > 0 && (
                     <div className="mt-3">
                       <PendingActions actions={run.actions} handled={run.handled} runId={run.id} onSettled={(id, st) => remember(run.id, id, st)} />
