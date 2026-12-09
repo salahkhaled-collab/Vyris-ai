@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { getScope } from "@/lib/task-access";
+import { prisma } from "@/lib/prisma";
 import { runTool } from "@/lib/ai/tools";
 import { isWriteTool, normalizeActionInput } from "@/lib/ai/actions";
 import { createHash } from "crypto";
@@ -19,7 +20,7 @@ export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
 
-  const body = (await req.json().catch(() => null)) as { tool?: unknown; input?: unknown; actionId?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { tool?: unknown; input?: unknown; actionId?: unknown; runId?: unknown } | null;
   const tool = typeof body?.tool === "string" ? body.tool : "";
   const input = body?.input && typeof body.input === "object" && !Array.isArray(body.input) ? (body.input as Record<string, unknown>) : null;
   if (!isWriteTool(tool) || !input) {
@@ -48,6 +49,15 @@ export async function POST(req: NextRequest) {
 
   try {
     const scope = await getScope(session.user.id);
+    // A proposal saved by a scheduled bot runs only in the workspace it was made in.
+    const runId = typeof body?.runId === "string" ? body.runId.slice(0, 64) : "";
+    if (runId) {
+      const run = await prisma.botRun.findFirst({ where: { id: runId, userId: scope.userId }, select: { workspaceId: true } });
+      if (!run) return NextResponse.json({ error: "not_found" }, { status: 404 });
+      if (run.workspaceId !== scope.workspaceId) {
+        return NextResponse.json({ error: "wrong_workspace", message: "This was proposed in another workspace. Switch to it to approve." }, { status: 409 });
+      }
+    }
     const result = (await runTool(tool, normalized.input, scope)) as { ok?: boolean; error?: string } | null;
     if (result && result.ok === false) {
       return NextResponse.json({ error: "action_failed", message: result.error ?? "That didn't work.", result }, { status: 422 });

@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { Prisma } from "@prisma/client";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
@@ -20,12 +19,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { runId: str
   if (!actionId || !state) return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   const run = await prisma.botRun.findFirst({
     where: { id: params.runId, userId: scope.userId, workspaceId: scope.workspaceId },
-    select: { id: true, actions: true, handled: true },
+    select: { id: true, actions: true },
   });
   if (!run) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const ids = Array.isArray(run.actions) ? (run.actions as { id?: string }[]).map((a) => a.id) : [];
   if (!ids.includes(actionId)) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  const handled = { ...((run.handled ?? {}) as Record<string, string>), [actionId]: state };
-  await prisma.botRun.update({ where: { id: run.id }, data: { handled: handled as Prisma.InputJsonValue } });
+  // One atomic update, so two quick approvals can't overwrite each other's mark.
+  await prisma.$executeRaw`UPDATE "BotRun" SET "handled" = jsonb_set("handled", ${[actionId]}::text[], to_jsonb(${state}::text), true) WHERE "id" = ${run.id}`;
   return NextResponse.json({ ok: true });
 }

@@ -366,13 +366,13 @@ export default function BotsPage() {
                     <span className="font-medium text-sm">{run.bot.name}</span>
                     <span className={cn(run.status === "SUCCESS" ? "text-muted" : "text-red-500")}>
                       {new Date(run.createdAt).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}
-                      {run.status !== "SUCCESS" && ` · ${run.status === "FAILED" ? "Failed" : "Skipped"}`}
+                      {run.status !== "SUCCESS" && ` · ${runLabel(run)}`}
                     </span>
                   </div>
                   <p dir="auto" className="text-sm mt-2 whitespace-pre-wrap">{run.reply}</p>
                   {run.actions.length > 0 && (
                     <div className="mt-3">
-                      <PendingActions actions={run.actions} handled={run.handled} onSettled={(id, st) => remember(run.id, id, st)} />
+                      <PendingActions actions={run.actions} handled={run.handled} runId={run.id} onSettled={(id, st) => remember(run.id, id, st)} />
                     </div>
                   )}
                 </Panel>
@@ -383,6 +383,12 @@ export default function BotsPage() {
       </main>
     </>
   );
+}
+
+/** RUNNING for more than 10 minutes means the run was cut off. */
+function runLabel(run: { status: string; createdAt: string }): string {
+  if (run.status === "RUNNING") return Date.now() - new Date(run.createdAt).getTime() > 10 * 60_000 ? "Didn't finish" : "Running...";
+  return run.status === "FAILED" ? "Failed" : "Skipped";
 }
 
 function confirmDelete(b: BotRow): boolean {

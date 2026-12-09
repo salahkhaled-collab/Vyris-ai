@@ -32,3 +32,11 @@ assert.equal(describeSchedule(D), "Every day at 09:00");
 assert.equal(scheduleOf({ scheduleKind: "DAILY", scheduleHour: null, scheduleDay: null, scheduleTask: "x" }), null);
 
 console.log("bot-schedule: ok");
+
+// Review fixes: clean-up keeps runs whose proposals still wait for a decision.
+import { hasOpenProposals } from "@/lib/bots-runner";
+assert.equal(hasOpenProposals([{ id: "a" }, { id: "b" }], { a: "done" }), true);
+assert.equal(hasOpenProposals([{ id: "a" }], { a: "dismissed" }), false);
+assert.equal(hasOpenProposals([], {}), false);
+assert.equal(hasOpenProposals(null, null), false);
+console.log("bot-schedule review fixes: ok");

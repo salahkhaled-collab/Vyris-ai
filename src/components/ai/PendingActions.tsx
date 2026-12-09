@@ -25,8 +25,11 @@ export function PendingActions({
   actions,
   handled = {},
   onSettled,
+  runId,
 }: {
   actions: PendingActionView[];
+  /** The scheduled bot run these were saved on (checked against the active workspace). */
+  runId?: string;
   /** Saved proposals already approved or dismissed (scheduled bot runs). */
   handled?: Record<string, "done" | "dismissed">;
   /** Told when a proposal is approved or dismissed, so it can be remembered. */
@@ -45,7 +48,7 @@ export function PendingActions({
       const res = await fetch("/api/ai/actions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tool: a.tool, input: a.input, actionId: a.id }),
+        body: JSON.stringify({ tool: a.tool, input: a.input, actionId: a.id, ...(runId ? { runId } : {}) }),
       });
       const data = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) {
