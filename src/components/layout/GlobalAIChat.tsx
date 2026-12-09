@@ -5,6 +5,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { ASK_EVENT, ASK_STATE_EVENT, type AskDetail } from "@/lib/ask-vyris";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { VyrisMark } from "@/components/ui/VyrisMark";
 import { DictationButton } from "@/components/ui/DictationButton";
 import { ChatText } from "@/components/ai/ChatText";
 import {
@@ -13,7 +14,6 @@ import {
   Send,
   Minimize2,
   Maximize2,
-  Sparkles,
 } from "lucide-react";
 
 interface Message {
@@ -267,14 +267,12 @@ export function GlobalAIChat() {
           aria-label="Open Vyris AI assistant"
           className={cn(
             "hidden lg:flex fixed z-50 lg:bottom-6 lg:right-6",
-            "items-center gap-2.5 px-4 py-3 rounded-2xl",
-            "bg-brass text-white shadow-lg hover:shadow-xl hover:scale-105",
+            "items-center justify-center w-14 h-14 rounded-full",
+            "bg-brass shadow-lg hover:shadow-xl hover:scale-105",
             "transition-all duration-200"
           )}
         >
-          <Bot className="w-5 h-5" strokeWidth={1.75} />
-          <span className="text-sm font-medium">Ask Vyris</span>
-          <Sparkles className="w-3.5 h-3.5 opacity-70" strokeWidth={2} />
+          <VyrisMark size="lg" className="text-white" />
         </button>
       )}
 
