@@ -16,6 +16,7 @@ import {
   ListChecks,
   Activity,
   PenTool,
+  Wand2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -62,6 +63,7 @@ export const navigation: NavGroup[] = [
     items: [
       { label: "Communications", href: "/comms", icon: MessageSquare },
       { label: "AI & Automation", href: "/automation", icon: Bot },
+      { label: "Bots", href: "/bots", icon: Wand2 },
       { label: "Contacts", href: "/contacts", icon: Users },
       { label: "Documents", href: "/documents", icon: FileText },
       { label: "Whiteboards", href: "/boards", icon: PenTool },
@@ -112,6 +114,7 @@ export const studentNavigation: NavGroup[] = [
       { label: "Notes", href: "/documents", icon: FileText },
       { label: "Whiteboards", href: "/boards", icon: PenTool },
       { label: "AI assistant", href: "/automation", icon: Bot },
+      { label: "Bots", href: "/bots", icon: Wand2 },
     ],
   },
 ];

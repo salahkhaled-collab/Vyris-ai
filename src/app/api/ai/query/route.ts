@@ -43,6 +43,7 @@ export async function POST(req: NextRequest) {
   }
   const text = message.trim();
   const page = typeof body?.page === "string" ? body.page.slice(0, 40) : null;
+  const botId = typeof body?.botId === "string" ? body.botId.slice(0, 64) : null;
 
   // History: from the DB when continuing a saved conversation (never trust the client's copy).
   let convoId: string | null = typeof body?.conversationId === "string" ? body.conversationId : null;
@@ -95,7 +96,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    return finish(await runAssistantTurn({ userId, text, history, page }));
+    return finish(await runAssistantTurn({ userId, text, history, page, botId }));
   } catch (err) {
     const wait = rateLimitWait(err);
     if (wait !== null) {

@@ -105,6 +105,7 @@ model Workspace {
   aiConversations AiConversation[]
   memories        Memory[]
   commitments     Commitment[]
+  bots            Bot[]
   courses         Course[]
   assignments     Assignment[]
   spaceItems      SpaceItem[]
@@ -135,6 +136,7 @@ model User {
   memories          Memory[]
   snapshots         WorkspaceSnapshot[]
   commitments       Commitment[]
+  bots              Bot[]
   courses           Course[]
   assignments       Assignment[]
   comments          Comment[]           @relation("CommentAuthor")
@@ -744,6 +746,30 @@ enum CommitmentStatus {
   OPEN
   DONE
   DROPPED
+}
+
+/// Vyris Bots: a named assistant with its own instructions and the tool areas it
+/// may use (tool-select group names). It runs as the person using it, with their
+/// access and the usual Approve step; a bot never adds permissions. Shared bots are
+/// visible to everyone in the workspace; only the owner can edit them.
+model Bot {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  ownerId      String
+  owner        User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name         String
+  description  String    @default("")
+  instructions String
+  areas        String[]
+  shared       Boolean   @default(false)
+  /// Built-in template it was made from (null for a custom bot).
+  template     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([workspaceId])
+  @@index([ownerId])
 }
 
 /// A promise made in an email, a meeting or by hand: "I'll send the proposal

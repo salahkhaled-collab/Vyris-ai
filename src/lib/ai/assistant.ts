@@ -10,7 +10,9 @@
 import { completeWithPythonLlm, type PythonMessage } from "@/lib/ai/python-client";
 import { rateLimitWait } from "@/lib/inbox-ai";
 import { VYRIS_TOOLS, runTool, type VyrisToolName } from "@/lib/ai/tools";
-import { pickTools, selectToolNames } from "@/lib/ai/tool-select";
+import { pickTools, selectToolNames, toolNamesForAreas } from "@/lib/ai/tool-select";
+import { botPromptSection } from "@/lib/bots";
+import { loadUsableBot } from "@/lib/bots-server";
 import { VYRIS_STUDENT_PROMPT, VYRIS_SYSTEM_PROMPT } from "@/lib/ai/system-prompt";
 import { prisma } from "@/lib/prisma";
 import { buildSystemPromptWithContext } from "@/lib/ai/context";
@@ -53,6 +55,8 @@ export interface AssistantTurnInput {
   history: ChatMessage[];
   /** Route-like page name for context, e.g. "projects". */
   page?: string | null;
+  /** A Vyris Bot the user picked: its instructions and tool areas narrow this turn. */
+  botId?: string | null;
 }
 
 /** Keep only well-formed user/assistant messages, newest MAX_HISTORY_MESSAGES. */
@@ -86,11 +90,16 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
   const ws = await prisma.workspace
     .findUnique({ where: { id: scope.workspaceId }, select: { mode: true } })
     .catch(() => null); // a failed lookup falls back to the work prompt
-  const system = await buildSystemPromptWithContext(ws?.mode === "STUDENT" ? VYRIS_STUDENT_PROMPT : VYRIS_SYSTEM_PROMPT, {
+  const bot = input.botId ? await loadUsableBot(scope, input.botId) : null;
+  if (input.botId && !bot) return done("That bot isn't available any more. Pick another one, or chat without a bot.");
+  const baseSystem = await buildSystemPromptWithContext(ws?.mode === "STUDENT" ? VYRIS_STUDENT_PROMPT : VYRIS_SYSTEM_PROMPT, {
     userId: input.userId,
     scope,
     page: input.page ?? null,
   });
+  const system = bot ? `${baseSystem}
+
+${botPromptSection(bot)}` : baseSystem;
   const messages: PythonMessage[] = [
     ...input.history.slice(-MAX_HISTORY_MESSAGES),
     { role: "user", content: input.text },
@@ -98,7 +107,9 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
   // Only the tools this request needs (all of them when unsure); the previous user
   // message counts too, so a short "go ahead" keeps the earlier request's tools.
   const lastUser = [...input.history].reverse().find((m) => m.role === "user")?.content ?? "";
-  const tools = pickTools(VYRIS_TOOLS, selectToolNames([input.text, lastUser], input.page));
+  // A bot uses exactly its own areas; otherwise pick by request.
+  const botTools = toolNamesForAreas(bot?.areas ?? []);
+  const tools = pickTools(VYRIS_TOOLS, bot ? botTools : selectToolNames([input.text, lastUser], input.page));
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const left = deadline - Date.now();
@@ -130,7 +141,10 @@ export async function runAssistantTurn(input: AssistantTurnInput): Promise<Assis
       let content: string;
       try {
         if (!KNOWN_TOOLS.has(call.name)) throw new Error(`Unknown tool: ${call.name}`);
-        if (isWriteTool(call.name)) {
+        if (bot && !botTools.has(call.name)) {
+          // A bot uses only its own areas, even if its instructions ask for more.
+          content = JSON.stringify({ ok: false, error: `${call.name} isn't one of this bot's tools. Say you can't do that here.` });
+        } else if (isWriteTool(call.name)) {
           // Never run a change here: propose it, and the user approves it.
           const normalized = normalizeActionInput(call.name, call.input);
           if (pendingActions.length >= MAX_PENDING_ACTIONS) {

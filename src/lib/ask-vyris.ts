@@ -11,6 +11,8 @@ export interface AskDetail {
   toggle?: boolean;
   /** Close it (another tab was tapped). */
   close?: boolean;
+  /** Switch the chat to this Vyris Bot ("" = no bot). */
+  botId?: string;
 }
 
 export function closeAskVyris(): void {
