@@ -5,7 +5,6 @@
 // the person using it, through the same tools, access checks and Approve step.
 // Pure and client-safe (the Bots page and the API share these definitions).
 
-import { TOOL_GROUP_NAMES } from "@/lib/ai/tool-select";
 
 export const BOT_NAME_MAX = 60;
 export const BOT_DESCRIPTION_MAX = 200;
@@ -96,7 +95,7 @@ export function validateBot(raw: unknown): { ok: true; value: BotInput } | { ok:
   if (instructions.length > BOT_INSTRUCTIONS_MAX) return { ok: false, error: `Keep the instructions under ${BOT_INSTRUCTIONS_MAX} characters.` };
   if (!Array.isArray(b.areas) || b.areas.length === 0) return { ok: false, error: "Choose at least one area the bot can use." };
   const areas = [...new Set(b.areas)];
-  if (!areas.every((a) => typeof a === "string" && TOOL_GROUP_NAMES.includes(a))) return { ok: false, error: "Unknown area." };
+  if (!areas.every((a) => typeof a === "string" && BOT_AREAS.some((x) => x.id === a))) return { ok: false, error: "Unknown area." };
   return { ok: true, value: { name, description, instructions, areas: areas as string[], shared: b.shared === true } };
 }
 

@@ -109,13 +109,16 @@ export function GlobalAIChat() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   // Vyris Bots: the picked bot narrows the assistant's job and tools (remembered on this device).
-  const [bots, setBots] = useState<{ id: string; name: string; description: string }[] | null>(null);
+  const [bots, setBots] = useState<{ id: string; name: string; description: string; mine: boolean; owner: { name: string | null } }[] | null>(null);
   const [botId, setBotId] = useState("");
   useEffect(() => setBotId(localStorage.getItem("vyris.chat.bot") ?? ""), []);
   const chooseBot = (id: string) => {
     setBotId(id);
     localStorage.setItem("vyris.chat.bot", id);
   };
+  useEffect(() => {
+    if (!open) setBots(null); // reload on next open: bots may have changed or the workspace switched
+  }, [open]);
   useEffect(() => {
     if (!open || bots) return;
     fetch("/api/bots")
@@ -320,7 +323,7 @@ export function GlobalAIChat() {
                     <option value="">Vyris</option>
                     {bots.map((b) => (
                       <option key={b.id} value={b.id}>
-                        {b.name}
+                        {b.mine ? b.name : `${b.name} (by ${b.owner.name ?? "a teammate"})`}
                       </option>
                     ))}
                   </select>
@@ -328,7 +331,7 @@ export function GlobalAIChat() {
                   <div className="text-sm font-medium leading-none">Vyris</div>
                 )}
                 <div className="text-[10px] text-muted mt-0.5 truncate">
-                  {pageContext} · {bot ? bot.description || "Vyris Bot" : "AI Chief of Staff"}
+                  {pageContext} · {bot ? (bot.mine ? bot.description || "Vyris Bot" : `Shared bot by ${bot.owner.name ?? "a teammate"}`) : "AI Chief of Staff"}
                 </div>
               </div>
             </div>

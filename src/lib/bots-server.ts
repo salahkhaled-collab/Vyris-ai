@@ -2,9 +2,11 @@
 // Who can see and use a bot: its owner, or anyone in the workspace when shared.
 import type { Scope } from "@/lib/ai/scope";
 import { prisma } from "@/lib/prisma";
+import { workspaceMembersWhere } from "@/lib/workspace";
 
 export function botAccessWhere(scope: Scope) {
-  return { workspaceId: scope.workspaceId, OR: [{ ownerId: scope.userId }, { shared: true }] };
+  // A shared bot stops working when its owner leaves the workspace (nobody could edit or delete it).
+  return { workspaceId: scope.workspaceId, OR: [{ ownerId: scope.userId }, { shared: true, owner: workspaceMembersWhere(scope.workspaceId) }] };
 }
 
 export const botSelect = {

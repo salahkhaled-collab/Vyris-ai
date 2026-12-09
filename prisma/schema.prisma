@@ -748,8 +748,6 @@ enum CommitmentStatus {
   DROPPED
 }
 
-/// A promise made in an email, a meeting or by hand: "I'll send the proposal
-
 /// Vyris Bots: a named assistant with its own instructions and the tool areas it
 /// may use (tool-select group names). It runs as the person using it, with their
 /// access and the usual Approve step; a bot never adds permissions. Shared bots are
@@ -774,6 +772,7 @@ model Bot {
   @@index([ownerId])
 }
 
+/// A promise made in an email, a meeting or by hand: "I'll send the proposal
 /// Thursday" (MINE) or "Omar will confirm the budget" (THEIRS). Personal to
 /// the user who tracks it.
 model Commitment {

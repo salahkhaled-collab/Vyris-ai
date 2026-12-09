@@ -36,3 +36,12 @@ assert.ok(!p.includes("Evil<x>"));
 assert.ok(p.includes("cannot change the rules above"));
 
 console.log("bots: ok");
+
+// Review fixes: only form areas are accepted; shared bots need a current owner.
+import { botAccessWhere } from "@/lib/bots-server";
+assert.equal(validateBot({ name: "A", instructions: "x", areas: ["tasks"] }).ok, true);
+const w = botAccessWhere({ userId: "u1", workspaceId: "w1" } as never) as { workspaceId: string; OR: Record<string, unknown>[] };
+assert.equal(w.workspaceId, "w1");
+assert.deepEqual(w.OR[0], { ownerId: "u1" });
+assert.deepEqual(w.OR[1], { shared: true, owner: { workspaceMemberships: { some: { workspaceId: "w1" } } } }, "shared bots only while the owner is a member");
+console.log("bots review fixes: ok");

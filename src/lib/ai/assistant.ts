@@ -108,7 +108,8 @@ ${botPromptSection(bot)}` : baseSystem;
   // message counts too, so a short "go ahead" keeps the earlier request's tools.
   const lastUser = [...input.history].reverse().find((m) => m.role === "user")?.content ?? "";
   // A bot uses exactly its own areas; otherwise pick by request.
-  const tools = pickTools(VYRIS_TOOLS, bot ? toolNamesForAreas(bot.areas) : selectToolNames([input.text, lastUser], input.page));
+  const botTools = toolNamesForAreas(bot?.areas ?? []);
+  const tools = pickTools(VYRIS_TOOLS, bot ? botTools : selectToolNames([input.text, lastUser], input.page));
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const left = deadline - Date.now();
@@ -140,7 +141,10 @@ ${botPromptSection(bot)}` : baseSystem;
       let content: string;
       try {
         if (!KNOWN_TOOLS.has(call.name)) throw new Error(`Unknown tool: ${call.name}`);
-        if (isWriteTool(call.name)) {
+        if (bot && !botTools.has(call.name)) {
+          // A bot uses only its own areas, even if its instructions ask for more.
+          content = JSON.stringify({ ok: false, error: `${call.name} isn't one of this bot's tools. Say you can't do that here.` });
+        } else if (isWriteTool(call.name)) {
           // Never run a change here: propose it, and the user approves it.
           const normalized = normalizeActionInput(call.name, call.input);
           if (pendingActions.length >= MAX_PENDING_ACTIONS) {
