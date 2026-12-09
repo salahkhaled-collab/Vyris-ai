@@ -237,6 +237,7 @@ export function GlobalAIChat() {
           messages: next.map((m) => ({ role: m.role, content: m.content })),
           page: pathname.split("/")[1] || null,
           botId: bot ? bot.id : null,
+          path: pathname,
         }),
       });
 
