@@ -14,7 +14,6 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   return NextResponse.json(course);
 }
 
-/** Deletes the course; its assignments stay, without a course. */
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   const scope = await studyScope();
   if (scope instanceof NextResponse) return scope;

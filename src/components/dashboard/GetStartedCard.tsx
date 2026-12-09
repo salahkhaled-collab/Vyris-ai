@@ -20,12 +20,6 @@ const readFlag = (key: string) => {
   }
 };
 
-/**
- * The first five minutes, on Home: connect Google once (Gmail + Calendar on
- * one screen, with Google's "unverified app" screen explained first), land on
- * a sorted inbox, then get a morning brief today instead of tomorrow. Each
- * step unlocks the next; the project step is optional.
- */
 export function GetStartedCard() {
   const [state, setState] = useState<Checklist | null>(null);
   const [inboxSeen, setInboxSeen] = useState(false);
@@ -54,7 +48,6 @@ export function GetStartedCard() {
   const briefOn = state.digest || Boolean(state.push);
   const required = [google, state.gmail && inboxSeen, briefOn];
   const done = [...required, state.project].filter(Boolean).length;
-  // Stay until the brief has gone out at least once this session, so "Send it now" is reachable.
   if (required.every(Boolean) && state.project && sendState !== "sent") return null;
 
   const missing: GoogleFeature[] = [...(state.gmail ? [] : ["gmail" as const]), ...(state.calendar ? [] : ["calendar" as const])];
@@ -63,7 +56,6 @@ export function GetStartedCard() {
     try {
       window.localStorage.setItem(DISMISS_KEY, "1");
     } catch {
-      // ignore
     }
     setHidden(true);
   }

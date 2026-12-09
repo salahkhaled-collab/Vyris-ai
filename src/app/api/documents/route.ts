@@ -6,10 +6,7 @@ import { scopeFilter } from "@/lib/ai/scope";
 import { getScope } from "@/lib/task-access";
 import { logActivity } from "@/lib/activity";
 
-// Keeping this conservative since files are stored as bytes directly
-//8MB
 const MAX_FILE_BYTES = 8 * 1024 * 1024;  
-
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -56,7 +53,6 @@ export async function POST(req: NextRequest) {
 
   const scope = await getScope(session.user.id);
 
-  // A document may only be attached to a project the caller can see.
   if (projectId) {
     const project = await prisma.project.findFirst({
       where: { id: projectId, ...scopeFilter(scope) },

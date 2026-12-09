@@ -11,7 +11,6 @@ interface BriefResponse {
   message?: string;
 }
 
-/** "Brief me" for one meeting: asks the AI once, then toggles the brief open and closed. */
 export function MeetingBriefButton({ eventId }: { eventId: string }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);

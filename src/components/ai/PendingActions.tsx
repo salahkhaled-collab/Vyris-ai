@@ -8,19 +8,13 @@ export interface PendingActionView {
   tool: string;
   input: Record<string, unknown>;
   summary: string;
-  /** Every field that will be saved. */
   details?: string[];
 }
 
 type State = { status: "waiting" | "running" | "done" | "dismissed" | "error"; message?: string };
 
-/** Fired after an approved action runs, so open pages can refresh their data. */
 export const AI_ACTION_EVENT = "vyris:ai-action";
 
-/**
- * Changes the assistant proposed. Nothing has happened until the user clicks
- * Approve; Dismiss drops it. Each action runs once.
- */
 export function PendingActions({
   actions,
   handled = {},
@@ -28,11 +22,8 @@ export function PendingActions({
   runId,
 }: {
   actions: PendingActionView[];
-  /** The scheduled bot run these were saved on (checked against the active workspace). */
   runId?: string;
-  /** Saved proposals already approved or dismissed (scheduled bot runs). */
   handled?: Record<string, "done" | "dismissed">;
-  /** Told when a proposal is approved or dismissed, so it can be remembered. */
   onSettled?: (id: string, state: "done" | "dismissed") => void;
 }) {
   const [states, setStates] = useState<Record<string, State>>(() =>

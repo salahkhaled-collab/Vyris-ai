@@ -102,9 +102,6 @@ export default function RisksPage() {
     }
   }
 
-  // Personal mode: only your own private risks. Team mode: everything the
-  // API already returns (your own + team-shared), matching the global
-  // Personal/Team choice made in Settings.
   const filtered = workspaceType === "PERSONAL" ? risks.filter((r) => !r.teamId) : risks;
 
   const openCount = risks.filter((r) => r.status !== "RESOLVED").length;

@@ -1,15 +1,5 @@
-// src/lib/push.ts
-//
-// Web Push for the morning reminder: what the notification says, and which
-// subscriptions we accept. Pure and client-safe; sending is in push-server.ts.
-//
-// The browser gives us an "endpoint" URL and the server POSTs to it. Only the
-// browser push services are accepted, so nobody can make Vyris's server send
-// requests to an address of their choosing.
-
 import type { MorningBrief } from "./morning-brief";
 
-/** Push services of Chrome/Android/Edge, Firefox, Safari/iOS and Windows. */
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/];
 
 export function isAllowedEndpoint(endpoint: string): boolean {
@@ -29,7 +19,6 @@ export interface PushSubscriptionInput {
 
 const B64URL = /^[A-Za-z0-9_-]+={0,2}$/;
 
-/** The JSON a browser's PushSubscription.toJSON() gives, checked. */
 export function validateSubscription(raw: unknown): { ok: true; value: PushSubscriptionInput } | { ok: false; error: string } {
   if (typeof raw !== "object" || raw === null) return { ok: false, error: "Send the browser's subscription." };
   const o = raw as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
@@ -43,7 +32,6 @@ export function validateSubscription(raw: unknown): { ok: true; value: PushSubsc
   return { ok: true, value: { endpoint, p256dh, auth } };
 }
 
-/** "Chrome on Android" style label, so a user can tell their devices apart. */
 export function deviceLabel(userAgent: string | null | undefined): string {
   const ua = userAgent ?? "";
   const os = /iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
@@ -51,15 +39,12 @@ export function deviceLabel(userAgent: string | null | undefined): string {
   return os ? `${browser} on ${os}` : browser;
 }
 
-/** Default hour for the morning notification, in the user's own time zone. */
 export const DEFAULT_PUSH_HOUR = 7;
 
-/** A whole hour 0-23, or null when the input isn't one. */
 export function parseHour(v: unknown): number | null {
   return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 23 ? v : null;
 }
 
-/** Hour of day (0-23) in a zone; UTC when the zone is unknown. */
 export function localHour(now: Date, timeZone: string): number {
   try {
     return Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone }).format(now));
@@ -68,17 +53,11 @@ export function localHour(now: Date, timeZone: string): number {
   }
 }
 
-/**
- * Whether this user's notification should go out on this hourly run: it's
- * their chosen hour where they are, and nothing went out in the last 20
- * hours (so a repeated run, or a test sent just before, can't double up).
- */
 export function isDue(now: Date, timeZone: string, pushHour: number | null, lastSentAt: Date | null): boolean {
   if (localHour(now, timeZone) !== (pushHour ?? DEFAULT_PUSH_HOUR)) return false;
   return !lastSentAt || now.getTime() - lastSentAt.getTime() >= 20 * 3600_000;
 }
 
-/** "7:00 AM" style label for an hour. */
 export function hourLabel(hour: number): string {
   const h12 = hour % 12 === 0 ? 12 : hour % 12;
   return `${h12}:00 ${hour < 12 ? "AM" : "PM"}`;
@@ -87,9 +66,7 @@ export function hourLabel(hour: number): string {
 export interface PushPayload {
   title: string;
   body: string;
-  /** App path opened when the notification is tapped. */
   url: string;
-  /** Same tag replaces yesterday's notification instead of stacking. */
   tag: string;
 }
 
@@ -103,10 +80,6 @@ function timeIn(iso: string, timeZone: string): string {
   }
 }
 
-/**
- * The morning notification: a short "don't forget" for today, from the same brief as the email.
- * `study` is the Student Mode line from studySummary(); it goes first when present.
- */
 export function morningPush(brief: MorningBrief, timeZone: string, study: string | null = null): PushPayload {
   const base = { url: "/dashboard", tag: "vyris-morning" };
   if (brief.allClear && !study) return { ...base, title: "A clear day ahead", body: "Nothing urgent, nothing late. Open Vyris to plan your focus." };

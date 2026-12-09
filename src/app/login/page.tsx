@@ -83,7 +83,6 @@ function LoginContent() {
           </div>
         )}
 
-        {/* Credentials Form */}
         <form onSubmit={handleSubmit} className="space-y-4 text-left">
           <div>
             <label className="block text-xs font-medium text-ink-text mb-1.5" htmlFor="email">
@@ -128,7 +127,6 @@ function LoginContent() {
           <div className="flex-1 border-t border-line" />
         </div>
 
-        {/* OAuth Button */}
         <button
           onClick={() => signIn("google", { callbackUrl })}
           className="w-full flex items-center justify-center gap-3 px-6 py-3 rounded-lg text-sm font-medium bg-panel-2 border border-line hover:bg-black/[0.05] transition-colors text-ink-text"

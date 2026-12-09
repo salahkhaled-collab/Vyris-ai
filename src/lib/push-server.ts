@@ -1,10 +1,3 @@
-// src/lib/push-server.ts
-//
-// Sends Web Push notifications. Needs VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY
-// (one key pair for the whole app, made once with web-push's generator) and
-// optionally VAPID_SUBJECT (a mailto: or https: contact for the push services).
-// Without the keys, notifications are simply off: nothing else breaks.
-
 import webpush from "web-push";
 import { prisma } from "@/lib/prisma";
 import { loadBrief } from "@/lib/morning-brief-server";
@@ -35,11 +28,6 @@ export interface SendResult {
   failed: number;
 }
 
-/**
- * Sends to every device the user turned notifications on for. Gone devices
- * (404/410) are removed. `record: false` (a test) leaves lastSentAt alone, so
- * a test just before the chosen hour doesn't cancel the real one.
- */
 export async function sendToUser(userId: string, payload: PushPayload, opts: { record?: boolean } = {}): Promise<SendResult> {
   const record = opts.record ?? true;
   const result: SendResult = { sent: 0, removed: 0, failed: 0 };
@@ -67,18 +55,14 @@ export async function sendToUser(userId: string, payload: PushPayload, opts: { r
   return result;
 }
 
-/** Today's reminder for one user, from the same brief as the morning email. */
 export async function sendMorningPush(userId: string, now: Date, opts: { record?: boolean } = {}): Promise<SendResult> {
   const { brief, timeZone, workspaceId } = await loadBrief(userId, now, { withInbox: true });
   const study = await studyLine(userId, workspaceId, now, timeZone).catch(() => null);
   return sendToUser(userId, morningPush(brief, timeZone, study), opts);
 }
 
-/** "Assignments: 1 overdue, 2 due today." in a Student Mode workspace; null in Work mode or when nothing is due this week. */
 export async function studyLine(userId: string, workspaceId: string, now: Date, timeZone: string): Promise<string | null> {
   const t = zonedDate(now, timeZone);
-  // One query; the mode filter makes it empty for a Work workspace.
-  // shortcut: counts stop at 500 open assignments, raise `take` if a student ever gets near that.
   const open = await prisma.assignment.findMany({
     where: { userId, workspaceId, doneAt: null, dueAt: { lt: zonedMidnight(t.y, t.m, t.d + 8, timeZone) }, workspace: { mode: "STUDENT" } },
     select: { dueAt: true },
@@ -88,10 +72,6 @@ export async function studyLine(userId: string, workspaceId: string, now: Date, 
   return studySummary({ overdue: g.overdue.length, today: g.today.length, week: g.week.length });
 }
 
-/**
- * Called every hour: users whose chosen hour it is (in their own time zone)
- * get today's reminder, until the deadline.
- */
 export async function sendMorningPushes(now: Date, deadline: number): Promise<{ users: number; sent: number; notReached: number }> {
   if (!configure()) return { users: 0, sent: 0, notReached: 0 };
   const subs = await prisma.pushSubscription.findMany({

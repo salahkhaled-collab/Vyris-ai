@@ -3,11 +3,6 @@
 import { useEffect, useState } from "react";
 import { Check, FolderPlus, Loader2 } from "lucide-react";
 
-/**
- * Save the open email's thread to a project. The AI's suggested project is
- * preselected; the list comes from triage, or from /api/projects if triage
- * hasn't run. The server reads the email from Gmail itself.
- */
 export function SaveToProject({
   messageId,
   suggestedProjectId,

@@ -8,11 +8,6 @@ import { metricsCsv } from "@/lib/investor-metrics";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/**
- * GET /api/admin/metrics: sign-ups, activation, active users, retention and
- * waitlist. Owner only (ADMIN_EMAILS); anyone else gets a plain 404.
- * ?format=csv downloads it for a data room.
- */
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

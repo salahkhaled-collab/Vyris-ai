@@ -1,7 +1,5 @@
 import { IBM_Plex_Sans_Arabic } from "next/font/google";
 
-// Arabic pages get an Arabic typeface and right-to-left layout. The rest of
-// the site keeps its own fonts.
 const arabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic"],
   weight: ["400", "500", "600", "700"],

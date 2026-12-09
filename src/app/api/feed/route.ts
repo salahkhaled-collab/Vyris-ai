@@ -1,6 +1,3 @@
-// GET /api/feed?projectId=&before=<ISO>&limit= : the activity feed (ADR 0003).
-// Newest first. A project the caller can't see simply returns no events.
-// (/api/activity is the visit counter, not this.)
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
@@ -18,7 +15,6 @@ export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
   const projectId = params.get("projectId") || undefined;
   const limit = feedLimit(params.get("limit"));
-  // Cursor "<ISO>~<id>" (createdAt, then id) so events in the same millisecond are never skipped; a bare ISO date still works.
   const [beforeRaw, beforeId] = (params.get("before") ?? "").split("~");
   const before = beforeRaw ? new Date(beforeRaw) : null;
   if (before && Number.isNaN(before.getTime())) {

@@ -16,7 +16,6 @@ export async function GET() {
     );
   }
 
-  // Lets the page offer "Connect Outlook" next to Gmail once Outlook is set up.
   const outlookAvailable = isOutlookConfigured();
   try {
     if ((await mailSourceFor(session.user.id)) === "outlook") {
@@ -29,7 +28,6 @@ export async function GET() {
       }
       return NextResponse.json({ messages: result.value, source: "outlook" });
     }
-    // Refreshes and retries once if Google rejects the token.
     const result = await withGoogleToken(session.user.id, "gmail", (token) => listInbox(token, MAX_RESULTS));
     if ("error" in result) {
       return NextResponse.json(

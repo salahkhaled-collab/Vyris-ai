@@ -11,14 +11,12 @@ const next = [
   { n: "03", title: "One email when it's your turn", body: "You'll get a single message with your access link. No newsletters in between." },
 ];
 
-/** Shown after joining the waitlist. Greets by first name when the form left one behind. */
 export function WaitlistSuccess() {
   const [name, setName] = useState("");
   useEffect(() => {
     try {
       setName((sessionStorage.getItem("vyris.waitlist.name") ?? "").slice(0, 40));
     } catch {
-      // Storage can be blocked; the page reads fine without a name.
     }
   }, []);
 

@@ -9,7 +9,6 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  // The team is the active workspace's members. A personal workspace has no team.
   const ws = await getActiveWorkspace(session.user.id);
   const me = { id: session.user.id, accessLevel: levelForRole(ws.role) };
   if (!ws.teamId) {

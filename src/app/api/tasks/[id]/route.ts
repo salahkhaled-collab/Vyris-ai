@@ -32,9 +32,6 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json(body, { status: 400 });
   }
 
-  // Reassigning needs manage rights (owner, or the project is in your scope): being
-  // the assignee lets you work the task, not hand it to someone else. Same rule as
-  // the AI's assign_task tool.
   if (body.assigneeId !== undefined) {
     const canManage = await prisma.task.findFirst({
       where: { id: params.id, ...taskManageWhere(scope) },
@@ -43,12 +40,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (!canManage) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
-  // null clears the assignment (back to "the owner"); a string must be a valid assignee.
   if (typeof body.assigneeId === "string" && !(await isValidAssignee(scope, body.assigneeId))) {
     return NextResponse.json({ error: "invalid_assignee" }, { status: 400 });
   }
 
-  // blockedReason only lives while the task is BLOCKED; leaving BLOCKED clears it.
   const effectiveStatus = body.status ?? task.status;
   let blockedReason: string | null | undefined;
   if (effectiveStatus !== "BLOCKED") {
@@ -72,7 +67,6 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     include: { assignee: { select: { name: true } } },
   });
 
-  // Automation rules (task blocked / done). Never throws; failures are logged on the rule.
   await afterTaskStatusChange(updated.id, task.status, updated.status);
 
   const event = { targetKind: "TASK" as const, targetId: updated.id, projectId: updated.projectId };
@@ -89,7 +83,6 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   return NextResponse.json(updated);
 }
 
-// Status changes can run automation rules that send email.
 export const maxDuration = 30;
 
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
@@ -98,7 +91,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  // Being assigned a task lets you work on it, not delete it.
   const scope = await getScope(session.user.id);
   const task = await prisma.task.findFirst({
     where: { id: params.id, ...taskManageWhere(scope) },
@@ -106,11 +98,9 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   });
   if (!task) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  // Comments point at tasks without a foreign key, so remove the task's (and its subtasks') comments with it.
   const subtaskIds = (await prisma.task.findMany({ where: { parentId: task.id }, select: { id: true } })).map((t) => t.id);
   await prisma.$transaction([
     prisma.comment.deleteMany({ where: { targetKind: "TASK", targetId: { in: [task.id, ...subtaskIds] } } }),
-    // Space cards and connections point at tasks by key, without a foreign key.
     prisma.spaceItem.deleteMany({ where: { kind: "TASK", refId: { in: [task.id, ...subtaskIds] } } }),
     prisma.spaceLink.deleteMany({ where: linksTouching([task.id, ...subtaskIds].map((id) => cardKey("TASK", id))) }),
     prisma.task.delete({ where: { id: params.id } }),

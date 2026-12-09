@@ -5,7 +5,6 @@ import { notFound, requireScope } from "@/lib/docs-server";
 
 const VERSION_LIST_CAP = 100;
 
-/** A visible doc's saved versions, newest first. */
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   const auth = await requireScope();
   if ("res" in auth) return auth.res;

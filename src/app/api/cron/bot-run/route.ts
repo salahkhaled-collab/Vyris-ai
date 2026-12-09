@@ -11,11 +11,6 @@ function sameSecret(given: string, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/**
- * POST /api/cron/bot-run?runId= — runs one queued scheduled-bot run in its own
- * function call. Called only by the hourly job (same CRON_SECRET). A run can be
- * taken once, so a repeated call does nothing.
- */
 export async function POST(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return NextResponse.json({ error: "not_configured" }, { status: 503 });

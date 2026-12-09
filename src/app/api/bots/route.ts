@@ -7,7 +7,6 @@ import { MAX_BOTS_PER_USER, BOT_TEMPLATES, validateBot } from "@/lib/bots";
 import { botAccessWhere, botSelect } from "@/lib/bots-server";
 import { validateSchedule } from "@/lib/bot-schedule";
 
-/** GET /api/bots: my bots and bots shared in this workspace (names only for owners, never emails). */
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -16,7 +15,6 @@ export async function GET() {
   return NextResponse.json({ bots: bots.map((b) => ({ ...b, mine: b.ownerId === scope.userId })) });
 }
 
-/** POST /api/bots: { name, description, instructions, areas, shared } or { template: "<id>" }. */
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

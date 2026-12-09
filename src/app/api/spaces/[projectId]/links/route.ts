@@ -8,7 +8,6 @@ import { cardVisible, visibleProject } from "@/lib/spaces/access";
 
 const MAX_LINKS = 1000;
 
-/** Connect two cards. Body: { a, b } (card keys). Both must be visible to the caller. */
 export async function POST(req: NextRequest, { params }: { params: { projectId: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -36,7 +35,6 @@ export async function POST(req: NextRequest, { params }: { params: { projectId: 
       update: {},
       select,
     })
-    // Two clicks at once: the other request created it first; return that one.
     .catch(async (e: { code?: string }) => {
       if (e?.code === "P2002") return prisma.spaceLink.findUniqueOrThrow({ where, select });
       throw e;
@@ -44,7 +42,6 @@ export async function POST(req: NextRequest, { params }: { params: { projectId: 
   return NextResponse.json({ link });
 }
 
-/** Remove a connection: ?id=. The caller must be able to see both ends (as when it is shown). */
 export async function DELETE(req: NextRequest, { params }: { params: { projectId: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

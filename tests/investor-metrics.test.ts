@@ -1,4 +1,3 @@
-// Investor metrics: real numbers only, owner only, and the visit log stores nothing but a day.
 import assert from "node:assert/strict";
 let me: any = { id: "owner", email: "owner@vyris.app" };
 process.env.ADMIN_EMAILS = "owner@vyris.app";
@@ -12,20 +11,20 @@ const D = (s: string) => new Date(s);
   console.error = () => {};
   const M = require("@/lib/investor-metrics");
   await check("weeks start Monday 00:00 UTC", () => {
-    assert.equal(M.dayKey(M.weekStart(D("2026-11-17T21:00:00Z"))), "2026-11-16"); // Tuesday -> Monday
+    assert.equal(M.dayKey(M.weekStart(D("2026-11-17T21:00:00Z"))), "2026-11-16");
     assert.equal(M.dayKey(M.weekStart(D("2026-11-16T00:00:00Z"))), "2026-11-16");
-    assert.equal(M.dayKey(M.weekStart(D("2026-11-22T23:59:59Z"))), "2026-11-16"); // Sunday
+    assert.equal(M.dayKey(M.weekStart(D("2026-11-22T23:59:59Z"))), "2026-11-16");
   });
 
   const now = D("2026-11-17T12:00:00Z");
   const users = [
-    { id: "a", createdAt: D("2026-10-12T10:00:00Z"), activated: true },  // cohort week of 12 Oct
-    { id: "b", createdAt: D("2026-10-14T10:00:00Z"), activated: false }, // same cohort
-    { id: "c", createdAt: D("2026-11-10T09:00:00Z"), activated: true },  // week of 10 Nov
-    { id: "d", createdAt: D("2026-11-17T08:00:00Z"), activated: false }, // this week
+    { id: "a", createdAt: D("2026-10-12T10:00:00Z"), activated: true },
+    { id: "b", createdAt: D("2026-10-14T10:00:00Z"), activated: false },
+    { id: "c", createdAt: D("2026-11-10T09:00:00Z"), activated: true },
+    { id: "d", createdAt: D("2026-11-17T08:00:00Z"), activated: false },
   ];
   const activeDays = new Map([
-    ["a", new Set(["2026-10-12", "2026-10-20", "2026-11-03", "2026-11-17"])], // weeks +1 and +3 after cohort
+    ["a", new Set(["2026-10-12", "2026-10-20", "2026-11-03", "2026-11-17"])],
     ["b", new Set(["2026-10-14"])],
     ["c", new Set(["2026-11-11", "2026-11-12"])],
   ]);
@@ -55,7 +54,6 @@ const D = (s: string) => new Date(s);
     assert.match(M.metricsCsv(m), /Paying users,Payments not set up yet/);
   });
 
-  // Server: activity from visits plus user-made records; automated changes not counted.
   const { prisma } = require("@/lib/prisma");
   const seen: any = {};
   const Dp = (n: string, v: any) => Object.defineProperty(prisma, n, { value: v, configurable: true, writable: true });

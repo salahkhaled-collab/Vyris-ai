@@ -1,5 +1,3 @@
-// Browser side of notifications: is this browser able to, and turn it on/off.
-
 export type PushSupport = "supported" | "unsupported" | "ios-needs-home-screen";
 
 export function pushSupport(): PushSupport {
@@ -23,7 +21,6 @@ async function registration(): Promise<ServiceWorkerRegistration> {
   return existing ?? navigator.serviceWorker.register("/sw.js", { scope: "/" });
 }
 
-/** This browser's current subscription endpoint, if notifications are on here. */
 export async function currentEndpoint(): Promise<string | null> {
   if (pushSupport() !== "supported") return null;
   const reg = await navigator.serviceWorker.getRegistration("/");
@@ -31,7 +28,6 @@ export async function currentEndpoint(): Promise<string | null> {
   return sub?.endpoint ?? null;
 }
 
-/** Asks permission, subscribes, and saves it. Throws with a message a person can act on. */
 export async function enablePush(publicKey: string): Promise<void> {
   const permission = await Notification.requestPermission();
   if (permission !== "granted") {
@@ -49,7 +45,6 @@ export async function enablePush(publicKey: string): Promise<void> {
       (await reg.pushManager.getSubscription()) ??
       (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));
   } catch {
-    // The browser couldn't reach its push service (offline, blocked, or a privacy mode).
     throw new Error("This browser couldn't set up notifications. Check your connection and try again, or use email.");
   }
   const res = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub.toJSON()) });

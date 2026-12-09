@@ -8,7 +8,6 @@ import { runBotNow } from "@/lib/bots-runner";
 
 export const maxDuration = 60;
 
-/** POST /api/bots/[id]/run: run my bot now (its scheduled task, or its job for today). Owner only. */
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

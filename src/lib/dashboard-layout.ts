@@ -10,7 +10,7 @@ export function parseLayout(saved: string[]) {
     .filter(isWidgetId);
   const visible = saved.filter(isWidgetId);
   const known = new Set([...visible, ...hidden]);
-  const fresh = DEFAULT_ORDER.filter((w) => !known.has(w)); // newly shipped widgets appear automatically
+  const fresh = DEFAULT_ORDER.filter((w) => !known.has(w));
   return { order: [...new Set([...visible, ...fresh])], hidden: [...new Set(hidden)] };
 }
 

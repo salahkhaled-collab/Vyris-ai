@@ -45,7 +45,6 @@ export async function POST(req: NextRequest) {
   const page = typeof body?.page === "string" ? body.page.slice(0, 40) : null;
   const botId = typeof body?.botId === "string" ? body.botId.slice(0, 64) : null;
 
-  // History: from the DB when continuing a saved conversation (never trust the client's copy).
   let convoId: string | null = typeof body?.conversationId === "string" ? body.conversationId : null;
   let history: ChatMessage[] = [];
   if (convoId) {
@@ -83,14 +82,13 @@ export async function POST(req: NextRequest) {
             conversationId: convoId,
             role: "assistant",
             content: reply,
-            // Proposals are saved with the reply so they survive a reload.
             ...(pendingActions.length ? { actions: JSON.parse(JSON.stringify(pendingActions)) } : {}),
           },
         ],
       });
       await prisma.aiConversation.update({ where: { id: convoId }, data: { updatedAt: new Date() } });
     } catch (err) {
-      console.error("Saving AI history failed:", err); // never lose the reply because of this
+      console.error("Saving AI history failed:", err);
     }
     return NextResponse.json({ reply, pendingActions, conversationId: convoId });
   }

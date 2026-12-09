@@ -18,9 +18,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!existing) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
   const { done, ...rest } = body;
-  // Keep the original finish time when "done" is sent again.
   const doneAt = done === undefined ? undefined : done ? existing.doneAt ?? new Date() : null;
-  // updateMany + ownership again, so a delete in between gives 404, not a 500.
   const { count } = await prisma.assignment.updateMany({
     where: { id: params.id, ...ownWhere(scope) },
     data: { ...rest, ...(doneAt !== undefined && { doneAt }) },

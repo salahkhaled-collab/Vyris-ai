@@ -5,10 +5,6 @@ import { prisma } from "@/lib/prisma";
 import { canChangeLevel, canRemove, type Person } from "@/lib/team-rules";
 import { getActiveWorkspace, removeFromWorkspace, workspaceMembers } from "@/lib/workspace";
 
-/**
- * The caller, the target and everyone in the caller's active team workspace,
- * or null if the target isn't in it. Levels are the roles in THIS workspace.
- */
 async function load(callerId: string, targetId: string) {
   const ws = await getActiveWorkspace(callerId);
   if (!ws.teamId) return null;
@@ -26,7 +22,6 @@ async function load(callerId: string, targetId: string) {
   };
 }
 
-/** PATCH { accessLevel }: an admin changes a teammate's access. */
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -43,14 +38,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: "not_allowed", message: "Only the owner can change the owner's access." }, { status: 403 });
   }
 
-  // The owner stays owner when made "admin"; anyone made "member" becomes a member.
   const role = next === "MEMBER" ? "MEMBER" : ctx.target.role === "OWNER" ? "OWNER" : "ADMIN";
   await prisma.$transaction([
     prisma.workspaceMember.update({
       where: { workspaceId_userId: { workspaceId: ctx.workspaceId, userId: params.id } },
       data: { role },
     }),
-    // Keep the cached level right for anyone who has this workspace open.
     prisma.user.updateMany({
       where: { id: params.id, activeWorkspaceId: ctx.workspaceId },
       data: { accessLevel: next },
@@ -59,12 +52,6 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   return NextResponse.json({ ok: true, accessLevel: next });
 }
 
-/**
- * DELETE: an admin removes a teammate, or anyone leaves (their own id).
- * The person goes back to their personal workspace, taking their private
- * records with them. Records they shared stay with the team; tasks they were
- * assigned in other people's work are unassigned.
- */
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

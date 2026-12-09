@@ -1,4 +1,3 @@
-// Docs editor helpers (ADR 0003, increment 2): relative time, list query, autosave.
 import assert from "node:assert/strict";
 import { timeAgo, docsQuery, docTitle, saveLabel, createAutosave, type Pending, type SaveState } from "@/lib/doc-editor";
 
@@ -18,7 +17,6 @@ assert.equal(saveLabel("error"), "Couldn't save");
 const tick = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  // Debounce: three quick edits, one request with the newest content and the loaded base.
   const sent: { c: Pending; base: string }[] = [];
   const states: SaveState[] = [];
   let reply: string | "conflict" = "t2";
@@ -41,7 +39,6 @@ async function main() {
   assert.equal(a.base, "t2", "next save uses the server's new updatedAt");
   assert.deepEqual(states, ["saving", "saved"]);
 
-  // Conflict: nothing more is sent until resolved; "Keep mine" re-sends on the new base.
   reply = "conflict";
   a.change({ content: 3 });
   await a.flush();
@@ -54,7 +51,6 @@ async function main() {
   assert.deepEqual(sent.at(-1), { c: { title: "Hi", content: 4 }, base: "t8" });
   assert.equal(states.at(-1), "saved");
 
-  // Error: changes are kept and go out with the next save.
   reply = "boom";
   a.change({ content: 5 });
   await a.flush();
@@ -68,7 +64,6 @@ async function main() {
   assert.deepEqual(sent.at(-1)!.c, { content: 5 });
   assert.equal(states.at(-1), "saved");
 
-  // "Load their version": local changes dropped.
   a.change({ content: 6 });
   a.resolve("t11");
   assert.equal(a.hasPending(), false);

@@ -14,11 +14,9 @@ interface CalEvent {
   date: string | null;
   time: string;
   title: string;
-  /** Meeting (other people or a video link) or the user's own reminder. */
   kind?: "meeting" | "reminder";
 }
 
-/** Small marker so a reminder never reads as a meeting. */
 function KindDot({ kind }: { kind?: CalEvent["kind"] }) {
   return (
     <span
@@ -36,7 +34,6 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outlookAvailable, setOutlookAvailable] = useState(false);
-  // Adding and deleting events works with Google Calendar only for now (Outlook is read-only).
   const [readOnly, setReadOnly] = useState(false);
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -139,7 +136,6 @@ export default function CalendarPage() {
           startTime,
           endTime,
           allDay: formAllDay,
-          // Wall-clock times need the browser's timezone, or Google rejects them.
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         }),
       });
@@ -156,7 +152,7 @@ export default function CalendarPage() {
       }
 
       setShowAddModal(false);
-      fetchEvents(); // refetch so the new event shows up on the grid
+      fetchEvents();
     } catch {
       setFormError("Could not reach Google Calendar.");
     } finally {

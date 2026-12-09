@@ -1,6 +1,3 @@
-// Who may change whom on a team. Pure, so the rules can be tested without a
-// database; the API routes load the people and apply these.
-
 export type Level = "ADMIN" | "MEMBER";
 export interface Person {
   id: string;
@@ -11,7 +8,6 @@ export type Verdict = { ok: true } | { ok: false; status: 403 | 409; message: st
 
 const no = (status: 403 | 409, message: string): Verdict => ({ ok: false, status, message });
 
-/** Removing someone, or leaving yourself (actor === target). */
 export function canRemove(actor: Person, target: Person, team: Person[]): Verdict {
   const self = actor.id === target.id;
   if (!self && actor.accessLevel !== "ADMIN") return no(403, "Only team admins can remove people.");
@@ -23,7 +19,6 @@ export function canRemove(actor: Person, target: Person, team: Person[]): Verdic
   return { ok: true };
 }
 
-/** Changing someone's access level. */
 export function canChangeLevel(actor: Person, target: Person, next: Level, team: Person[]): Verdict {
   if (actor.accessLevel !== "ADMIN") return no(403, "Only team admins can change access.");
   if (target.accessLevel === "ADMIN" && next === "MEMBER") {

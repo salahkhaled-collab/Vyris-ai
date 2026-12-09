@@ -25,12 +25,9 @@ export function MobileNav() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const { workspace, loading } = useUser();
-  // Mode not known yet: hide mode-specific tabs for that moment rather than show the wrong ones.
   const pending = !workspace && loading;
   const drawerNavigation = pending ? [] : navigationFor(workspace?.mode);
   const student = workspace?.mode === "STUDENT";
-  // Phones: the daily screens plus the assistant in the middle. Everything else
-  // is under More. Student workspaces have no Inbox, so Study takes its place.
   const secondItem = student ? studyItem : inboxItem;
   const PRIMARY = [todayItem?.href, secondItem?.href, projectsItem?.href];
 
@@ -47,7 +44,6 @@ export function MobileNav() {
 
   return (
     <>
-      {/* Bottom bar — mobile/tablet only */}
       <nav
         aria-label="Main"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-panel border-t border-line flex items-stretch h-16 px-1"
@@ -94,7 +90,6 @@ export function MobileNav() {
         </button>
       </nav>
 
-      {/* Full-screen grouped drawer */}
       {drawerOpen && (
         <div className="lg:hidden fixed inset-0 z-50 bg-ink flex flex-col">
           <div className="px-6 py-5 flex items-center justify-between border-b border-line">
@@ -138,7 +133,6 @@ export function MobileNav() {
             ))}
 
             <div className="mt-2 pt-2 border-t border-line">
-              {/* Opens above the menu; closing the menu first would unmount the dialog. */}
               <FeedbackButton
                 className="w-full flex items-center gap-3 rounded-md px-3 py-3 text-sm text-muted hover:text-ink-text transition-colors"
               />

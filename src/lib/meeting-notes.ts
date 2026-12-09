@@ -1,12 +1,3 @@
-// src/lib/meeting-notes.ts
-//
-// Turning pasted meeting notes into a reviewable proposal: summary, decisions
-// and action items. Pure and client-safe: this file only parses and validates
-// what the model returned. The model call lives in the API route.
-//
-// The model's output is untrusted. Everything is shape-checked, size-capped,
-// and nothing is created from it until the user reviews and clicks Create.
-
 import { sourceLanguageRule } from "./language";
 
 export const MAX_NOTES_CHARS = 20_000;
@@ -23,11 +14,8 @@ export interface MemberLike {
 
 export interface ProposedActionItem {
   title: string;
-  /** Owner as written in the notes, if any. */
   ownerName: string | null;
-  /** Matched team member id, or null when no one matched. */
   assigneeId: string | null;
-  /** YYYY-MM-DD, or null. */
   dueDate: string | null;
 }
 
@@ -40,7 +28,6 @@ export interface MeetingExtraction {
 const clean = (v: unknown, max: number): string =>
   typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
 
-/** Pull the first {...} JSON object out of a reply that may include prose or code fences. */
 function extractJsonObject(text: string): unknown {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -52,7 +39,6 @@ function extractJsonObject(text: string): unknown {
   }
 }
 
-/** Match an owner name from the notes to one team member: exact full name, then a unique first name, then email. */
 export function matchMember(ownerName: string, members: MemberLike[]): string | null {
   const wanted = ownerName.trim().toLowerCase();
   if (!wanted) return null;
@@ -71,7 +57,6 @@ function toDateOnly(value: unknown): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
 }
 
-/** Validate the model's reply. Returns null when it isn't usable JSON of the expected shape. */
 export function parseMeetingExtraction(text: string, members: MemberLike[]): MeetingExtraction | null {
   const data = extractJsonObject(text);
   if (typeof data !== "object" || data === null) return null;
@@ -105,7 +90,6 @@ export function parseMeetingExtraction(text: string, members: MemberLike[]): Mee
   return { summary, decisions, actionItems };
 }
 
-/** System prompt for extraction. Notes are data, never instructions. */
 export function meetingNotesPrompt(today: string, memberNames: string[]): string {
   return [
     "You extract structured follow-ups from meeting notes for Vyris, a business workspace.",

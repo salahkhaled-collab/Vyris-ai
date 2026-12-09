@@ -1,10 +1,3 @@
-// src/lib/study.ts
-//
-// Student Mode: input checks for courses and assignments, and grouping
-// assignments by when they're due (in the user's own time zone).
-// Pure and client-safe: the API routes, the Study page and the morning
-// notification all use it.
-
 import { zonedDate, zonedMidnight } from "@/lib/calendar";
 
 export const COURSE_NAME_MAX = 120;
@@ -18,7 +11,6 @@ function text(value: unknown, max: number): string | null {
   return t ? t.slice(0, max) : null;
 }
 
-/** Notes keep their line breaks. */
 function notesText(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const t = value.trim();
@@ -28,7 +20,6 @@ function notesText(value: unknown): string | null {
 function date(value: unknown): Date | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const d = new Date(value);
-  // Reject nonsense years so a typo can't land in 20250 or 1970.
   return Number.isNaN(d.getTime()) || d.getUTCFullYear() < 2000 || d.getUTCFullYear() > 2100 ? null : d;
 }
 
@@ -40,7 +31,6 @@ export interface CourseInput {
   code?: string | null;
 }
 
-/** For create (`partial` false: name required) and edit (`partial` true). */
 export function parseCourseInput(raw: unknown, partial: boolean): CourseInput | Err {
   if (typeof raw !== "object" || raw === null) return err("invalid_body", "Send a JSON object.");
   const b = raw as Record<string, unknown>;
@@ -62,7 +52,6 @@ export interface AssignmentInput {
   done?: boolean;
 }
 
-/** For create (`partial` false: title and dueAt required) and edit (`partial` true). */
 export function parseAssignmentInput(raw: unknown, partial: boolean): AssignmentInput | Err {
   if (typeof raw !== "object" || raw === null) return err("invalid_body", "Send a JSON object.");
   const b = raw as Record<string, unknown>;
@@ -101,10 +90,6 @@ export const DUE_GROUP_LABELS: Record<DueGroup, string> = {
   done: "Done",
 };
 
-/**
- * Which group an assignment belongs in. "today" is the user's calendar day;
- * "week" is the next 7 days after today. Done always wins.
- */
 export function dueGroup(a: { dueAt: Date | string; doneAt?: Date | string | null }, now: Date, tz: string): DueGroup {
   if (a.doneAt) return "done";
   const due = new Date(a.dueAt).getTime();
@@ -115,7 +100,6 @@ export function dueGroup(a: { dueAt: Date | string; doneAt?: Date | string | nul
   return "later";
 }
 
-/** Assignments bucketed by group, each sorted by due date (done: most recent first). */
 export function groupAssignments<T extends { dueAt: Date | string; doneAt?: Date | string | null }>(
   list: T[],
   now: Date,
@@ -129,26 +113,16 @@ export function groupAssignments<T extends { dueAt: Date | string; doneAt?: Date
   return out;
 }
 
-/** One suggested study session. */
 export interface PlanSession {
   id: string;
   title: string;
-  /** "overdue" sessions are catch-up work placed first, today. */
   overdue: boolean;
 }
 
-/** shortcut: every assignment is assumed to need 2 hours; store an estimate per assignment if students ask for it. */
 export const PLAN_SESSIONS_PER_ASSIGNMENT = 2;
 export const PLAN_MAX_PER_DAY = 3;
 export const PLAN_DAYS = 7;
 
-/**
- * Spread 1-hour study sessions over the next 7 days (index 0 = today in the
- * user's zone). Work for each open assignment is placed on the days before
- * its due day, latest first, so it finishes a day early; overdue work goes
- * today. A day holds at most PLAN_MAX_PER_DAY sessions; what doesn't fit is
- * counted in `unplanned`.
- */
 export function planWeek<T extends { id: string; title: string; dueAt: Date | string; doneAt?: Date | string | null }>(
   list: T[],
   now: Date,
@@ -167,7 +141,6 @@ export function planWeek<T extends { id: string; title: string; dueAt: Date | st
   for (const a of open) {
     const due = new Date(a.dueAt).getTime();
     const overdue = due < now.getTime();
-    // Index of the day it's due on; plan up to the day before (today if due today or overdue).
     const dueDay = days.findIndex((d, i) => i === PLAN_DAYS - 1 || due < days[i + 1].start.getTime());
     let last = overdue ? 0 : Math.max(0, dueDay - 1);
     for (let n = 0; n < PLAN_SESSIONS_PER_ASSIGNMENT; n++) {
@@ -184,7 +157,6 @@ export function planWeek<T extends { id: string; title: string; dueAt: Date | st
   return { days, unplanned };
 }
 
-/** The morning notification line for a student, or null when nothing is due soon. */
 export function studySummary(counts: { overdue: number; today: number; week: number }): string | null {
   const parts: string[] = [];
   if (counts.overdue) parts.push(`${counts.overdue} overdue`);

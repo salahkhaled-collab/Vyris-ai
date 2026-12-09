@@ -1,5 +1,3 @@
-// Phone redesign helpers: greeting and dates in the user's zone, sender names, chip colours,
-// the next meeting, project next steps, and the Ask Vyris event.
 import assert from "node:assert/strict";
 const results: string[] = []; let fails = 0;
 async function check(name: string, fn: () => Promise<void> | void) { try { await fn(); results.push("PASS " + name); } catch (e: any) { fails++; results.push("FAIL " + name + " :: " + e.message); } }
@@ -8,7 +6,7 @@ async function check(name: string, fn: () => Promise<void> | void) { try { await
   const T = require("@/lib/today-view");
   const P = require("@/lib/project-view");
   await check("greeting and date follow the user's zone, not the server's", () => {
-    const at = new Date("2026-11-20T04:30:00Z"); // 06:30 Cairo, 23:30 New York the day before
+    const at = new Date("2026-11-20T04:30:00Z");
     assert.equal(T.greeting(at, "Africa/Cairo"), "Good morning");
     assert.equal(T.greeting(at, "America/New_York"), "Good evening");
     assert.equal(T.greeting(new Date("2026-11-20T13:00:00Z"), "Africa/Cairo"), "Good afternoon");

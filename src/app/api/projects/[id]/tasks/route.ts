@@ -13,7 +13,6 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  // Allow adding tasks if you own the project OR it's shared with your team.
   const scope = await getScope(session.user.id);
   const project = await prisma.project.findFirst({
     where: { id: params.id, ...scopeFilter(scope) },
@@ -28,12 +27,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json(body, { status: 400 });
   }
 
-  // Omitted/null assignee means "the owner", which is what every solo user gets.
   if (body.assigneeId && !(await isValidAssignee(scope, body.assigneeId))) {
     return NextResponse.json({ error: "invalid_assignee" }, { status: 400 });
   }
 
-  // Subtasks are one level deep: the parent must be a visible top-level task of this project.
   if (body.parentId) {
     const parent = await prisma.task.findFirst({
       where: { id: body.parentId, projectId: params.id, parentId: null, ...taskAccessWhere(scope) },

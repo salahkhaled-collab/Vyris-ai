@@ -13,7 +13,6 @@ const MAX_TASKS = 300;
 const MAX_FILES = 100;
 const MAX_DOCS = 100;
 
-/** A project's 3D space: its tasks, files and shared docs the caller can see, with card positions. */
 export async function GET(_req: NextRequest, { params }: { params: { projectId: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -46,7 +45,6 @@ export async function GET(_req: NextRequest, { params }: { params: { projectId: 
       take: MAX_FILES,
       select: { id: true, filename: true, mimeType: true, sizeBytes: true, createdAt: true },
     }),
-    // Only PROJECT docs: a private doc never shows in a shared space, even to its owner.
     prisma.doc.findMany({
       where: { projectId: project.id, visibility: "PROJECT", ...docAccessWhere(scope) },
       orderBy: { createdAt: "asc" },
@@ -79,7 +77,6 @@ export async function GET(_req: NextRequest, { params }: { params: { projectId: 
   });
 }
 
-/** Save where one card sits. Body: { kind: "TASK" | "FILE" | "DOC", refId, x, y }. */
 export async function PUT(req: NextRequest, { params }: { params: { projectId: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -100,7 +97,6 @@ export async function PUT(req: NextRequest, { params }: { params: { projectId: s
   });
   if (!project) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  // The card must be a task, file or shared doc of this project that the caller can see.
   const visible = await cardVisible(scope, project.id, kind, refId);
   if (!visible) return NextResponse.json({ error: "not_found" }, { status: 404 });
 

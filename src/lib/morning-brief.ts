@@ -1,11 +1,3 @@
-// src/lib/morning-brief.ts
-//
-// The morning brief: one message that pulls together what the separate pages
-// know (tasks, inbox, calendar, numbers, goals) and leads with the few things
-// that matter today. Pure: the server gathers the data, this decides what to
-// say. Used by the daily email (05:00 UTC cron, 07:00 in Cairo) and by the
-// "Today" card on Home.
-
 import type { AttentionReport } from "./attention";
 import type { ObjectiveSignal } from "./risk-signals";
 import type { UnusualChange } from "./trends";
@@ -13,20 +5,15 @@ import type { Unanswered } from "./unanswered";
 
 export interface BriefMeeting {
   title: string;
-  /** ISO start; all-day events have a date only. */
   start: string;
   allDay: boolean;
-  /** Other people invited (emails). */
   attendees: string[];
-  /** A Vyris project this meeting seems to be about. */
   project: string | null;
-  /** Meeting (other people or a video link) or reminder. Missing = meeting (older data). */
   kind?: "meeting" | "reminder";
 }
 
 export interface BriefCommitment {
   text: string;
-  /** Who it's owed to, or who owes it ("you" when it's the user's promise). */
   counterpart: string | null;
   owner: "me" | "them";
   dueDate: string | null;
@@ -35,22 +22,17 @@ export interface BriefCommitment {
 
 export interface BriefInput {
   report: AttentionReport;
-  /** Today's meetings; null when Calendar isn't connected. */
   meetings: BriefMeeting[] | null;
-  /** Emails waiting on the user's reply; null when Gmail isn't connected. */
   unanswered: Unanswered[] | null;
   changes: UnusualChange[];
   goals: ObjectiveSignal[];
-  /** Promises being tracked (optional until commitment tracking is on). */
   commitments?: BriefCommitment[];
   now: Date;
   timeZone: string;
 }
 
 export interface BriefFocus {
-  /** One line: what to do. */
   title: string;
-  /** Why it made the top of the list. */
   why: string;
   kind: "blocked" | "reply" | "overdue" | "meeting" | "due" | "promise";
 }
@@ -68,14 +50,6 @@ export interface MorningBrief {
 const MAX_FOCUS = 3;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/**
- * The few things that matter today, most important first:
- * work that's blocking other work, promises you're late on, people who've
- * waited longest for your reply, the most overdue task, a meeting with
- * outside people that has a project to prepare, then what's due today.
- * At most one item per source until the list has room, so one busy
- * project can't fill all three spots.
- */
 export function pickFocus(input: BriefInput): BriefFocus[] {
   const candidates: BriefFocus[][] = [];
 
@@ -97,7 +71,6 @@ export function pickFocus(input: BriefInput): BriefFocus[] {
     }))
   );
 
-  // Due dates are calendar days: compare YYYY-MM-DD strings, never Date conversions.
   const todayKey = dateIn(input.now, input.timeZone);
   const [ty, tm, td] = todayKey.split("-").map(Number);
   const tomorrowKey = new Date(Date.UTC(ty, tm - 1, td + 1)).toISOString().slice(0, 10);
@@ -145,9 +118,6 @@ export function pickFocus(input: BriefInput): BriefFocus[] {
     }))
   );
 
-  // Due dates are calendar days stored at midnight UTC: compare the stored
-  // day itself, not that instant converted to the user's zone (which moves it
-  // to the day before anywhere west of UTC).
   const dueToday = input.report.dueSoon.filter((d) => d.dueDate && d.dueDate.slice(0, 10) === todayKey);
   candidates.push(
     dueToday.map((d) => ({ kind: "due" as const, title: `"${d.title}" is due today`, why: d.projectTitle }))
@@ -159,7 +129,6 @@ export function pickFocus(input: BriefInput): BriefFocus[] {
       .map((c) => ({ kind: "promise" as const, title: `Due tomorrow: ${c.text}`, why: promiseWhy(c, "tomorrow") }))
   );
 
-  // Round-robin: the best item from each source first, then second-best.
   const out: BriefFocus[] = [];
   for (let round = 0; out.length < MAX_FOCUS && round < MAX_FOCUS; round++) {
     for (const list of candidates) {
@@ -191,7 +160,6 @@ export function buildBrief(input: BriefInput): MorningBrief {
   };
 }
 
-/** "YYYY-MM-DD" of an instant in a zone. */
 function dateIn(at: Date, timeZone: string): string {
   try {
     return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
@@ -200,7 +168,6 @@ function dateIn(at: Date, timeZone: string): string {
   }
 }
 
-/** "9:30 AM" in a zone. */
 export function timeIn(iso: string, timeZone: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
@@ -214,7 +181,6 @@ export function timeIn(iso: string, timeZone: string): string {
 const section = (title: string, lines: string[], empty: string | null): string[] =>
   lines.length ? [title.toUpperCase(), ...lines.map((l) => `- ${l}`), ""] : empty ? [title.toUpperCase(), empty, ""] : [];
 
-/** Plain-text email. Sections without data are left out instead of padding the email. */
 export function briefEmail(brief: MorningBrief, now: Date, timeZone: string, appUrl: string): { subject: string; body: string } {
   const day = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone });
   const subject = brief.allClear

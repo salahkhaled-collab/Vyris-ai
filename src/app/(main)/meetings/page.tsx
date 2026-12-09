@@ -45,7 +45,6 @@ export default function MeetingsPage() {
   useEffect(() => {
     if (status !== "authenticated") return;
     let active = true;
-    // Spinner only on the first load; a reload after blocking focus time keeps the list on screen.
     if (events === null) setLoading(true);
     fetch(`/api/calendar?range=week&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`)
       .then(async (res) => {
@@ -67,8 +66,6 @@ export default function MeetingsPage() {
 
   const conflicts = useMemo(() => findConflicts(events ?? []), [events]);
 
-  // Reminders ("Pay rent") live on the Calendar page, not in the meetings list.
-  // Focus time and overlaps still see everything that blocks the day.
   const meetingsOnly = (events ?? []).filter((e) => e.kind !== "reminder");
   const grouped = meetingsOnly.reduce<Record<string, MeetingEvent[]>>((acc, e) => {
     if (!e.date) return acc;

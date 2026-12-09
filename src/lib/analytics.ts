@@ -1,7 +1,3 @@
-// Funnel events for GA4. No-ops when analytics isn't loaded or the visitor
-// hasn't accepted analytics cookies (Consent Mode keeps GA from storing them).
-// Never send personal data (names, emails) as event parameters.
-
 export const CONSENT_KEY = "vyris-cookie-consent";
 
 type Gtag = (...args: unknown[]) => void;
@@ -29,7 +25,6 @@ export function track(event: FunnelEvent, params: Record<string, string | number
   gtag()?.("event", event, params);
 }
 
-/** Tell GA the visitor's cookie choice (called by the consent banner). */
 export function updateConsent(accepted: boolean): void {
   gtag()?.("consent", "update", { analytics_storage: accepted ? "granted" : "denied" });
 }

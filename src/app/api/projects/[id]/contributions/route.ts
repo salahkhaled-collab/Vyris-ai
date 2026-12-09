@@ -9,10 +9,6 @@ import { contributionSince, summarizeContributions } from "@/lib/contributions";
 
 const MAX_EVENTS = 5000;
 
-/**
- * GET /api/projects/[id]/contributions?range=7|30|all: who did what in a project
- * (counts of real actions, plus open tasks per person). Names only, never emails.
- */
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -42,7 +38,6 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
   const rows = summarizeContributions(
     events.map((e) => ({ actorId: e.actor?.id ?? null, actorName: e.actor?.name ?? null, verb: e.verb, targetKind: e.targetKind })),
-    // Responsibility: the assignee, or the owner when nobody is assigned.
     tasks.map((t) => {
       const p = t.assignee ?? t.owner;
       return { personId: p.id, personName: p.name, status: t.status, dueDate: t.dueDate };

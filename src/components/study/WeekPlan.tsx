@@ -8,7 +8,6 @@ import { browserZone, type StudyAssignment } from "@/components/dashboard/Deadli
 const dayName = (start: Date, i: number) =>
   i === 0 ? "Today" : i === 1 ? "Tomorrow" : start.toLocaleDateString(undefined, { weekday: "long" });
 
-/** "Plan for this week": 1-hour study sessions spread before each deadline. Renders nothing when there's nothing to plan. */
 export function WeekPlan({ assignments, className }: { assignments: StudyAssignment[]; className?: string }) {
   const plan = planWeek(assignments, new Date(), browserZone());
   if (!plan.days.some((d) => d.sessions.length > 0)) return null;

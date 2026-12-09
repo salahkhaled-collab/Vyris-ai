@@ -1,7 +1,3 @@
-// Workspaces (ADR 0001): the access rules, and isolation on real route
-// handlers. No database: Prisma is stubbed, and tests/preload.ts puts every
-// test user in workspace "ws_test" (a team workspace when the user stub has a
-// teamId).
 import assert from "node:assert/strict";
 let me: any = { id: "u1", email: "u1@x.co", name: "Salah" };
 const naPath = require.resolve("next-auth");
@@ -64,7 +60,6 @@ const req = (body: unknown) => ({ json: async () => body }) as any;
     assert.deepEqual(student, ["/dashboard", "/study", "/projects", "/tasks", "/activity", "/calendar", "/documents", "/boards", "/automation", "/bots"]);
   });
 
-  // ── Route isolation ──────────────────────────────────────────────────────
   let lastWhere: any = null; let created: any = null;
   const projectStub = {
     findMany: async (a: any) => { lastWhere = a.where; return []; },

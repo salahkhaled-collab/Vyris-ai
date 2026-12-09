@@ -62,21 +62,18 @@ function timeAgo(iso: string): string {
 }
 
 export default function AutomationPage() {
-  // ── Chat (real, calls /api/ai/chat) ──
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Pick up the latest conversation after a reload, proposals included.
   useEffect(() => {
     let active = true;
     (async () => {
       try {
         const list = await fetch("/api/ai/conversations").then((r) => (r.ok ? r.json() : null));
         const latest = (list?.conversations ?? [])[0] as { id: string; updatedAt: string } | undefined;
-        // Only continue a recent one; an old chat would just be clutter.
         if (!latest || Date.now() - new Date(latest.updatedAt).getTime() > 24 * 3600_000) return;
         const data = await fetch(`/api/ai/conversations/${encodeURIComponent(latest.id)}`).then((r) => (r.ok ? r.json() : null));
         const rows = (data?.conversation?.messages ?? []) as {
@@ -90,7 +87,7 @@ export default function AutomationPage() {
         setConversationId(latest.id);
         setMessages((current) =>
           current.length > 0
-            ? current // the user already started typing; don't overwrite
+            ? current
             : rows.slice(-30).map((m) => ({
                 id: m.id,
                 role: m.role,
@@ -100,7 +97,6 @@ export default function AutomationPage() {
               }))
         );
       } catch {
-        // No saved chat: start fresh.
       }
     })();
     return () => {
@@ -158,7 +154,6 @@ export default function AutomationPage() {
     }
   }
 
-  // ── Automation rules (real, backed by /api/automation-rules) ──
   const [rules, setRules] = useState<AutomationRule[]>([]);
   const [rulesLoading, setRulesLoading] = useState(true);
   const [rulesError, setRulesError] = useState<string | null>(null);
@@ -268,7 +263,6 @@ export default function AutomationPage() {
       />
 
       <main className="flex-1 overflow-hidden px-6 lg:px-10 py-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Chat */}
         <Panel className="lg:col-span-2 flex flex-col overflow-hidden">
           <div className="px-6 py-5 border-b border-line flex items-center justify-between">
             <h3 className="font-display text-xl">Ask Vyris</h3>
@@ -343,7 +337,6 @@ export default function AutomationPage() {
           </div>
         </Panel>
 
-        {/* Automation rules */}
         <Panel className="flex flex-col overflow-hidden">
           <div className="px-6 py-5 border-b border-line flex items-center justify-between">
             <h3 className="font-display text-xl">Automation Rules</h3>

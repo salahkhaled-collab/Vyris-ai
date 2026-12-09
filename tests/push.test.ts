@@ -1,4 +1,3 @@
-// Morning notifications: what they say, which subscriptions are accepted, real encryption, and cleanup of dead devices.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 let me: any = { id: "u1", email: "u1@x.co" };
@@ -41,7 +40,6 @@ async function check(name: string, fn: () => Promise<void> | void) { try { await
     assert.equal(P.deviceLabel("Mozilla/5.0 (Windows NT 10.0) AppleWebKit Chrome/131 Safari/537 Edg/131"), "Edge on Windows");
   });
 
-  // A real subscriber key pair, like a browser makes.
   const ecdh = crypto.createECDH("prime256v1"); ecdh.generateKeys();
   const authSecret = crypto.randomBytes(16);
   const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/device-1", keys: { p256dh: ecdh.getPublicKey().toString("base64url"), auth: authSecret.toString("base64url") } };
@@ -64,7 +62,6 @@ async function check(name: string, fn: () => Promise<void> | void) { try { await
     assert.deepEqual(JSON.parse(plain.toString()), JSON.parse(payload));
   });
 
-  // Sending: success records lastSentAt; 410 removes the device; other errors keep it.
   const { prisma } = require("@/lib/prisma");
   const Dp = (n: string, v: any) => Object.defineProperty(prisma, n, { value: v, configurable: true, writable: true });
   let rows: any[] = [];
@@ -94,7 +91,7 @@ async function check(name: string, fn: () => Promise<void> | void) { try { await
     { id: "s3", userId: "u2", endpoint: "https://fcm.googleapis.com/fcm/send/flaky", p256dh: sub.keys.p256dh, auth: sub.keys.auth },
   ];
   await check("hourly send at 7:00 Cairo: every due user once; dead devices removed; flaky ones kept", async () => {
-    const r = await S.sendMorningPushes(now, Date.now() + 10_000); // now = 05:00Z = 07:00 Cairo, default hour
+    const r = await S.sendMorningPushes(now, Date.now() + 10_000);
     assert.deepEqual(r, { users: 2, sent: 1, notReached: 0 });
     assert.ok(log.includes("update s1") && log.includes("delete s2") && !log.includes("delete s3"));
     assert.equal(JSON.parse(sendCalls[0].body).title, "A clear day ahead");

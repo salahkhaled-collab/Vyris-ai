@@ -1,4 +1,3 @@
-// Overview (ADR 0003 increment 5): My tasks ordering, due labels, new widgets in saved layouts, nav groups.
 import assert from "node:assert/strict";
 import { myOpenTasks, dueLabel, type MyTask } from "@/lib/overview";
 import { parseLayout, isValidLayout, DEFAULT_ORDER } from "@/lib/dashboard-layout";
@@ -15,7 +14,6 @@ assert.deepEqual(dueLabel(new Date(2026, 11, 6, 9, 0).toISOString(), now), { tex
 assert.deepEqual(dueLabel(new Date(2026, 11, 2, 9, 0).toISOString(), now), { text: "3 days late", overdue: true });
 assert.equal(dueLabel(null, now), null);
 
-// A layout saved before this release gets the new cards automatically; old layouts stay valid.
 const old = ["projects", "risks", "hide:bets", "objectives", "decisions"];
 assert.equal(isValidLayout(old), true);
 const p = parseLayout(old);
@@ -23,7 +21,6 @@ assert.ok(p.order.includes("mytasks") && p.order.includes("activity"));
 assert.deepEqual(p.hidden, ["bets"]);
 assert.equal(DEFAULT_ORDER[0], "mytasks", "new users see their tasks first");
 
-// Collapsible nav: closed groups persist; the group holding the current page always shows.
 let closed: string[] = [];
 closed = toggleGroup(closed, "Advisory");
 assert.deepEqual(closed, ["Advisory"]);

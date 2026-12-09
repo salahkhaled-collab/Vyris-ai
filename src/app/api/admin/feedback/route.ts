@@ -6,7 +6,6 @@ import { csvCell, isAdminEmail } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/admin/feedback: all feedback, newest first. Owner only; others get 404. ?format=csv downloads it. */
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

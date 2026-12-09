@@ -1,5 +1,3 @@
-// Gathers the facts for the weekly founder update from the workspace.
-
 import { prisma } from "@/lib/prisma";
 import { ownedFilter, scopeFilter } from "@/lib/ai/scope";
 import { getScope, taskAccessWhere } from "@/lib/task-access";
@@ -20,7 +18,6 @@ export async function loadUpdateFacts(userId: string, now: Date = new Date()): P
 
   const [done, report, signals, keyResults, newProjects, kept, openPromises] = await Promise.all([
     prisma.task.findMany({
-      // Finished in the period: completedAt, not updatedAt (a rename would count).
       where: { ...taskAccessWhere(scope), status: "DONE", completedAt: { gte: since } },
       select: { title: true, project: { select: { title: true } } },
       orderBy: { completedAt: "desc" },

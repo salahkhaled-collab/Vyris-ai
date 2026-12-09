@@ -1,23 +1,6 @@
-// src/lib/attention.ts
-//
-// One definition of "what needs attention", shared by the Projects page (client)
-// and the AI layer (server), so the two can never disagree.
-//
-// Pure and dependency-free on purpose: no Prisma, no server imports, so it is
-// safe to import from "use client" files and trivial to test.
-//
-// Rules:
-//   * DONE tasks never need attention.
-//   * BLOCKED: status is BLOCKED (reported even if it is also overdue).
-//   * Overdue: the due day has fully passed. Due dates are stored as midnight,
-//     so "dueDate < now" would flag a task as overdue on the morning it is due.
-//   * Due soon: not overdue, not blocked, due within DUE_SOON_DAYS.
-//   * Idle project: an ACTIVE project with no open tasks, i.e. no next step.
-
 export const DUE_SOON_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Tasks due before this instant are overdue: their whole due day has passed. */
 export function overdueCutoff(now: Date): Date {
   return new Date(now.getTime() - DAY_MS);
 }
@@ -45,9 +28,7 @@ export interface AttentionItem {
   projectId: string;
   projectTitle: string;
   dueDate: string | null;
-  /** Whole days past the due day; only set when overdue. */
   daysOverdue?: number;
-  /** Whole days until due; only set for due-soon items. */
   daysUntilDue?: number;
   blockedReason?: string | null;
 }

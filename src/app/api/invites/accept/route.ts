@@ -44,7 +44,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // If the invite was sent to a specific email, only that account may accept it.
   if (invite.email && invite.email.toLowerCase() !== (session.user.email ?? "").toLowerCase()) {
     return NextResponse.json(
       {
@@ -55,11 +54,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // The invite is for a team workspace. Joining ADDS it to your workspaces;
-  // your other workspaces and everything in them stay as they are.
   const workspace = await prisma.workspace.findUnique({ where: { teamId: invite.teamId }, select: { id: true, isTeam: true } });
-  // Only a team workspace can be joined. (An old invite from a one-person team
-  // that became a personal workspace no longer leads anywhere.)
   if (!workspace || !workspace.isTeam) {
     return NextResponse.json(
       { error: "not_found", message: "This team no longer exists." },
@@ -77,8 +72,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Claim the invite and join in one transaction. The conditional update makes
-  // a second, concurrent accept of the same link fail instead of both joining.
   const joined = await prisma.$transaction(async (tx) => {
     const claimed = await tx.invite.updateMany({
       where: { id: invite.id, status: "pending" },
@@ -95,7 +88,6 @@ export async function POST(req: NextRequest) {
     if (invite.role) {
       await tx.user.update({ where: { id: session.user.id }, data: { role: invite.role } });
     }
-    // Open the team right away, as joining always did.
     await setActiveWorkspaceTx(tx, session.user.id, workspace.id);
     return true;
   });

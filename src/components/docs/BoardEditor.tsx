@@ -1,10 +1,5 @@
 "use client";
 
-// Whiteboard (ADR 0003 increment 4): an Excalidraw canvas stored as a Doc of
-// kind BOARD with content { type: "board", elements }, with Miro-style
-// additions: sticky notes, starter templates, and stickies -> Vyris tasks.
-// Loaded only on demand (next/dynamic, no SSR). Single editor for now; saves
-// go through the same autosave as documents.
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -19,7 +14,6 @@ const Excalidraw = dynamic(async () => (await import("@excalidraw/excalidraw")).
   loading: () => <div className="h-full grid place-items-center text-sm text-muted">Loading board...</div>,
 });
 
-// Minimal shapes of the Excalidraw API and elements this component uses.
 type El = { id: string; type: string; text?: string; isDeleted?: boolean; boundElements?: { id: string; type: string }[] | null };
 type AppState = { scrollX: number; scrollY: number; width: number; height: number; zoom: { value: number }; selectedElementIds: Record<string, boolean> };
 type Api = {
@@ -30,7 +24,6 @@ type Api = {
   scrollToContent: (target?: readonly unknown[], opts?: { fitToContent?: boolean; animate?: boolean }) => void;
 };
 
-/** Text of each selected sticky/shape (its bound label) or text element; empty ones are skipped. */
 function selectedTexts(api: Api): string[] {
   const s = api.getAppState();
   const els = api.getSceneElements();
@@ -40,7 +33,6 @@ function selectedTexts(api: Api): string[] {
     const e = byId.get(id);
     if (!e || e.isDeleted) continue;
     if (e.type === "text") {
-      // A label inside a selected container is counted with its container.
       const inSelectedBox = els.some((c) => s.selectedElementIds[c.id] && c.boundElements?.some((b) => b.id === e.id));
       if (!inSelectedBox && e.text) out.push(e.text);
       continue;
@@ -64,10 +56,7 @@ export default function BoardEditor({
   height?: string;
 }) {
   const api = useRef<Api | null>(null);
-  // Excalidraw calls onChange on every pointer move; only real drawing changes are saved.
   const last = useRef(boardSignature(content?.elements ?? []));
-  // Excalidraw normalizes loaded elements (bumps versions) and reports that as a change;
-  // its first report is the baseline, not an edit (saving it caused a false "someone else changed this").
   const seen = useRef(false);
   const [empty, setEmpty] = useState((content?.elements ?? []).length === 0);
   const [taskable, setTaskable] = useState(0);
@@ -87,16 +76,12 @@ export default function BoardEditor({
       if (document.fullscreenElement) await document.exitFullscreen();
       else await wrap.current?.requestFullscreen();
     } catch {
-      // Browser refused (e.g. inside an iframe): the page layout already gives the board most of the screen.
     }
   }
   const [projects, setProjects] = useState<{ id: string; title: string }[] | null>(null);
   const [picking, setPicking] = useState(false);
   const [msg, setMsg] = useState<{ text: string; href?: string } | null>(null);
 
-  // Stickies the assistant added (approved in the chat) wait in content.pending.
-  // They're placed only once the canvas holds every stored element (placing them
-  // earlier saved a board with only the new stickies), then saved as real elements.
   const storedCount = liveElements(content?.elements ?? []).length;
   const placePending = useCallback(
     async (a: Api) => {
@@ -107,7 +92,7 @@ export default function BoardEditor({
       const els = convertToExcalidrawElements(pending as never);
       const current = a.getSceneElementsIncludingDeleted();
       if (liveElements(current).length < storedCount) {
-        placed.current = false; // canvas not fully loaded: try again on the next change report
+        placed.current = false;
         return;
       }
       a.updateScene({ elements: [...current, ...els] });
@@ -150,7 +135,6 @@ export default function BoardEditor({
     [editable, onChange, content, storedCount, placePending]
   );
 
-  /** Add elements around the middle of what the user is looking at, then bring them into view. */
   async function insert(make: (x: number, y: number) => Skeleton[], w: number, h: number, intoFreeSpace = false) {
     const a = api.current;
     if (!a) return;
@@ -158,7 +142,6 @@ export default function BoardEditor({
     const s = a.getAppState();
     const cx = -s.scrollX + s.width / 2 / s.zoom.value;
     const cy = -s.scrollY + s.height / 2 / s.zoom.value;
-    // Templates go into free space to the right of what's there (never on top of it), like Miro.
     const existing = liveElements(a.getSceneElementsIncludingDeleted());
     const at = intoFreeSpace && existing.length ? rightOfContent(existing) : { x: cx - w / 2, y: cy - h / 2 };
     const els = convertToExcalidrawElements(make(at.x, at.y) as never);
@@ -250,7 +233,6 @@ export default function BoardEditor({
         </div>
       )}
 
-      {/* Miro-style floating toolbar, centred at the bottom of the canvas. */}
       <div className="absolute inset-x-3 bottom-[4.5rem] md:bottom-4 z-10 flex flex-col items-center gap-2 pointer-events-none">
         {msg && (
           <div role="status" className="pointer-events-auto rounded-lg bg-panel border border-line shadow-sm px-3 py-1.5 text-xs text-muted">
@@ -356,7 +338,6 @@ export default function BoardEditor({
   );
 }
 
-/** A countdown for timed sessions (on this screen only; boards aren't live yet). */
 function BoardTimer() {
   const [left, setLeft] = useState<number | null>(null);
   const [done, setDone] = useState(false);

@@ -37,8 +37,6 @@ interface DraftResult {
   body: string;
 }
 
-// ── Draft with Vyris panel ────────────────────────────────────────────────────
-
 function DraftPanel() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -50,7 +48,6 @@ function DraftPanel() {
   const [draft, setDraft] = useState<DraftResult | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Load contacts + projects for the selectors
   useEffect(() => {
     fetch("/api/contacts")
       .then((r) => r.ok ? r.json() : { contacts: [] })
@@ -115,7 +112,6 @@ function DraftPanel() {
       </div>
 
       <Panel className="p-6 space-y-4">
-        {/* Context selectors */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="text-[11px] uppercase tracking-[0.14em] text-muted block mb-1.5">
@@ -151,7 +147,6 @@ function DraftPanel() {
           </div>
         </div>
 
-        {/* Rough note */}
         <div>
           <label className="text-[11px] uppercase tracking-[0.14em] text-muted block mb-1.5">
             What do you want to say?
@@ -184,7 +179,6 @@ function DraftPanel() {
           </button>
         </div>
 
-        {/* Draft output */}
         {draft && (
           <div className="border-t border-line pt-4 space-y-3">
             <div className="flex items-center justify-between">
@@ -221,8 +215,6 @@ function DraftPanel() {
     </section>
   );
 }
-
-// ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function CommsPage() {
   const { data: session, status } = useSession();
@@ -261,13 +253,10 @@ export default function CommsPage() {
           .
         </p>
 
-        {/* ── Weekly founder update ── */}
         <FounderUpdatePanel />
 
-        {/* ── Draft with Vyris ── */}
         <DraftPanel />
 
-        {/* ── Sent from Team ── */}
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-brass" strokeWidth={1.75} />

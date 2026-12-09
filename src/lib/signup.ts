@@ -1,5 +1,3 @@
-/** Pure signup input checks, shared by the API route and tests. */
-
 export const MIN_PASSWORD = 8;
 export const MAX_PASSWORD = 200;
 const EMAIL_RE = /^[^\s@<>()"]+@[^\s@<>()"]+\.[^\s@<>()"]+$/;

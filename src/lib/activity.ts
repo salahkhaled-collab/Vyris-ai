@@ -1,9 +1,3 @@
-// src/lib/activity.ts
-//
-// The activity feed (ADR 0003): one row per meaningful change (created,
-// completed, assigned, commented, shared, uploaded). Never views or keystrokes.
-// logActivity never throws, so a logging failure can't break the real action.
-
 import { prisma } from "@/lib/prisma";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
 
@@ -33,10 +27,6 @@ export async function logActivity(
   }
 }
 
-/**
- * `where` for the events a user may see: events in projects they can see,
- * plus their own events outside any project. Always inside the active workspace.
- */
 export function activityWhere(scope: Scope, projectId?: string) {
   if (projectId) return { workspaceId: scope.workspaceId, projectId, project: scopeFilter(scope) };
   return {

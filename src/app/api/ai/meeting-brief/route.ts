@@ -32,11 +32,6 @@ interface GoogleEventDetail {
 const MAX_ATTENDEES = 10;
 const EMAIL_RE = /^[^\s@<>()"]+@[^\s@<>()"]+\.[^\s@<>()"]+$/;
 
-/**
- * POST /api/ai/meeting-brief { eventId } — a short brief before a meeting:
- * who is coming (from Contacts), related projects and open tasks, recent
- * emails with the attendees, and suggested talking points. Read-only.
- */
 export async function POST(req: NextRequest) {
   if (!pythonLlmConfigured()) {
     return NextResponse.json({ error: "missing_llm_url", message: "The AI isn't configured." }, { status: 500 });
@@ -116,7 +111,6 @@ export async function POST(req: NextRequest) {
         })
       : [];
 
-    // Recent emails with the attendees, if Gmail is connected too. Optional.
     let recent: { from: string; subject: string; date: string; snippet: string }[] = [];
     if (emails.length) {
       const gmail = await getGoogleAccessToken(userId, "gmail");
@@ -172,7 +166,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "unparseable", message: "Couldn't write a brief right now. Try again." }, { status: 422 });
     }
     const sources = { contacts: people.filter((p) => p.contact).length, projects: related.length, emails: recent.length };
-    // Nothing beyond a title: say so, so a generic brief isn't mistaken for insight.
     const thin = attendees.length === 0 && !event.description?.trim() && sources.projects === 0 && sources.emails === 0;
     return NextResponse.json({ brief, sources, thin });
   } catch (err: unknown) {

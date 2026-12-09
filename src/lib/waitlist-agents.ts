@@ -1,8 +1,3 @@
-// src/lib/waitlist-agents.ts
-//
-// The agents shown on the waitlist page. Each one is a capability that exists
-// in the product today; "needs" is what the user has to connect or provide.
-
 export const AGENT_GROUPS = ["Inbox", "Meetings", "Projects", "Automation", "Strategy"] as const;
 export type AgentGroup = (typeof AGENT_GROUPS)[number];
 

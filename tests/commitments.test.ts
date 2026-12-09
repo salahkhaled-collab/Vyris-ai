@@ -1,5 +1,3 @@
-// Commitment tracking: validation, late-in-your-zone, promises found in a thread,
-// API owner scoping, assistant tools behind approval, and the brief.
 import assert from "node:assert/strict";
 let me: any = { id: "u1", email: "u1@x.co", name: "Salah" };
 const naPath = require.resolve("next-auth");

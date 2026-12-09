@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 
-/** Lets people add Vyris to their phone's home screen. On iPhone that's required for notifications. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Vyris",

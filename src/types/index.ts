@@ -5,7 +5,6 @@ export interface PriorityItem {
   context: string;
   due: string;
   urgency: "critical" | "high" | "normal";
-  // Used to reorder the ledger by role emphasis — not shown in the UI.
   category: "decision" | "execution" | "external" | "brand";
 }
 
@@ -37,7 +36,7 @@ export interface DecisionOption {
   
   pros: string[];
   cons: string[];
-  score: number; // 0-100
+  score: number;
 }
 
 export interface Decision {
@@ -68,12 +67,12 @@ export interface TeamMember {
   department: string;
   status: "online" | "offline" | "away";
   timezone?: string;
-  avatar?: string; // initials-based color seed
+  avatar?: string;
 }
 
 export interface TeamMessage {
   id: string;
-  authorId: string; // "me" or member id
+  authorId: string;
   content: string;
   timestamp: string;
   channel: "message" | "email";
@@ -94,6 +93,5 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   timestamp: string;
-  /** Changes the assistant proposed that still need the user's approval. */
   pendingActions?: { id: string; tool: string; input: Record<string, unknown>; summary: string; details?: string[] }[];
 }

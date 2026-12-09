@@ -1,11 +1,3 @@
-// src/lib/gmail-labels.ts
-//
-// Writes Vyris's inbox priorities into the user's own Gmail as labels
-// ("Vyris/Urgent", "Vyris/Needs reply", "Vyris/FYI", "Vyris/Low"), so they
-// show in the Gmail app too. Only labels are added or removed: nothing is
-// archived, deleted, marked read or moved. Needs the gmail.modify scope,
-// which is asked for only when the user turns labels on.
-
 import { GMAIL, GMAIL_TIMEOUT_MS, GmailError } from "@/lib/gmail";
 import { PRIORITIES, type Priority } from "@/lib/inbox-ai";
 
@@ -18,7 +10,6 @@ export const LABEL_NAMES: Record<Priority, string> = {
   low: `${LABEL_PREFIX}/Low`,
 };
 
-// Colors from Gmail's fixed label palette (other values are rejected).
 const LABEL_COLORS: Record<Priority, { backgroundColor: string; textColor: string }> = {
   urgent: { backgroundColor: "#fb4c2f", textColor: "#ffffff" },
   needs_reply: { backgroundColor: "#ffad47", textColor: "#000000" },
@@ -26,7 +17,6 @@ const LABEL_COLORS: Record<Priority, { backgroundColor: string; textColor: strin
   low: { backgroundColor: "#cccccc", textColor: "#000000" },
 };
 
-/** Gmail message ids are hex; anything else is refused before calling Gmail. */
 export const MESSAGE_ID = /^[A-Za-z0-9_-]{6,64}$/;
 export const MAX_ASSIGNMENTS = 100;
 
@@ -35,7 +25,6 @@ export interface Assignment {
   priority: Priority;
 }
 
-/** Validates client input: known priorities, safe ids, each message once (last wins). */
 export function parseAssignments(raw: unknown): Assignment[] | null {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_ASSIGNMENTS) return null;
   const byId = new Map<string, Priority>();
@@ -64,7 +53,6 @@ async function gmailJson<T>(token: string, path: string, init: { method?: string
   return (text ? JSON.parse(text) : {}) as T;
 }
 
-/** The Vyris label ids, creating any that are missing. */
 export async function ensureLabels(token: string): Promise<Record<Priority, string>> {
   const { labels = [] } = await gmailJson<{ labels?: { id: string; name: string }[] }>(token, "/labels");
   const byName = new Map(labels.map((l) => [l.name, l.id]));
@@ -81,7 +69,6 @@ export async function ensureLabels(token: string): Promise<Record<Priority, stri
     try {
       created = await gmailJson<{ id: string }>(token, "/labels", { method: "POST", body: { ...base, color: LABEL_COLORS[p] } });
     } catch (err) {
-      // A rejected color must not block the label itself.
       if (err instanceof GmailError && err.status === 400) {
         created = await gmailJson<{ id: string }>(token, "/labels", { method: "POST", body: base });
       } else throw err;
@@ -91,10 +78,6 @@ export async function ensureLabels(token: string): Promise<Record<Priority, stri
   return out;
 }
 
-/**
- * Gives each message exactly one Vyris label: adds its priority's label and
- * removes the other three. One batchModify call per priority.
- */
 export async function applyPriorityLabels(token: string, assignments: Assignment[]): Promise<{ applied: number }> {
   const ids = await ensureLabels(token);
   let applied = 0;

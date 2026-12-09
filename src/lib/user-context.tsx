@@ -7,7 +7,6 @@ export type Role = "CEO" | "FOUNDER" | "EXECUTIVE" | "MANAGER" | "OTHER";
 export type WorkspaceType = "PERSONAL" | "TEAM";
 export type WorkspaceMode = "WORK" | "STUDENT";
 
-/** The workspace the app has open (ADR 0001). */
 export interface ActiveWorkspaceInfo {
   id: string;
   name: string;
@@ -42,15 +41,12 @@ const defaultProfile: UserProfile = {
 
 const UserContext = createContext<UserContextValue | null>(null);
 
-/** Browser hint of the last open workspace (name and mode only; no data). */
 export const WORKSPACE_HINT_KEY = "vyris.workspace";
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const { status } = useSession();
   const [profile, setProfile] = useState<UserProfile>(defaultProfile);
 
-  // Show the last workspace's menu straight away instead of the Work menu
-  // while the profile loads. It's only a hint; the server's answer replaces it.
   useEffect(() => {
     try {
       const cached = JSON.parse(localStorage.getItem(WORKSPACE_HINT_KEY) ?? "null");
@@ -58,7 +54,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         setProfile((p) => (p.workspace ? p : { ...p, workspace: cached }));
       }
     } catch {
-      // storage unavailable: just load normally
     }
   }, []);
   const [loading, setLoading] = useState(true);
@@ -66,14 +61,12 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (status !== "authenticated") {
       if (status === "loading") {
-        // Keep the workspace hint while the session loads.
         setProfile((p) => ({ ...defaultProfile, workspace: p.workspace }));
       } else {
         setProfile(defaultProfile);
         try {
           localStorage.removeItem(WORKSPACE_HINT_KEY);
         } catch {
-          // storage unavailable
         }
       }
       setLoading(status === "loading");
@@ -96,9 +89,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         try {
           if (data.workspace) localStorage.setItem(WORKSPACE_HINT_KEY, JSON.stringify(data.workspace));
         } catch {
-          // storage unavailable
         }
-        // Remember the browser's time zone, so daily numbers use the user's own day.
         try {
           const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
           if (tz && tz !== data.timeZone) {
@@ -109,7 +100,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             }).catch(() => {});
           }
         } catch {
-          // Intl unavailable: snapshots fall back to UTC days
         }
       })
       .catch(() => {

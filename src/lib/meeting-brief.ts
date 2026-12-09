@@ -1,15 +1,8 @@
-// src/lib/meeting-brief.ts
-//
-// Prompt and strict parser for the pre-meeting brief. Pure and client-safe;
-// the route gathers the data. Event descriptions and emails are written by
-// other people, so they are passed as DATA and the model can only summarise.
-
 import { sourceLanguageRule } from "./language";
 
 export interface BriefAttendee {
   email: string;
   name: string | null;
-  /** What the user's Contacts say about this person, if anything. */
   contact: { name: string; company: string | null; role: string | null; notes: string | null } | null;
 }
 
@@ -112,7 +105,6 @@ export function parseBrief(text: string): MeetingBrief | null {
   return { purpose, people, openItems, talkingPoints };
 }
 
-/** Domains that say nothing about which company someone works for. */
 export const PERSONAL_DOMAINS = new Set([
   "gmail.com",
   "googlemail.com",
@@ -127,7 +119,6 @@ export const PERSONAL_DOMAINS = new Set([
   "aol.com",
 ]);
 
-/** "lina@northwindstudio.co" -> "northwindstudio"; personal domains -> null. */
 export function companyHint(email: string): string | null {
   const domain = email.split("@")[1]?.toLowerCase();
   if (!domain || PERSONAL_DOMAINS.has(domain)) return null;
@@ -135,7 +126,6 @@ export function companyHint(email: string): string | null {
   return label && label.length >= 3 ? label : null;
 }
 
-/** Projects whose title mentions a company, a domain label or a word from the meeting title. */
 export function matchProjects<T extends { title: string }>(
   projects: T[],
   meetingTitle: string,
@@ -147,7 +137,7 @@ export function matchProjects<T extends { title: string }>(
   return projects
     .filter((p) => {
       const pt = norm(p.title);
-      if (pt.length < 3) return false; // "AI" would match half the alphabet
+      if (pt.length < 3) return false;
       if (title.includes(pt)) return true;
       return keys.some((k) => pt.includes(k) || k.includes(pt));
     })

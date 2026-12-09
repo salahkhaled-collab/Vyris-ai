@@ -1,14 +1,5 @@
-// lib/task-deps.ts
-//
-// Task dependencies (ADR 0003): an edge { taskId, dependsOnId } means "taskId
-// waits on dependsOnId". Pure, so the cycle rule is testable without a database.
-
 export type DepEdge = { taskId: string; dependsOnId: string };
 
-/**
- * Would adding "taskId waits on dependsOnId" close a loop? It does when
- * dependsOnId already (directly or indirectly) waits on taskId, or they are the same task.
- */
 export function wouldCreateCycle(edges: DepEdge[], taskId: string, dependsOnId: string): boolean {
   if (taskId === dependsOnId) return true;
   const waitsOn = new Map<string, string[]>();

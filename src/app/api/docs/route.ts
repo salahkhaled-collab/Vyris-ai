@@ -17,7 +17,6 @@ import { loadDoc, notFound, requireScope } from "@/lib/docs-server";
 
 const DOC_LIST_CAP = 200;
 
-/** Docs the caller can see, newest first. ?projectId= narrows, ?q= searches title and text. */
 export async function GET(req: NextRequest) {
   const auth = await requireScope();
   if ("res" in auth) return auth.res;
@@ -37,7 +36,6 @@ export async function GET(req: NextRequest) {
     },
     orderBy: { updatedAt: "desc" },
     take: DOC_LIST_CAP,
-    // shortcut: loads full text to cut the preview; add a stored preview column if lists get slow.
     select: {
       id: true,
       title: true,
@@ -54,7 +52,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ docs });
 }
 
-/** Create a doc. Body: { title?, kind?, projectId?, visibility? }. */
 export async function POST(req: NextRequest) {
   const auth = await requireScope();
   if ("res" in auth) return auth.res;
@@ -63,7 +60,6 @@ export async function POST(req: NextRequest) {
 
   const kind = b.kind ?? "DOC";
   const visibility = b.visibility ?? "PRIVATE";
-  // Only shared docs belong to a project; a private doc has none.
   const projectId = b.visibility === "PROJECT" ? b.projectId ?? null : null;
   if (!DOC_KINDS.includes(kind as never) || !DOC_VISIBILITIES.includes(visibility as never)) {
     return NextResponse.json({ error: "invalid_body", message: "Unknown kind or visibility." }, { status: 400 });

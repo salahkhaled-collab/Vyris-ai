@@ -20,11 +20,6 @@ import {
 export const maxDuration = 60;
 const DRAFTS_PER_HOUR = 10;
 
-/**
- * POST /api/ai/founder-update { audience, note? }: drafts the weekly update
- * from workspace facts. Sends nothing. Returns the facts used, and any number
- * in the draft that isn't in them, so the founder can check before sending.
- */
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

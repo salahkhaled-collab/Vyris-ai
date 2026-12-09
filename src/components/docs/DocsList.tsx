@@ -1,6 +1,5 @@
 "use client";
 
-// Rich-text docs and notes (ADR 0003, increment 2): search, project filter, create.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,7 +9,6 @@ import { Panel } from "@/components/ui/Panel";
 import { cn } from "@/lib/utils";
 import { createDoc, docTitle, docsQuery, timeAgo, type DocKind, type DocListItem } from "@/lib/doc-editor";
 
-/** boardsOnly: the Whiteboards page (same list, boards only, only "New board"). */
 export function DocsList({ student, boardsOnly = false }: { student: boolean; boardsOnly?: boolean }) {
   const router = useRouter();
   const [docs, setDocs] = useState<DocListItem[] | null>(null);
@@ -37,7 +35,6 @@ export function DocsList({ student, boardsOnly = false }: { student: boolean; bo
         })
         .then((d) => {
           if (!active) return;
-          // shortcut: filters the newest 200 docs on the client; add ?kind= to the API if boards get buried.
           setDocs((d.docs ?? []).filter((x: DocListItem) => !boardsOnly || x.kind === "BOARD"));
           setError(null);
         })

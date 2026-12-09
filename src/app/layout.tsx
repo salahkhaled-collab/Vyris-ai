@@ -39,8 +39,6 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
-  // Google Search Console ownership proof for vyris.vercel.app (public by design).
-  // Google Cloud requires it before the OAuth app can use this homepage URL.
   verification: {
     google: "PLBTDb3m163xZj-kiv-XGbwZ9vWblzVzC4Llph201FQ",
   },
@@ -62,7 +60,6 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
-  // Added to an iPhone home screen, Vyris opens full screen and can send notifications.
   appleWebApp: { capable: true, title: "Vyris", statusBarStyle: "default" },
   icons: { apple: "/apple-touch-icon.png" },
 };

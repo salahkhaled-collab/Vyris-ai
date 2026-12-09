@@ -21,15 +21,9 @@ const write = (k: string, on: boolean, store: "local" | "session" = "local") => 
     if (on) s.setItem(k, "1");
     else s.removeItem(k);
   } catch {
-    // storage unavailable: labels still work, they just don't stay on
   }
 };
 
-/**
- * Puts Vyris's priorities on the emails in Gmail itself as labels
- * (Vyris/Urgent, Vyris/Needs reply, Vyris/FYI, Vyris/Low). Once turned on,
- * every re-sort updates the labels. Only labels change in Gmail.
- */
 export function GmailLabelsButton({ triage }: { triage: Record<string, TriageResult> | null }) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,13 +64,11 @@ export function GmailLabelsButton({ triage }: { triage: Record<string, TriageRes
     }
   }
 
-  // Back from Google's permission screen, or labels are on: label the new sort.
   useEffect(() => {
     if (!triage || busy || lastApplied.current === triage) return;
     const pending = read(PENDING_KEY, "session");
     if (pending) write(PENDING_KEY, false, "session");
     if (pending || on) void apply(triage);
-    // Re-run only when the sort or the on/off switch changes.
   }, [triage, on]);
 
   function allow() {

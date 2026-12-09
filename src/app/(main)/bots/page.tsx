@@ -1,6 +1,5 @@
 "use client";
 
-// Vyris Bots: ready-made and custom assistants, each with its own job and tool areas.
 import { useEffect, useState } from "react";
 import { Clock, MessageSquare, Pencil, Play, Plus, Trash2, Users } from "lucide-react";
 import { PendingActions, type PendingActionView } from "@/components/ai/PendingActions";
@@ -385,7 +384,6 @@ export default function BotsPage() {
   );
 }
 
-/** RUNNING for more than 10 minutes means the run was cut off. */
 function runLabel(run: { status: string; createdAt: string }): string {
   if (run.status === "RUNNING") return Date.now() - new Date(run.createdAt).getTime() > 10 * 60_000 ? "Didn't finish" : "Running...";
   return run.status === "FAILED" ? "Failed" : "Skipped";

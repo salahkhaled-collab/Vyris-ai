@@ -1,7 +1,5 @@
 "use client";
 
-// One rich-text doc (ADR 0003, increment 2): title, Tiptap body, autosave with
-// conflict handling, sharing, version history, comments.
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -19,7 +17,6 @@ import { Comments } from "@/components/comments/Comments";
 import { cn } from "@/lib/utils";
 import { SAVE_DELAY_MS, createAutosave, docTitle, saveLabel, timeAgo, type DocKind, type DocVisibility, type Pending, type SaveState } from "@/lib/doc-editor";
 
-// Tiptap loads only on this page, in the browser.
 const BoardEditor = dynamic(() => import("@/components/docs/BoardEditor"), { ssr: false });
 const RichTextEditor = dynamic(() => import("@/components/docs/RichTextEditor"), {
   ssr: false,
@@ -49,10 +46,6 @@ interface Version {
 const NOT_FOUND = "This document doesn't exist or isn't shared with you.";
 const BTN = "px-3 py-1.5 rounded-lg text-xs font-medium";
 
-// Live co-editing (ADR 0003 increment 3). "pending" until the realtime server
-// syncs (live) or can't be reached in time / isn't configured (solo autosave).
-// offline: live editing is switched on but this browser can't reach the server; the doc is read-only
-// (saving through the normal API could be overwritten by the live copy).
 type Mode = "pending" | "live" | "solo" | "offline";
 type LinkStatus = "connecting" | "connected" | "disconnected";
 const LIVE_CONNECT_TIMEOUT_MS = 8000;
@@ -79,14 +72,13 @@ export default function DocPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const [doc, setDoc] = useState<FullDoc | null>(null);
   const [initial, setInitial] = useState<JSONContent | null>(null);
-  // Boards: the last drawing the editor reported (for "Keep mine"), and a key to remount it (for "Load theirs").
   const boardRef = useRef<BoardContent | null>(null);
   const [boardKey, setBoardKey] = useState(0);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [state, setState] = useState<SaveState>("idle");
-  const [conflictBy, setConflictBy] = useState<string | null | undefined>(undefined); // undefined = no conflict
+  const [conflictBy, setConflictBy] = useState<string | null | undefined>(undefined);
   const [actionError, setActionError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -104,8 +96,6 @@ export default function DocPage({ params }: { params: { id: string } }) {
   const leaving = useRef(false);
   const saver = useRef<ReturnType<typeof createAutosave> | null>(null);
 
-  // The assistant added stickies to a board (approved in the chat): reload to place them.
-  // With unsaved edits the browser asks first, so nothing is lost silently.
   useEffect(() => {
     const onAction = (e: Event) => {
       const d = (e as CustomEvent<{ tool?: string; docId?: string }>).detail;
@@ -119,7 +109,6 @@ export default function DocPage({ params }: { params: { id: string } }) {
     return () => window.removeEventListener(AI_ACTION_EVENT, onAction);
   }, [params.id]);
 
-  // Load once and set up autosave against the loaded updatedAt.
   useEffect(() => {
     let active = true;
     fetchDoc(params.id)
@@ -140,13 +129,11 @@ export default function DocPage({ params }: { params: { id: string } }) {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body,
-                // keepalive lets a save finish while the tab closes (browsers cap it near 64 KB).
                 keepalive: leaving.current && body.length < 60_000,
               });
             };
             let res = await put(base);
             let data = await res.json().catch(() => ({}));
-            // Live: the realtime server's saves move updatedAt all the time, so a title-only change retries once on the newest one.
             if (res.status === 409 && modeRef.current === "live" && changes.content === undefined) {
               const cur = await fetchDoc(d.id).catch(() => null);
               if (cur) {
@@ -167,12 +154,10 @@ export default function DocPage({ params }: { params: { id: string } }) {
       .catch((e: Error) => active && setLoadError(e.message));
     return () => {
       active = false;
-      // Navigating away inside the app: send what is left.
       void saver.current?.flush();
     };
   }, [params.id]);
 
-  // Try live co-editing; fall back to solo autosave if it's off or doesn't sync in time.
   useEffect(() => {
     let active = true;
     let provider: HocuspocusProvider | null = null;
@@ -216,7 +201,6 @@ export default function DocPage({ params }: { params: { id: string } }) {
       const p: HocuspocusProvider = new HocuspocusProvider({
         url: cfg.url,
         name: params.id,
-        // Passes last 10 minutes: every connect after the first asks for a fresh one.
         token: async () => {
           if (first) {
             const t = first;
@@ -235,8 +219,6 @@ export default function DocPage({ params }: { params: { id: string } }) {
           setMode("live");
         },
         onStatus: ({ status }) => active && setLink(status as LinkStatus),
-        // Live editing is on: before the first sync a failure means read-only (offline), never solo saving,
-        // because the live copy could overwrite solo saves. After it, the provider keeps reconnecting.
         onAuthenticationFailed: () => !synced && offline(),
         onClose: () => !synced && offline(),
         onAwarenessChange: ({ states }) => {
@@ -261,7 +243,6 @@ export default function DocPage({ params }: { params: { id: string } }) {
     };
   }, [params.id, retry]);
 
-  // Save when the tab is hidden or closed.
   useEffect(() => {
     const away = () => {
       if (document.visibilityState === "hidden") {
@@ -273,7 +254,6 @@ export default function DocPage({ params }: { params: { id: string } }) {
       leaving.current = true;
       void saver.current?.flush();
     };
-    // Large docs can't be sent reliably while the tab closes, so ask before leaving with unsaved changes.
     const warn = (e: BeforeUnloadEvent) => {
       const unsynced = (providerRef.current?.unsyncedChanges ?? 0) > 0;
       if (!saver.current?.hasPending() && !unsynced) return;
@@ -291,19 +271,16 @@ export default function DocPage({ params }: { params: { id: string } }) {
     };
   }, []);
 
-  // Live: the body syncs and is saved by the realtime server, so only solo mode autosaves content.
   const onChange = useCallback((json: JSONContent) => {
     if (modeRef.current !== "live") saver.current?.change({ content: json });
   }, []);
   const onBlur = useCallback(() => void saver.current?.flush(), []);
   const onReady = useCallback((e: Editor) => (editorRef.current = e), []);
 
-  /** Replace what is on screen with the server's doc (reload, restore). */
   function showServer(d: FullDoc) {
     setDoc(d);
     setTitle(d.title);
     titleRef.current = d.title;
-    // Live: the body already shows everyone's edits; restore pushes its content separately.
     if (modeRef.current !== "live") editorRef.current?.commands.setContent(d.content ?? "", false);
     if (d.kind === "BOARD") {
       setInitial(d.content);
@@ -399,13 +376,11 @@ export default function DocPage({ params }: { params: { id: string } }) {
     );
   }
 
-  // Boards get the whole page (Miro-style); comments open in a side panel.
   const isBoard = doc?.kind === "BOARD";
 
   return (
     <>
       <Topbar eyebrow={doc?.kind === "NOTE" ? "Note" : doc?.kind === "BOARD" ? "Board" : "Doc"} title={doc ? docTitle({ title, kind: doc.kind }) : "Loading..."} />
-      {/* Boards use the full height: skip the layout's bottom space for the floating assistant button. */}
       <main className={cn("flex-1 min-h-0 overflow-y-auto scroll-thin lg:overflow-hidden lg:flex", isBoard && "lg:!pb-2")}>
         <div className={cn("flex-1 min-w-0 scroll-thin", isBoard ? "px-3 lg:px-5 py-3 lg:flex lg:flex-col lg:overflow-hidden" : "px-4 lg:px-10 py-6 lg:overflow-y-auto")}>
           <div className={isBoard ? "space-y-3 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col" : "max-w-3xl mx-auto space-y-4"}>
@@ -608,7 +583,6 @@ export default function DocPage({ params }: { params: { id: string } }) {
               onRestored={async () => {
                 const d = await fetchDoc(params.id);
                 showServer(d);
-                // Live: put the restored text into the shared doc so every open editor (and the server's copy) switches to it.
                 if (modeRef.current === "live") editorRef.current?.commands.setContent(d.content ?? "");
                 setConflictBy(undefined);
                 saver.current?.resolve(d.updatedAt);

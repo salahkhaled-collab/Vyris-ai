@@ -13,7 +13,6 @@ interface PatchBody {
   title?: string;
   description?: string;
   status?: ProjectStatus;
-  /** true shares with the owner's own team; false makes it private again. */
   shareWithTeam?: boolean;
 }
 
@@ -24,7 +23,6 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 
   const project = await prisma.project.findUnique({ where: { id: params.id } });
-  // A project in another workspace is treated as not found here.
   if (!project || project.workspaceId !== (await getScope(session.user.id)).workspaceId) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
@@ -47,8 +45,6 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: "invalid_status" }, { status: 400 });
   }
 
-  // Sharing: only the owner gets here (checked above). The team always comes from
-  // the owner's active workspace, never from the request body.
   let teamId: string | null | undefined;
   if (typeof body.shareWithTeam === "boolean") {
     if (body.shareWithTeam) {
@@ -76,7 +72,6 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     include: { tasks: true, owner: { select: { id: true, name: true, image: true } } },
   });
 
-  // Activity: only real changes, after the write succeeded.
   const scope = await getScope(session.user.id);
   const log = (verb: "shared" | "status", summary: string) =>
     logActivity(scope, { verb, targetKind: "PROJECT", targetId: updated.id, projectId: updated.id, summary });
@@ -97,7 +92,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   }
 
   const project = await prisma.project.findUnique({ where: { id: params.id } });
-  // A project in another workspace is treated as not found here.
   if (!project || project.workspaceId !== (await getScope(session.user.id)).workspaceId) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
@@ -106,7 +100,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   }
 
   await prisma.project.delete({ where: { id: params.id } });
-  // projectId null: the delete cascades the project's events, and this one must survive (only the actor sees it).
   await logActivity(await getScope(session.user.id), {
     verb: "deleted",
     targetKind: "PROJECT",

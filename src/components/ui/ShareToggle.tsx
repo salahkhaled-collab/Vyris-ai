@@ -5,7 +5,6 @@ import { useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import type { ShareableType } from "@/lib/sharing";
 
-// One request per page load, shared by every toggle on the page.
 let teamStatus: Promise<boolean> | null = null;
 function hasTeam(): Promise<boolean> {
   teamStatus ??= fetch("/api/team/members")
@@ -15,10 +14,6 @@ function hasTeam(): Promise<boolean> {
   return teamStatus;
 }
 
-/**
- * "Share with team" / "Make private" for one record. Renders nothing unless the
- * viewer owns the record and has a team. The server enforces both rules too.
- */
 export function ShareToggle({
   type,
   id,

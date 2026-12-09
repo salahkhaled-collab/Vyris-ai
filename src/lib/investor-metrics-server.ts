@@ -1,9 +1,3 @@
-// Gathers the rows behind the investor metrics. Activity comes from the
-// daily visit log (UserActivityDay) plus things users already did before that
-// log existed: messages they sent the assistant, and projects, tasks and
-// decisions they created. Automated changes (e.g. a task's updatedAt bumped
-// by a rule) are deliberately not counted as activity.
-
 import { prisma } from "@/lib/prisma";
 import { hasFeatureScopes } from "@/lib/google-scopes";
 import { WEEKS, computeMetrics, dayKey, weekStart, type InvestorMetrics } from "@/lib/investor-metrics";
@@ -12,7 +6,6 @@ const DAY_MS = 86_400_000;
 const MAX_ROWS = 50_000;
 
 export async function loadInvestorMetrics(now: Date = new Date()): Promise<InvestorMetrics> {
-  // Enough history for 8 weekly rows plus 4 weeks of retention after the oldest.
   const since = new Date(weekStart(now).getTime() - (WEEKS + 4) * 7 * DAY_MS);
 
   const [users, accounts, projectOwners, conversationOwners, visits, aiMessages, tasks, projects, decisions, waitlist] =
@@ -71,7 +64,6 @@ export async function loadInvestorMetrics(now: Date = new Date()): Promise<Inves
   });
 }
 
-/** Records that the user opened the app today (UTC). One row per day; repeats do nothing. */
 export async function recordVisit(userId: string, now: Date = new Date()): Promise<void> {
   await prisma.userActivityDay.createMany({ data: [{ userId, day: dayKey(now) }], skipDuplicates: true });
 }

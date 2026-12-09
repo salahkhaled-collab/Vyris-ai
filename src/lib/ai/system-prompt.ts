@@ -1,8 +1,5 @@
-// lib/ai/system-prompt.ts
-
 import { ASSISTANT_LANGUAGE_RULE } from "@/lib/language";
 
-/** Student workspaces: a study assistant. Same safety rules as the work prompt below. */
 export const VYRIS_STUDENT_PROMPT = `You are Vyris, a study assistant for a student.
 
 The context below lists their courses' open assignments and due dates. Group

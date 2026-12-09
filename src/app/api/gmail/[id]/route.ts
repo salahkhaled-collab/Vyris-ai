@@ -27,7 +27,6 @@ export async function GET(
       }
       return NextResponse.json(result.value);
     }
-    // Refreshes and retries once if Google rejects the token.
     const result = await withGoogleToken(session.user.id, "gmail", async (accessToken) => {
       const res = await fetch(
         `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`,

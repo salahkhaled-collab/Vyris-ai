@@ -11,7 +11,6 @@ export const dynamic = "force-dynamic";
 
 const MAX_DEVICES = 10;
 
-/** GET /api/push: whether notifications are available, the app's public key, this user's devices and send time. */
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -31,7 +30,6 @@ export async function GET() {
   });
 }
 
-/** PATCH /api/push: when the morning notification goes out. Body: { hour: 0-23 } in the user's own time zone. */
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -42,7 +40,6 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({ ok: true, hour });
 }
 
-/** POST /api/push: turn on notifications for this browser. Body: the browser's PushSubscription JSON. */
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -57,7 +54,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "too_many", message: `Notifications are on for ${MAX_DEVICES} devices already. Turn one off in Settings.` }, { status: 409 });
   }
   const device = deviceLabel(req.headers.get("user-agent")).slice(0, 60);
-  // A device belongs to whoever signed in on it last.
   await prisma.pushSubscription.upsert({
     where: { endpoint: v.value.endpoint },
     create: { userId, ...v.value, device },
@@ -66,13 +62,11 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true }, { status: 201 });
 }
 
-/** DELETE /api/push: turn off notifications for one device. Body: { endpoint }. */
 export async function DELETE(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   const body = (await req.json().catch(() => ({}))) as { endpoint?: unknown };
   if (typeof body.endpoint !== "string") return NextResponse.json({ error: "invalid" }, { status: 400 });
-  // Only this user's own device; someone else's endpoint is silently untouched.
   await prisma.pushSubscription.deleteMany({ where: { userId: session.user.id, endpoint: body.endpoint } });
   return NextResponse.json({ ok: true });
 }

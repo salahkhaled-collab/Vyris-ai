@@ -81,8 +81,6 @@ async function postJson<T>(url: string, body?: unknown): Promise<T> {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Triage results are remembered per email on this device, so reloading the
-// Inbox doesn't spend the AI provider's per-minute budget re-sorting old mail.
 const TRIAGE_CACHE_KEY = "vyris.inbox.triage.v1";
 const TRIAGE_CACHE_MAX = 300;
 type TriageCache = { results: Record<string, TriageResult>; projects: Record<string, string> };
@@ -103,7 +101,6 @@ function writeTriageCache(cache: TriageCache) {
     const results = Object.fromEntries(ids.map((id) => [id, cache.results[id]]));
     window.localStorage.setItem(TRIAGE_CACHE_KEY, JSON.stringify({ results, projects: cache.projects }));
   } catch {
-    // Storage unavailable (private mode etc.): fine, we just re-sort next time.
   }
 }
 
@@ -132,10 +129,8 @@ export default function InboxPage() {
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [outlookAvailable, setOutlookAvailable] = useState(false);
-  // Which service the inbox came from. Sending and Gmail labels are Gmail-only for now.
   const [mailSource, setMailSource] = useState<"gmail" | "outlook">("gmail");
   const canSend = mailSource !== "outlook";
-  // Set when Connect Outlook was refused because that Outlook account belongs to another Vyris user.
   const [outlookInUse, setOutlookInUse] = useState(false);
   useEffect(() => {
     setOutlookInUse(new URLSearchParams(window.location.search).get("error") === "OutlookInUse");
@@ -158,7 +153,6 @@ export default function InboxPage() {
   const [triageProjects, setTriageProjects] = useState<Record<string, string>>({});
   const [triaging, setTriaging] = useState(false);
   const [triageError, setTriageError] = useState<string | null>(null);
-  /** Set when the built-in rules sorted instead of the AI. */
   const [triageNotice, setTriageNotice] = useState<string | null>(null);
 
   const [summary, setSummary] = useState<SummaryResponse | null>(null);
@@ -200,7 +194,6 @@ export default function InboxPage() {
 
   const unreadEmailCount = emails?.filter((e) => e.unread).length ?? 0;
 
-  // With triage results, show urgent first, then needs reply, FYI, low; newest first within each.
   const orderedEmails = useMemo(() => {
     if (!emails) return null;
     if (!triage) return emails;
@@ -221,7 +214,6 @@ export default function InboxPage() {
   }, [emails, triage]);
   const candidates = useMemo(() => (emails && triage ? replyCandidates(emails, triage) : []), [emails, triage]);
 
-  // Phones open on "Needs reply" once the inbox is sorted, if anything needs one.
   const pickedMobileFilter = useRef(false);
   useEffect(() => {
     if (pickedMobileFilter.current || !triage) return;
@@ -229,7 +221,6 @@ export default function InboxPage() {
     if (window.matchMedia("(max-width: 1023px)").matches && counts.needs_reply > 0) setFilter("needs_reply");
   }, [triage, counts]);
 
-  // Sort the inbox once it loads: reuse remembered results, ask the AI only about new emails.
   useEffect(() => {
     if (autoTriaged.current || !emails || emails.length === 0) return;
     autoTriaged.current = true;
@@ -243,7 +234,6 @@ export default function InboxPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [emails]);
 
-  /** Once answered (by sending, or Vyris sees you already replied), move it out of Needs reply. */
   function markAnswered(id: string) {
     setTriage((prev) => {
       const current = prev?.[id];
@@ -259,7 +249,6 @@ export default function InboxPage() {
     setQueue((prev) => prev.map((q) => (q.email.id === id ? { ...q, ...patch } : q)));
   }
 
-  /** The reply agent: draft a reply for every work email waiting on you. Sends nothing. */
   async function draftReplies() {
     if (drafting || candidates.length === 0) return;
     setDrafting(true);
@@ -267,7 +256,6 @@ export default function InboxPage() {
     for (const email of candidates) {
       try {
         let data: SummaryResponse | null = null;
-        // On the provider's per-minute limit, wait as long as it asks (up to twice), then carry on.
         for (let attempt = 0; attempt < 3 && !data; attempt++) {
           try {
             data = await postJson<SummaryResponse>("/api/ai/inbox/summarize", { messageId: email.id });
@@ -322,7 +310,6 @@ export default function InboxPage() {
     }
   }
 
-  /** force=true re-sorts everything; otherwise only emails without a remembered result. */
   async function prioritize(force = true) {
     if (triaging) return;
     setTriaging(true);

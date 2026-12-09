@@ -78,7 +78,6 @@ const taskStatusIcon: Record<TaskStatus, typeof Circle> = {
   DONE: CheckCircle2,
 };
 
-/** Due dates are stored as midnight UTC, so format them in UTC to show the intended day. */
 function formatDue(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 }
@@ -127,7 +126,6 @@ export default function ProjectsPage() {
       .finally(() => setLoading(false));
   }
 
-  /** Re-read projects without the loading state, e.g. to show tasks an automation just created. */
   function refreshQuietly() {
     fetch("/api/projects")
       .then((res) => (res.ok ? res.json() : null))
@@ -137,7 +135,6 @@ export default function ProjectsPage() {
       .catch(() => {});
   }
 
-  // Team members for the assignee picker. Solo users get none, so no picker shows.
   useEffect(() => {
     fetch("/api/team/members")
       .then((r) => (r.ok ? r.json() : { members: [] }))
@@ -147,7 +144,6 @@ export default function ProjectsPage() {
 
   useEffect(load, []);
 
-  // "2D view" from a project space links here as #project-<id>: open that project.
   useEffect(() => {
     const m = window.location.hash.match(/^#project-(.+)$/);
     if (!m || loading) return;
@@ -156,7 +152,6 @@ export default function ProjectsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading]);
 
-  // Show projects and tasks the assistant created as soon as they're approved.
   useEffect(() => {
     const onAction = () => refreshQuietly();
     window.addEventListener(AI_ACTION_EVENT, onAction);
@@ -291,7 +286,6 @@ export default function ProjectsPage() {
     }
   }
 
-  /** Optimistically set a task's status; the server clears blockedReason when leaving BLOCKED. */
   async function setTaskStatus(
     projectId: string,
     taskId: string,
@@ -317,8 +311,6 @@ export default function ProjectsPage() {
         body: JSON.stringify(status === "BLOCKED" ? { status, blockedReason: reason } : { status }),
       });
       if (!res.ok) throw new Error(`Task status update failed: ${res.status}`);
-      // Blocking or finishing a task can fire automation rules that create
-      // follow-up tasks on the server; pull them in without a loading flash.
       if (status === "BLOCKED" || status === "DONE") refreshQuietly();
     } catch (err) {
       setProjects(previous);
@@ -628,7 +620,6 @@ export default function ProjectsPage() {
 
                 {isOpen && (
                   <div className="border-t border-line">
-                    {/* Phones: status on one line, actions on the next. sm and up: one line. */}
                     <div className="px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-line">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[11px] text-muted mr-1">Status:</span>
@@ -654,7 +645,6 @@ export default function ProjectsPage() {
                             {project.teamId ? "Make private" : "Share with team"}
                           </button>
                         )}
-                        {/* View switch: List is this inline view; Board and Calendar open the Tasks page for this project. */}
                         <nav aria-label="Project view" className="flex items-center gap-0.5 rounded-full bg-panel-2 p-0.5">
                           <span aria-current="page" className="text-[11px] px-2.5 py-0.5 rounded-full bg-panel text-ink-text">
                             List
@@ -751,7 +741,6 @@ export default function ProjectsPage() {
                             >
                               {task.title}
                             </span>
-                            {/* Wraps under the title on phones when there isn't room beside it. */}
                             <div className="flex items-center gap-3 ml-auto">
                             {members.length > 1 && (
                               <select

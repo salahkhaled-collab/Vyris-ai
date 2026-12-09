@@ -1,7 +1,3 @@
-// Outlook in two more places: saving an Outlook email to a project, and the
-// assistant's email search (Gmail-style queries translated for Microsoft
-// Graph). Outlook off must leave the Gmail paths exactly as they were.
-// No database, no network: Prisma, next-auth and fetch are stubbed.
 import assert from "node:assert/strict";
 process.env.AZURE_AD_CLIENT_ID = "test-client";
 process.env.AZURE_AD_CLIENT_SECRET = "test-secret";
@@ -23,7 +19,6 @@ D("account", {
   updateMany: async (a: any) => { const hit = accounts.filter((x) => x.userId === a.where.userId && x.provider === a.where.provider); hit.forEach((x) => Object.assign(x, a.data)); return { count: hit.length }; },
 });
 
-// Projects: p1 is mine in the active workspace; p2 is someone else's private one.
 const projects = [
   { id: "p1", ownerId: "u1", teamId: null, workspaceId: "ws_test", title: "Launch" },
   { id: "p2", ownerId: "u2", teamId: null, workspaceId: "ws_test", title: "Secret" },
@@ -46,7 +41,6 @@ D("projectEmail", {
   ],
 });
 
-// fetch: record every call; answer Graph and Gmail from fixtures.
 let calls: { url: string; headers: any }[] = [];
 let graphReply: (url: string) => { status: number; body: any } = () => ({ status: 200, body: {} });
 let gmailReply: (url: string) => { status: number; body: any } = () => ({ status: 200, body: {} });
@@ -78,8 +72,6 @@ const qs = (url: string) => new URL(url).searchParams;
   const route = require("@/app/api/projects/[id]/emails/route");
   const { runTool } = require("@/lib/ai/tools");
   const scope = { userId: "u1", workspaceId: "ws_test", teamId: null };
-
-  // ── Saving an Outlook email to a project ─────────────────────────────────
 
   await check("save Outlook email: fields read from Graph and stored like Gmail's", async () => {
     accounts = [outlookAccount()]; calls = []; saved = null;
@@ -140,7 +132,6 @@ const qs = (url: string) => new URL(url).searchParams;
     graphReply = () => ({ status: 503, body: {} });
     r = await route.POST(req({ messageId: OUTLOOK_ID }), { params: { id: "p1" } });
     assert.equal(r.status, 502);
-    // Token rejected twice: reconnect, 401.
     graphReply = () => ({ status: 401, body: {} });
     let tokenCalls = 0;
     const realFetch = (globalThis as any).fetch;
@@ -169,8 +160,6 @@ const qs = (url: string) => new URL(url).searchParams;
     assert.equal((await route.GET(req(null), { params: { id: "p2" } })).status, 404, "GET access unchanged");
   });
 
-  // ── Gmail-style queries for Graph ────────────────────────────────────────
-
   await check("query mapping", () => {
     const now = new Date("2026-12-02T12:00:00Z");
     const t = (q: string) => M.toOutlookQuery(q, now);
@@ -184,9 +173,7 @@ const qs = (url: string) => new URL(url).searchParams;
     assert.equal(mixed.inbox, true); assert.equal(mixed.isRead, false); assert.equal(mixed.search, '"invoice"');
     assert.equal(mixed.since.toISOString(), "2026-11-29T12:00:00.000Z");
     assert.equal(t("after:2026/11/01").since.toISOString(), "2026-11-01T00:00:00.000Z");
-    // Unmappable operators and negations are dropped, never searched as text.
     assert.deepEqual(t("label:work category:promotions has:attachment -from:spam older_than:2d"), { inbox: false, search: null, isRead: null, since: null });
-    // Nothing can break out of the quoted $search value or add operators.
     assert.equal(t('x" OR "y \\ z').search, '"x y z"');
     assert.equal(t("a AND b NOT c").search, '"a b c"');
   });
@@ -260,8 +247,6 @@ const qs = (url: string) => new URL(url).searchParams;
     assert.match(out.error, /Outlook connection stopped working/);
   });
 
-  // ── Outlook off: Gmail untouched ─────────────────────────────────────────
-
   await check("Outlook off: saving uses Gmail, the old id check and no Graph call", async () => {
     delete process.env.AZURE_AD_CLIENT_ID;
     accounts = [outlookAccount(), googleAccount()]; calls = []; saved = null;
@@ -270,7 +255,6 @@ const qs = (url: string) => new URL(url).searchParams;
     assert.equal(r.status, 201);
     assert.ok(calls.every((c) => c.url.startsWith("https://gmail.googleapis.com")));
     assert.equal(saved.update.fromName, "Omar"); assert.equal(saved.update.fromEmail, "omar@acme.com");
-    // An Outlook-shaped id is refused before anything is read, as before.
     calls = [];
     assert.equal((await route.POST(req({ messageId: OUTLOOK_ID }), { params: { id: "p1" } })).status, 400);
     assert.equal(calls.length, 0);

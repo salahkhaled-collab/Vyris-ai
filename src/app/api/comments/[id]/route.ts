@@ -5,7 +5,6 @@ import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/task-access";
 import { commentSelect, parseCommentBody } from "@/lib/comments";
 
-/** Only the author edits or deletes a comment, in the active workspace. */
 async function ownComment(id: string) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return { res: NextResponse.json({ error: "not_authenticated" }, { status: 401 }) };

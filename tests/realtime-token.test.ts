@@ -1,4 +1,3 @@
-// Realtime pass (ADR 0003 increment 3): genuine, unexpired, for one doc only.
 import assert from "node:assert/strict";
 import { signRealtimeToken, verifyRealtimeToken, REALTIME_TOKEN_TTL_S } from "@/lib/realtime-token";
 

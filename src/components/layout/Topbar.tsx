@@ -13,7 +13,6 @@ export function Topbar({ eyebrow, title, titleIcon: TitleIcon, statusText }: Top
   return (
     <header className="flex items-center justify-between px-4 lg:px-10 pt-4 pb-1 lg:py-5 lg:border-b border-line">
       <div>
-        {/* Phones: the bottom bar already says where you are, so just the title. */}
         <div className="hidden lg:block text-[11px] uppercase tracking-[0.18em] text-muted">{eyebrow}</div>
         <div className="flex items-center gap-2 lg:mt-1">
           {TitleIcon && <TitleIcon className="hidden lg:block w-5 h-5 text-muted" strokeWidth={1.8} />}

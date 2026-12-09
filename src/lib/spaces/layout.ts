@@ -1,11 +1,3 @@
-// src/lib/spaces/layout.ts
-//
-// Where each card sits in a project's 3D space (ADR 0002). Saved positions
-// win; anything without one is placed in a default layout: task columns by
-// status (To do, In progress, Blocked, Done), then a Files column and a Docs
-// column on the right (each only when it has cards).
-// Pure and client-safe; the API validates input with the same helpers.
-
 export type SpaceKind = "TASK" | "FILE" | "DOC";
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "BLOCKED" | "DONE";
 
@@ -17,24 +9,21 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   DONE: "Done",
 };
 
-/** Space bounds in world units; positions outside are clamped. */
 export const SPACE_LIMIT = 60;
 const COL_GAP = 3.4;
 const ROW_GAP = 1.5;
 
 export interface PlacedCard {
-  key: string; // `${kind}:${refId}`
+  key: string;
   kind: SpaceKind;
   refId: string;
   x: number;
   y: number;
-  /** true when the position came from the default layout, not a saved move. */
   auto: boolean;
 }
 
 export const cardKey = (kind: SpaceKind, refId: string) => `${kind}:${refId}`;
 
-/** A finite number inside the space, or null. */
 export function cleanCoord(v: unknown): number | null {
   if (typeof v !== "number" || !Number.isFinite(v)) return null;
   return Math.max(-SPACE_LIMIT, Math.min(SPACE_LIMIT, Math.round(v * 100) / 100));
@@ -68,7 +57,6 @@ export function layoutSpace(
   return out;
 }
 
-/** Column header positions for the default layout (labels on the floor). */
 export function columnHeaders(hasFiles: boolean, hasDocs = false): { label: string; x: number }[] {
   const labels = [...STATUS_ORDER.map((s) => STATUS_LABELS[s]), ...(hasFiles ? ["Files"] : []), ...(hasDocs ? ["Docs"] : [])];
   const left = -((labels.length - 1) * COL_GAP) / 2;

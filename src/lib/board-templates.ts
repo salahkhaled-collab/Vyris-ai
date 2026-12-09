@@ -1,9 +1,3 @@
-// src/lib/board-templates.ts
-//
-// Miro-style building blocks for Vyris whiteboards (ADR 0003 increment 4):
-// sticky notes and starter templates, as Excalidraw element "skeletons"
-// (plain data passed to convertToExcalidrawElements). Pure and testable.
-
 export const STICKY_COLORS = {
   yellow: "#ffec99",
   green: "#b2f2bb",
@@ -20,10 +14,8 @@ const GAP = 24;
 export type Skeleton = Record<string, unknown> & { type: string; x?: number; y?: number; id?: string };
 
 let seq = 0;
-/** Unique ids for one insertion (Excalidraw regenerates nothing when ids are given; frames need them). */
 const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(seq++).toString(36)}`;
 
-/** A sticky note: a solid, rounded square; double-click it on the board to write. */
 export function sticky(x: number, y: number, color: StickyColor = "yellow", text = "", id = uid("sticky")): Skeleton {
   const bg = STICKY_COLORS[color];
   return {
@@ -44,12 +36,10 @@ export function sticky(x: number, y: number, color: StickyColor = "yellow", text
   };
 }
 
-/** A named frame around children, with padding. */
 function frame(name: string, x: number, y: number, w: number, h: number, children: string[]): Skeleton {
   return { type: "frame", id: uid("frame"), name, x, y, width: w, height: h, children };
 }
 
-/** A column (frame) of empty stickies, used by Retro and Kanban. */
 function column(name: string, x: number, y: number, color: StickyColor, count: number): Skeleton[] {
   const notes = Array.from({ length: count }, (_, i) => sticky(x + GAP, y + GAP + i * (STICKY_SIZE + GAP), color));
   const h = GAP + count * (STICKY_SIZE + GAP);
@@ -68,7 +58,6 @@ export const TEMPLATES: { id: TemplateId; label: string }[] = [
   { id: "journey", label: "User journey" },
 ];
 
-/** Elements for a template, laid out from (x, y) = its top-left corner. */
 export function template(id: TemplateId, x = 0, y = 0): Skeleton[] {
   const step = STICKY_SIZE + GAP;
   if (id === "brainstorm") {
@@ -110,7 +99,6 @@ export function template(id: TemplateId, x = 0, y = 0): Skeleton[] {
     const notes = Array.from({ length: n }, (_, i) => sticky(x + i * step, y, (["blue", "green", "yellow", "orange", "purple"] as StickyColor[])[i], `Step ${i + 1}`));
     return [line, ...notes, frame("Timeline", x - GAP, y - GAP, n * step + GAP, STICKY_SIZE + GAP * 4, notes.map((s) => s.id!))];
   }
-  // Mind map: a central idea with four branches joined by arrows.
   const centre: Skeleton = {
     type: "ellipse",
     id: uid("idea"),
@@ -141,13 +129,8 @@ export function template(id: TemplateId, x = 0, y = 0): Skeleton[] {
   return [centre, ...branches, ...arrows];
 }
 
-/** Most stickies one assistant proposal may add. */
 export const MAX_AI_STICKIES = 20;
 
-/**
- * A named group of stickies in a frame, 4 per row, from (x, y): what the assistant
- * adds ("Ideas", "Clusters: pricing"). Colours outside the palette become yellow.
- */
 export function stickyGroup(name: string, x: number, y: number, items: { text: string; color?: string }[]): Skeleton[] {
   const step = STICKY_SIZE + GAP;
   const notes = items.slice(0, MAX_AI_STICKIES).map((it, i) => {
@@ -159,7 +142,6 @@ export function stickyGroup(name: string, x: number, y: number, items: { text: s
   return [...notes, frame(name, x, y, cols * step + GAP, rows * step + GAP, notes.map((n) => n.id!))];
 }
 
-/** Where to put new content: to the right of everything on the board (or at 0,0 when empty). */
 export function rightOfContent(elements: readonly unknown[]): { x: number; y: number } {
   let right = -Infinity;
   let top = Infinity;
@@ -172,7 +154,6 @@ export function rightOfContent(elements: readonly unknown[]): { x: number; y: nu
   return Number.isFinite(right) ? { x: Math.round(right + 120), y: Math.round(top) } : { x: 0, y: 0 };
 }
 
-/** Title for a task made from a sticky's text: one line, trimmed, at most 200 characters. */
 export function taskTitleFromText(text: string): string | null {
   const t = text.replace(/\s+/g, " ").trim().slice(0, 200);
   return t || null;

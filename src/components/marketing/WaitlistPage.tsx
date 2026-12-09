@@ -21,8 +21,6 @@ import { VyrisMark } from "@/components/ui/VyrisMark";
 import { cn } from "@/lib/utils";
 import { AGENTS, AGENT_GROUPS, type AgentGroup } from "@/lib/waitlist-agents";
 
-// ── Motion helpers ─────────────────────────────────────────────────────────
-
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
@@ -35,7 +33,6 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-/** Fades and lifts its children in the first time they scroll into view. */
 function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
@@ -73,13 +70,6 @@ function Reveal({ children, delay = 0, className }: { children: ReactNode; delay
   );
 }
 
-// ── Sign-up call to action ─────────────────────────────────────────────────
-
-/**
- * Sends visitors to sign up. `appUrl` is empty on the app itself (relative
- * links) and the app's full address on pages the waitlist proxy also serves,
- * since the proxy has no /signup or /login of its own.
- */
 function GetStarted({ variant = "light", appUrl }: { variant?: "light" | "dark"; appUrl: string }) {
   const dark = variant === "dark";
   return (
@@ -105,8 +95,6 @@ function GetStarted({ variant = "light", appUrl }: { variant?: "light" | "dark";
   );
 }
 
-// ── Animated product preview ───────────────────────────────────────────────
-
 const demoEmails = [
   { from: "Lina Haddad", subject: "Rebrand proposal: need it by Thursday", tag: "Urgent", tone: "bg-red-50 text-red-700" },
   { from: "Omar Farouk", subject: "Invoice #204: payment confirmation?", tag: "Needs reply", tone: "bg-brass-soft text-brass" },
@@ -114,10 +102,9 @@ const demoEmails = [
   { from: "Maya Chen", subject: "Quick call tomorrow about the launch?", tag: "Needs reply", tone: "bg-brass-soft text-brass" },
 ];
 
-/** A looping, made-up inbox: labels land one by one, then a reply draft appears. */
 function InboxPreview() {
   const reduced = usePrefersReducedMotion();
-  const last = demoEmails.length + 1; // every label, then the draft
+  const last = demoEmails.length + 1;
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (reduced) {
@@ -170,8 +157,6 @@ function InboxPreview() {
     </div>
   );
 }
-
-// ── Content ────────────────────────────────────────────────────────────────
 
 const features = [
   {
@@ -249,13 +234,6 @@ const faqs = [
   },
 ];
 
-// ── Page ───────────────────────────────────────────────────────────────────
-
-/**
- * The public homepage. `appUrl` prefixes the sign-up and log-in links: empty
- * on the app itself, the app's address on pages the waitlist proxy also
- * serves (see `GetStarted`).
- */
 export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [group, setGroup] = useState<AgentGroup | "All">("All");
@@ -263,7 +241,6 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-ink text-ink-text">
-      {/* Nav */}
       <header className="sticky top-0 z-40 border-b border-line bg-ink/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link href="/waitlist" className="group flex items-center gap-3">
@@ -292,7 +269,6 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
       </header>
 
       <main>
-        {/* Hero */}
         <section id="join" className="relative scroll-mt-24">
           <svg aria-hidden="true" className="pointer-events-none absolute -right-40 -top-40 animate-orbit-drift text-brass opacity-[0.07]" width="720" height="720" viewBox="0 0 720 720">
             <circle cx="360" cy="360" r="350" fill="none" stroke="currentColor" strokeWidth="1" />
@@ -323,7 +299,6 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
           </div>
         </section>
 
-        {/* Problem strip */}
         <section className="border-y border-line bg-panel">
           <div className="mx-auto grid max-w-6xl gap-8 px-6 py-12 sm:grid-cols-3">
             {[
@@ -339,7 +314,6 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
           </div>
         </section>
 
-        {/* Features */}
         <section id="features" className="scroll-mt-24">
           <div className="mx-auto max-w-6xl px-6 py-20 lg:py-28">
             <Reveal>
@@ -364,7 +338,6 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
           </div>
         </section>
 
-        {/* Benefits */}
         <section className="border-y border-line bg-panel">
           <div className="mx-auto grid max-w-6xl gap-10 px-6 py-16 md:grid-cols-3">
             {benefits.map((b, i) => (
@@ -377,7 +350,6 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
           </div>
         </section>
 
-        {/* Agents */}
         <section id="agents" className="scroll-mt-24">
           <div className="mx-auto max-w-6xl px-6 py-20 lg:py-28">
             <Reveal>
@@ -436,7 +408,6 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
           </div>
         </section>
 
-        {/* How it works */}
         <section id="how" className="scroll-mt-24 border-y border-line bg-panel">
           <div className="mx-auto max-w-6xl px-6 py-20 lg:py-24">
             <Reveal>
@@ -457,7 +428,6 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
           </div>
         </section>
 
-        {/* About */}
         <section id="about" className="scroll-mt-24">
           <div className="mx-auto grid max-w-6xl gap-12 px-6 py-20 lg:grid-cols-5 lg:py-28">
             <Reveal className="lg:col-span-2">
@@ -484,7 +454,6 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
           </div>
         </section>
 
-        {/* FAQ */}
         <section id="faq" className="scroll-mt-24 border-t border-line bg-panel">
           <div className="mx-auto max-w-3xl px-6 py-20 lg:py-24">
             <Reveal>
@@ -519,7 +488,6 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
           </div>
         </section>
 
-        {/* Final call to action */}
         <section className="bg-brass text-white">
           <div className="mx-auto max-w-3xl px-6 py-20 text-center lg:py-24">
             <Reveal>

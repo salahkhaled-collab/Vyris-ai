@@ -1,9 +1,3 @@
-// src/lib/automation/rules.ts
-//
-// What an automation rule can be. Rules are structured (a trigger key and an
-// action object), never free text, so the engine can run them exactly.
-// Pure and client-safe: the builder UI and the server share these definitions.
-
 export const TRIGGERS = {
   task_blocked: { label: "A task becomes blocked", runs: "instantly", taskTrigger: true },
   task_done: { label: "A task is marked done", runs: "instantly", taskTrigger: true },
@@ -33,12 +27,10 @@ export function isTriggerKey(value: unknown): value is TriggerKey {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(TRIGGERS, value);
 }
 
-/** Which actions make sense for a trigger: follow-up tasks need a task to follow up on. */
 export function actionsFor(trigger: TriggerKey): RuleAction["type"][] {
   return TRIGGERS[trigger].taskTrigger ? ["email_me", "create_task"] : ["email_me"];
 }
 
-/** Validate and normalise an action object from a request or the database. */
 export function normalizeAction(value: unknown): RuleAction | null {
   if (typeof value !== "object" || value === null) return null;
   const v = value as Record<string, unknown>;
@@ -51,7 +43,6 @@ export function normalizeAction(value: unknown): RuleAction | null {
   return null;
 }
 
-/** Parse the stored action column. Old free-text rules return null (not runnable). */
 export function parseAction(raw: string): RuleAction | null {
   try {
     return normalizeAction(JSON.parse(raw));
@@ -70,12 +61,10 @@ export function validateRule(trigger: unknown, action: unknown): { trigger: Trig
   return { trigger, action: parsed };
 }
 
-/** A rule is runnable when it uses the structured format. */
 export function isRunnable(rule: { trigger: string; action: string }): boolean {
   return isTriggerKey(rule.trigger) && parseAction(rule.action) !== null;
 }
 
-/** Fill {task} and {project} into a task title template. */
 export function renderTitle(template: string, vars: { task: string; project: string }): string {
   return template
     .replace(/\{task\}/gi, vars.task)
@@ -93,12 +82,10 @@ export function describeRule(trigger: TriggerKey, action: RuleAction): string {
   return `When ${TRIGGERS[trigger].label.charAt(0).toLowerCase()}${TRIGGERS[trigger].label.slice(1)}, ${then}.`;
 }
 
-/** YYYY-MM-DD in UTC. */
 export function dayKey(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** ISO week key like 2026-W45, for once-a-week dedupe. */
 export function weekKey(d: Date): string {
   const date = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   const day = date.getUTCDay() || 7;

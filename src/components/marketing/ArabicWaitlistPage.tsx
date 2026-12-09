@@ -5,8 +5,6 @@ import Link from "next/link";
 import { ArrowLeft, CalendarClock, Handshake, Inbox, Languages, ShieldCheck, Sunrise } from "lucide-react";
 import { VyrisMark } from "@/components/ui/VyrisMark";
 
-// Arabic homepage (RTL). Sends visitors to sign up, like the English page.
-
 const features = [
   { icon: Inbox, title: "بريد بيرتب نفسه", body: "Vyris بيقرأ الإيميلات الأول ويقسمها: عاجل، محتاج رد، شغل، أو مش مهم. وبيكتب الردود بأسلوبك." },
   { icon: Languages, title: "بالعربي زي الإنجليزي", body: "العميل كتبلك بالعربي؟ الرد بيتكتب بالعربي، وبالمصري لو هو كاتب مصري. واسأل Vyris أي حاجة بالعربي." },
@@ -23,10 +21,6 @@ const faq = [
   { q: "هيتكلف كام؟", a: "Vyris مجاني دلوقتي وإحنا لسه في البداية. هنقولك قبل ما أي حاجة تتغير، ومفيش أي فلوس هتتدفع من غير ما نسألك." },
 ];
 
-/**
- * Arabic (RTL) homepage. `appUrl` prefixes the sign-up and log-in links: the
- * waitlist proxy serves this page but has no /signup or /login of its own.
- */
 export function ArabicWaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 

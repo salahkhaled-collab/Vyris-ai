@@ -12,12 +12,6 @@ function sameSecret(given: string, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/**
- * GET /api/cron/push — runs once an hour (vercel.json has one daily job per
- * hour, which the Hobby plan allows). Sends the morning notification to
- * users whose chosen hour it is where they live. Same CRON_SECRET as the
- * automations cron.
- */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return NextResponse.json({ error: "not_configured" }, { status: 503 });
@@ -25,7 +19,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const now = new Date();
-  // Notifications and scheduled bots run side by side within the same job.
   const [r, bots] = await Promise.all([
     sendMorningPushes(now, Date.now() + 50_000).catch((err: unknown) => {
       console.error("[cron] notifications failed:", err);
@@ -33,7 +26,6 @@ export async function GET(req: NextRequest) {
     }),
     queueDueBots(now)
       .then(async ({ due, queued }) => {
-        // Each run in its own function call, so one slow AI turn never delays the others.
         const origin = req.nextUrl.origin;
         const results = await Promise.allSettled(
           queued.map((runId) =>

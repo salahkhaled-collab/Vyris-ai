@@ -9,12 +9,6 @@ function pickMimeType(): string {
   return "audio/webm";
 }
 
-/**
- * Dictation only — records audio, sends it to the server for transcription,
- * and hands the resulting text back for the user to review and edit before
- * submitting. Not a conversational voice mode: no text-to-speech, no
- * automatic submission.
- */
 export function useDictation(onTranscript: (text: string) => void) {
   const [isSupported, setIsSupported] = useState(false);
   const [isListening, setIsListening] = useState(false);

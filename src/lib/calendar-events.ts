@@ -1,7 +1,3 @@
-// src/lib/calendar-events.ts
-//
-// Validation for creating Google Calendar events from Vyris. Pure.
-
 const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/;
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?/;
 
@@ -15,20 +11,17 @@ function validTimeZone(tz: unknown): tz is string {
   }
 }
 
-/** Day after `date` (YYYY-MM-DD), computed in UTC so no timezone can shift it. */
 function nextDay(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
 
-/** Google's all-day end date is exclusive: the day after the last day (inclusive input). */
 export function allDayEnd(start: string, end: string): string {
   return nextDay(end > start ? end : start);
 }
 
 type EventInput = {
-  /** "reminder": a point in time with a pop-up, doesn't block the calendar. Default "meeting" (as before). */
   kind: "meeting" | "reminder";
   title: string;
   startTime: string;
@@ -53,7 +46,7 @@ export function parseEventInput(body: unknown): EventInput | { error: string } {
   }
   const endsBeforeStart = HAS_OFFSET.test(startTime) && endTime && HAS_OFFSET.test(endTime)
     ? new Date(endTime).getTime() < new Date(startTime).getTime()
-    : endTime !== null && endTime < startTime; // same wall-clock format compares as text
+    : endTime !== null && endTime < startTime;
   if (!allDay && endsBeforeStart) {
     return { error: "The end time is before the start time." };
   }

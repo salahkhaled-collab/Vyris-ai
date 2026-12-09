@@ -1,4 +1,3 @@
-// Project space connections (ADR 0002 phase 2): keys, undirected ends, visibility, minimap.
 import assert from "node:assert/strict";
 import { linkEnds, minimapProjector, neighbours, parseCardKey, visibleLinks } from "@/lib/spaces/links";
 
@@ -30,7 +29,6 @@ assert.doesNotThrow(() => minimapProjector([], 100, 50)({ x: 0, y: 0 }));
 
 console.log("space-links: ok");
 
-// Review fixes: deleting an item removes its connections; the minimap fits the cards, not the origin.
 import { linksTouching } from "@/lib/spaces/links";
 assert.deepEqual(linksTouching(["TASK:a"]), { OR: [{ fromKey: { in: ["TASK:a"] } }, { toKey: { in: ["TASK:a"] } }] });
 const far = minimapProjector([{ x: 100, y: 100 }, { x: 110, y: 104 }], 168, 112);

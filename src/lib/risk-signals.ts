@@ -1,12 +1,3 @@
-// src/lib/risk-signals.ts
-//
-// Evidence for "what could go wrong", computed from real workspace data across
-// modules: project delivery (tasks), people (workload), strategy (objectives
-// and bets) and the risk register itself. Pure and client-safe.
-//
-// These are signals, not risks. The AI turns them into proposed risks with an
-// explanation, and nothing is written to the risk register without approval.
-
 import { buildAttentionReport, type AttentionTaskInput } from "./attention";
 import { objectivePace, type KeyResultLike } from "./okr";
 import type { UnusualChange } from "./trends";
@@ -31,7 +22,6 @@ export interface ProjectSignal {
   openTasks: number;
   overdue: number;
   blocked: number;
-  /** Blocked reasons, for explaining why delivery is stuck. */
   blockedReasons: string[];
 }
 
@@ -41,7 +31,6 @@ export interface WorkloadSignal {
   openTasks: number;
   overdue: number;
   blocked: number;
-  /** Carries clearly more than an even share; only set for teams of 2+. */
   overloaded: boolean;
 }
 
@@ -60,14 +49,11 @@ export interface RiskSignals {
   objectivesBehind: ObjectiveSignal[];
   betsAtRisk: { id: string; title: string; status: string }[];
   openHighRisks: { id: string; title: string; severity: string; status: string }[];
-  /** Today's numbers that moved sharply against the user's recent days. */
   unusualChanges: UnusualChange[];
   total: number;
 }
 
-/** Someone is overloaded when they hold at least this many open tasks... */
 export const OVERLOAD_MIN_TASKS = 5;
-/** ...and at least this multiple of the team's average. */
 export const OVERLOAD_FACTOR = 1.5;
 
 export function buildRiskSignals(input: SignalInput, now: Date): RiskSignals {
@@ -82,7 +68,6 @@ export function buildRiskSignals(input: SignalInput, now: Date): RiskSignals {
   const overdueIds = new Set(attention.overdue.map((i) => i.taskId));
   const blockedIds = new Set(attention.blocked.map((i) => i.taskId));
 
-  // Delivery: active projects with overdue or blocked work, worst first.
   const projects: ProjectSignal[] = input.projects
     .filter((p) => activeIds.has(p.id))
     .map((p) => {
@@ -102,7 +87,6 @@ export function buildRiskSignals(input: SignalInput, now: Date): RiskSignals {
     .filter((p) => p.overdue + p.blocked > 0)
     .sort((a, b) => b.blocked + b.overdue - (a.blocked + a.overdue));
 
-  // Workload: who is responsible for open work (assignee, else owner).
   const names = new Map(input.people.map((p) => [p.id, p.name ?? "Unnamed"]));
   const byPerson = new Map<string, WorkloadSignal>();
   for (const task of openTasks) {
@@ -123,7 +107,6 @@ export function buildRiskSignals(input: SignalInput, now: Date): RiskSignals {
     }
   }
 
-  // Strategy: objectives behind pace or missed, and bets flagged at risk.
   const objectivesBehind: ObjectiveSignal[] = [];
   for (const o of input.objectives) {
     const pace = objectivePace(o.quarter, o.keyResults, now);
@@ -142,7 +125,6 @@ export function buildRiskSignals(input: SignalInput, now: Date): RiskSignals {
 
   const betsAtRisk = input.bets.filter((b) => b.status === "AT_RISK" || b.status === "OFF_TRACK");
 
-  // Already-tracked serious risks, so the AI doesn't propose duplicates.
   const openHighRisks = input.openRisks.filter(
     (r) => r.status !== "RESOLVED" && (r.severity === "HIGH" || r.severity === "CRITICAL")
   );

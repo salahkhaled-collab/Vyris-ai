@@ -1,20 +1,9 @@
-// src/lib/docs.ts
-//
-// Who can see and edit a Doc (ADR 0003 increment 2). One rule, used by every
-// docs route, the comments API (target DOC) and the 3D space:
-//   PRIVATE: only its owner.
-//   PROJECT: everyone who can see its project (scopeFilter), and they can edit.
-// Always inside the active workspace. A PROJECT doc must have a project.
-
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
 
 export const DOC_TITLE_MAX = 200;
-/** Serialized Tiptap JSON limit per save (about 1 MB). */
 export const DOC_CONTENT_MAX_BYTES = 1_000_000;
-/** One version snapshot per author per this window; saves in between update the doc only. */
 export const VERSION_EVERY_MS = 10 * 60 * 1000;
 
-/** `where` for docs the caller can read (and edit: same rule). */
 export function docAccessWhere(scope: Scope) {
   return {
     workspaceId: scope.workspaceId,
@@ -22,7 +11,6 @@ export function docAccessWhere(scope: Scope) {
   };
 }
 
-/** Plain text from Tiptap JSON (for search, previews and the AI). */
 export function docText(node: unknown, max = 100_000): string {
   const out: string[] = [];
   let len = 0;
@@ -42,20 +30,14 @@ export function docText(node: unknown, max = 100_000): string {
   return out.join("").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
 }
 
-/** Plain text of either kind of content (rich-text doc or whiteboard). */
 export function contentText(content: unknown): string {
   return (content as { type?: unknown } | null)?.type === "board" ? boardText(content) : docText(content);
 }
 
-/** A board must keep board content and a doc/note must keep rich-text content. */
 export function contentMatchesKind(kind: string, content: unknown): boolean {
   return ((content as { type?: unknown } | null)?.type === "board") === (kind === "BOARD");
 }
 
-/**
- * Plain text (as an AI writes it) to Tiptap JSON: "# "/"## " headings, "- " bullets,
- * other lines paragraphs. Blank lines separate blocks.
- */
 export function textToDoc(text: string): { type: "doc"; content: unknown[] } {
   const content: unknown[] = [];
   let bullets: unknown[] | null = null;
@@ -76,22 +58,18 @@ export function textToDoc(text: string): { type: "doc"; content: unknown[] } {
   return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
 }
 
-/** A minimal valid Tiptap document. */
 export const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] };
 
 export const DOC_KINDS = ["DOC", "NOTE", "BOARD"] as const;
 
-/** An empty whiteboard (Excalidraw scene: elements only; no app state or embedded files are stored). */
 export const EMPTY_BOARD = { type: "board", elements: [] as string[] };
 
-/** Text written on a board (text elements), for search, previews and the AI. */
 export function boardText(content: unknown, max = 100_000): string {
   const els = (content as { elements?: unknown })?.elements;
   if (!Array.isArray(els)) return "";
   const texts = els
     .filter((e): e is { type: string; text: string; isDeleted?: boolean } => !!e && typeof e === "object" && (e as { type?: unknown }).type === "text" && typeof (e as { text?: unknown }).text === "string" && !(e as { isDeleted?: boolean }).isDeleted)
     .map((e) => e.text);
-  // Stickies the assistant added that the editor hasn't placed yet still count for search and the AI.
   const pending = (content as { pending?: unknown })?.pending;
   if (Array.isArray(pending)) {
     for (const p of pending) {
@@ -105,7 +83,6 @@ export const DOC_VISIBILITIES = ["PRIVATE", "PROJECT"] as const;
 export const DOC_PREVIEW_CHARS = 160;
 export const CONFLICT_MESSAGE = "Someone else changed this document. Reload to see their version.";
 
-/** What GET/PATCH /api/docs/[id] return (plus canManage, added by toDocJson). */
 export const docSelect = {
   id: true,
   title: true,
@@ -119,12 +96,10 @@ export const docSelect = {
   updatedById: true,
 } as const;
 
-/** Trimmed title of at most DOC_TITLE_MAX characters; empty or missing becomes "Untitled". */
 export function cleanDocTitle(v: unknown): string {
   return (typeof v === "string" ? v.trim().slice(0, DOC_TITLE_MAX).trim() : "") || "Untitled";
 }
 
-/** Tiptap JSON is accepted only as { type: "doc", ... } within DOC_CONTENT_MAX_BYTES serialized. */
 export function checkDocContent(v: unknown): { ok: true } | { ok: false; status: 400 | 413; error: string; message: string } {
   const t = (v as { type?: unknown } | null)?.type;
   const board = t === "board" && Array.isArray((v as { elements?: unknown }).elements);
@@ -137,24 +112,20 @@ export function checkDocContent(v: unknown): { ok: true } | { ok: false; status:
   return { ok: true };
 }
 
-/** The editor's baseUpdatedAt as a Date, or null when missing or not a valid ISO time. */
 export function parseBaseUpdatedAt(v: unknown): Date | null {
   if (typeof v !== "string" || !v) return null;
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** True when the doc changed since the editor loaded it (base is the updatedAt it loaded). */
 export function isEditConflict(current: Date, base: Date): boolean {
   return current.getTime() !== base.getTime();
 }
 
-/** A new version snapshot (and an "edited" event) is due when the author has none in the window. */
 export function versionDue(lastByAuthor: Date | null, now: Date = new Date()): boolean {
   return !lastByAuthor || now.getTime() - lastByAuthor.getTime() >= VERSION_EVERY_MS;
 }
 
-/** projectId for activity events and comments: private docs stay out of project feeds. */
 export function docEventProject(doc: { visibility: string; projectId: string | null }): string | null {
   return doc.visibility === "PROJECT" ? doc.projectId : null;
 }

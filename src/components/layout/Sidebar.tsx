@@ -16,7 +16,6 @@ export function Sidebar() {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { workspace, loading } = useUser();
-  // Mode not known yet: show no menu for that moment rather than the wrong one.
   const navigation = !workspace && loading ? [] : navigationFor(workspace?.mode);
   const [closed, setClosed] = useState<string[]>([]);
   useEffect(() => {
@@ -25,7 +24,6 @@ export function Sidebar() {
       if (Array.isArray(v)) setClosed(v.filter((x) => typeof x === "string"));
     } catch {}
   }, []);
-  // Hide the whole sidebar (desktop); remembered like the folded groups.
   const [hidden, setHidden] = useState(false);
   useEffect(() => setHidden(localStorage.getItem("vyris.sidebar.hidden") === "1"), []);
   const setSidebarHidden = (h: boolean) => {

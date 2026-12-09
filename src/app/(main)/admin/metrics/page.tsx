@@ -20,7 +20,6 @@ function Tile({ label, value, note }: { label: string; value: string | number; n
   );
 }
 
-/** One series per chart: thin bars from the baseline, a hover tooltip on each, the title names the series. */
 function WeeklyBars({ title, rows, pick }: { title: string; rows: WeekRow[]; pick: (r: WeekRow) => number }) {
   const max = Math.max(1, ...rows.map(pick));
   const [hover, setHover] = useState<number | null>(null);
@@ -68,7 +67,6 @@ function WeeklyBars({ title, rows, pick }: { title: string; rows: WeekRow[]; pic
   );
 }
 
-/** The first-week path: one bar per step, each as a share of who could reach it. */
 function Funnel({ steps }: { steps: FunnelStep[] }) {
   return (
     <Panel className="p-5">
@@ -99,7 +97,6 @@ function Funnel({ steps }: { steps: FunnelStep[] }) {
   );
 }
 
-/** Owner-only: the numbers an investor asks for, from real usage (ADMIN_EMAILS). */
 export default function MetricsAdminPage() {
   const [m, setM] = useState<InvestorMetrics | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "closed" | "error">("loading");
@@ -202,7 +199,6 @@ export default function MetricsAdminPage() {
                             ) : (
                               <div
                                 className={`h-8 rounded flex items-center justify-center text-xs ${r >= 60 ? "text-white" : "text-ink-text"}`}
-                                // Brass (#6e2f3a), one hue: lighter = fewer came back.
                                 style={{ backgroundColor: `rgba(110, 47, 58, ${0.08 + (r / 100) * 0.72})` }}
                                 title={`${r}% of ${c.size} came back in week ${k + 1}`}
                               >

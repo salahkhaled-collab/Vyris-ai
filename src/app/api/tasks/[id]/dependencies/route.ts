@@ -5,9 +5,6 @@ import { prisma } from "@/lib/prisma";
 import { getScope, taskAccessWhere, taskManageWhere } from "@/lib/task-access";
 import { wouldCreateCycle } from "@/lib/task-deps";
 
-// "Task :id waits on dependsOnId" (ADR 0003). Both tasks visible, same project,
-// no cycles; changing what a task waits on needs manage rights on it.
-
 const bad = (error: string, message: string, status = 400) => NextResponse.json({ error, message }, { status });
 
 async function load(taskId: string, dependsOnId: unknown) {
@@ -39,7 +36,6 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!other) return bad("not_found", "That task wasn't found.", 404);
   if (other.projectId !== task.projectId) return bad("other_project", "Dependencies must be in the same project.");
 
-  // Edges are same-project only, so the project's edges are the whole graph to walk.
   const edges = await prisma.taskDependency.findMany({
     where: { task: { projectId: task.projectId } },
     select: { taskId: true, dependsOnId: true },

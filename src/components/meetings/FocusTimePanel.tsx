@@ -11,10 +11,6 @@ function slotLabel(start: Date, end: Date): string {
   return `${day}, ${t(start)}–${t(end)}`;
 }
 
-/**
- * Suggests free 90+ minute blocks in working hours (the browser's timezone)
- * and puts one on the user's Google Calendar with one click.
- */
 export function FocusTimePanel({ events, onBlocked }: { events: CalendarItem[]; onBlocked: () => void }) {
   const slots = useMemo(() => findFocusSlots(events, new Date()), [events]);
   const [busy, setBusy] = useState<string | null>(null);

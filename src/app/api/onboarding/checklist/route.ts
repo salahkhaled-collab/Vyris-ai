@@ -6,10 +6,6 @@ import { ownedFilter, scopeFilter } from "@/lib/ai/scope";
 import { getScope } from "@/lib/task-access";
 import { hasFeatureScopes } from "@/lib/google-scopes";
 
-/**
- * GET /api/onboarding/checklist: which first steps a user has done, for the
- * "Get started" card on Home. Reads only; nothing here calls Google.
- */
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });

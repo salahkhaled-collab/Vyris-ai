@@ -104,7 +104,6 @@ export default function TasksPage() {
 
   useEffect(() => {
     void load();
-    // Other people's changes show up every 15 s while this tab is open (no realtime yet).
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void load();
     }, REFRESH_MS);
@@ -121,7 +120,6 @@ export default function TasksPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setMembers(d.members ?? []))
       .catch(() => {});
-    // Deep links: /tasks?task=<id> opens a task; ?projectId=<id>&view=board|list|calendar comes from a project's view switch.
     const q = new URLSearchParams(window.location.search);
     const pid = q.get("projectId");
     const v = q.get("view");
@@ -146,7 +144,6 @@ export default function TasksPage() {
     window.history.replaceState(null, "", url);
   }
 
-  /** Optimistic PATCH; reverts and reloads on failure. */
   async function patch(id: string, changes: Partial<Pick<Task, "title" | "status" | "priority" | "dueDate" | "assigneeId" | "blockedReason">>) {
     const previous = tasks;
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...changes } : t)));
@@ -159,11 +156,9 @@ export default function TasksPage() {
       setTasks(previous);
       setError(res?.status === 403 ? "Only the task owner can reassign it." : "Couldn't save that change.");
     } else setError(null);
-    // Status changes can run automations and change counts on other cards.
     if (changes.status) void load();
   }
 
-  /** Moving to Blocked asks for a reason first (in the task panel). */
   function move(t: Task, status: Status) {
     if (status === t.status) return;
     if (status === "BLOCKED") openTask(t.id, true);

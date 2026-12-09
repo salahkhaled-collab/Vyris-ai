@@ -14,10 +14,6 @@ interface Row {
   source: string;
 }
 
-/**
- * Promises both ways: what you told people you'd do, and what they told you
- * they'd do. Added from an email summary, from chat, or here by hand.
- */
 export function CommitmentsCard() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [timeZone, setTimeZone] = useState("UTC");

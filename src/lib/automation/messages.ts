@@ -1,8 +1,3 @@
-// src/lib/automation/messages.ts
-//
-// The text of automation emails, built from real data (no AI), so reports are
-// exact, free, and never hit the AI provider's rate limit. Pure.
-
 import type { Unanswered } from "@/lib/unanswered";
 import type { AttentionReport } from "@/lib/attention";
 import type { RiskSignals } from "@/lib/risk-signals";
@@ -62,7 +57,6 @@ export function digestEmail(
   report: AttentionReport,
   now: Date,
   appUrl = APP_URL_FALLBACK,
-  /** Emails waiting on the user's reply; null when Gmail isn't connected. */
   unanswered: Unanswered[] | null = null
 ): { subject: string; body: string } {
   const counts = `${report.blocked.length} blocked, ${report.overdue.length} overdue, ${report.dueSoon.length} due soon`;

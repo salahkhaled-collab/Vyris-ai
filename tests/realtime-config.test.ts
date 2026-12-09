@@ -1,5 +1,3 @@
-// Live co-editing settings (ADR 0003 increment 3): configured only with both
-// settings and a long secret; colours are stable per user.
 import assert from "node:assert/strict";
 import { PRESENCE_COLORS, presenceColor, realtimeConfig } from "@/lib/realtime-config";
 

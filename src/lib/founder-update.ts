@@ -1,25 +1,11 @@
-// src/lib/founder-update.ts
-//
-// The weekly founder update: a draft the founder sends to investors, advisors
-// or the team. The weekly report rule tells the founder about their own week;
-// this turns the same facts into an update for other people to read.
-//
-// Only facts from the workspace go in. The model writes prose around them; it
-// may not invent numbers, and every number in the draft that isn't in the
-// facts or the founder's note is flagged before the founder sends it. If the
-// model is unavailable, a plain template is drafted from the same facts.
-// Pure and client-safe.
-
 export const AUDIENCES = ["investors", "team"] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
 export const MAX_NOTE = 1500;
 
 export interface UpdateFacts {
-  /** "10–16 Nov 2026" */
   period: string;
   shipped: { title: string; project: string }[];
-  /** Overdue or blocked, with why. */
   slipped: { title: string; project: string; why: string }[];
   metrics: { label: string; current: number; target: number; unit: string; objective: string }[];
   goals: { title: string; quarter: string; progress: number; expected: number; missed: boolean }[];
@@ -39,7 +25,6 @@ const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.rou
 const metricLine = (m: UpdateFacts["metrics"][number]) =>
   `${m.label}: ${fmtNum(m.current)}${m.unit ? ` ${m.unit}` : ""} of ${fmtNum(m.target)}${m.unit ? ` ${m.unit}` : ""} (${m.objective})`;
 
-/** The facts as the plain text block the model sees and the number check uses. */
 export function factsText(f: UpdateFacts): string {
   const block = (title: string, lines: string[]) => (lines.length ? [`${title}:`, ...lines.map((l) => `- ${l}`)] : [`${title}: none`]);
   return [
@@ -90,16 +75,14 @@ export function parseUpdateDraft(text: string): UpdateDraft | null {
   }
 }
 
-/** Arabic-Indic (٠-٩) and Persian (۰-۹) digits and separators as ASCII, so the check sees them. */
 function asciiDigits(text: string): string {
   return text
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/\u066B/g, ".") // Arabic decimal separator
-    .replace(/\u066C/g, ","); // Arabic thousands separator
+    .replace(/\u066B/g, ".")
+    .replace(/\u066C/g, ",");
 }
 
-/** Numbers in a text, normalised: "1,200" -> "1200", "62%" -> "62", "١٢" -> "12". */
 function numbersIn(text: string): string[] {
   return Array.from(asciiDigits(text).matchAll(/\d[\d,]*(?:\.\d+)?/g), (m) => {
     const n = Number(m[0].replace(/,/g, ""));
@@ -107,14 +90,8 @@ function numbersIn(text: string): string[] {
   });
 }
 
-/**
- * Numbers in the draft that appear nowhere in the facts or the note: the
- * founder checks these before sending. List markers ("1.") are ignored, and
- * the length of each fact list counts as a fact ("shipped 4 things").
- */
 export function unverifiedNumbers(draft: UpdateDraft, facts: UpdateFacts, note: string): string[] {
   const allowed = new Set([...numbersIn(factsText(facts)), ...numbersIn(note)]);
-  // Counts of each list are facts too ("shipped 4 things").
   for (const n of [facts.shipped.length, facts.slipped.length, facts.metrics.length, facts.goals.length, facts.risks.length, facts.betsAtRisk.length, facts.newProjects.length, facts.promisesLate.length]) {
     allowed.add(String(n));
   }
@@ -124,7 +101,6 @@ export function unverifiedNumbers(draft: UpdateDraft, facts: UpdateFacts, note: 
   return Array.from(out);
 }
 
-/** Used when the model is unavailable: the same facts, laid out plainly. */
 export function templateUpdate(facts: UpdateFacts, audience: Audience, note: string): UpdateDraft {
   const sec = (title: string, lines: string[]) => (lines.length ? [title, ...lines.map((l) => `- ${l}`), ""] : []);
   const lowlights = [
@@ -161,7 +137,6 @@ export function templateUpdate(facts: UpdateFacts, audience: Audience, note: str
   return { subject: `Update: ${facts.period}`, body: lines.join("\n").trim() };
 }
 
-/** "7–14 Nov 2026": the same window the facts cover (the last 7 × 24 hours), in the user's zone. */
 export function periodLabel(now: Date, timeZone: string): string {
   const start = new Date(now.getTime() - 7 * 86_400_000);
   const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => {

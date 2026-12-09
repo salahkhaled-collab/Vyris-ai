@@ -18,8 +18,6 @@ export async function GET() {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  // Resolve the workspace first: for a brand-new account this creates it and
-  // fills in the cached workspaceType read just below.
   const ws = await getActiveWorkspace(session.user.id);
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
@@ -70,9 +68,6 @@ export async function PATCH(req: NextRequest) {
     }
     data.workspaceType = body.workspaceType;
 
-    // Choosing "team" turns the active workspace into a team workspace (it
-    // already has its own team behind it). Choosing "personal" leaves an
-    // existing team as it is, exactly as before workspaces.
     if (body.workspaceType === "TEAM") {
       const ws = await getActiveWorkspace(session.user.id);
       if (!ws.isTeam && ws.role !== "OWNER" && ws.role !== "ADMIN") {
@@ -102,8 +97,6 @@ export async function PATCH(req: NextRequest) {
     }
     data.onboardingAnswers = answers;
 
-    // During sign-up only, "I'm a student" makes the first workspace a Student
-    // one. Never flips a workspace later, or one shared with a team.
     const current = await prisma.user.findUnique({ where: { id: session.user.id }, select: { onboarded: true } });
     if (!current?.onboarded && (answers.use === "student" || answers.use === "work")) {
       const ws = await getActiveWorkspace(session.user.id);
@@ -116,8 +109,6 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
-  // Sign-up can only be finished, never reopened: reopening would let the
-  // sign-up-only workspace mode change run again.
   if (body.onboarded === true) {
     data.onboarded = true;
   }
@@ -171,10 +162,6 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  // Cascade deletes (already configured in schema) remove everything
-  // this user owns: Decisions, Objectives, StrategicBets, Risks,
-  // AutomationRules, Contacts, Documents, Projects, Tasks, sent Invites,
-  // and their Account/Session records.
   await prisma.user.delete({ where: { id: session.user.id } });
 
   return NextResponse.json({ deleted: true });

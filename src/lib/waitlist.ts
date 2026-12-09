@@ -1,7 +1,3 @@
-// src/lib/waitlist.ts
-//
-// Validation for the public waitlist form. Pure and client-safe.
-
 const EMAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]{2,}$/;
 
 export interface WaitlistInput {
@@ -17,10 +13,6 @@ const text = (v: unknown, max: number): string | null => {
   return t.length > 0 ? t : null;
 };
 
-/**
- * Returns the cleaned entry, an error message, or "bot" when the hidden
- * honeypot field was filled in (real people never see that field).
- */
 export function parseWaitlistInput(body: unknown): WaitlistInput | { error: string } | "bot" {
   const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
   if (typeof b.website === "string" && b.website.trim().length > 0) return "bot";

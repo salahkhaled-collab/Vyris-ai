@@ -48,8 +48,6 @@ export async function POST(req: NextRequest) {
       horizon: body.horizon.trim(),
       status: body.status ?? "ON_TRACK",
       ownerId: session.user.id,
-      // Never trust a workspace or teamId from the client: both come from the
-      // caller's active workspace.
       workspaceId: scope.workspaceId,
       teamId: body.shareWithTeam ? scope.teamId : null,
     },

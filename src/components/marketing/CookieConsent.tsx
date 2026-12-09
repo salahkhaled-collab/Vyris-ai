@@ -12,7 +12,6 @@ export function CookieConsent() {
       const stored = window.localStorage.getItem(STORAGE_KEY);
       if (!stored) setVisible(true);
     } catch {
-      // localStorage unavailable (e.g. private browsing) — skip silently
     }
   }, []);
 
@@ -20,7 +19,6 @@ export function CookieConsent() {
     try {
       window.localStorage.setItem(STORAGE_KEY, value);
     } catch {
-      // ignore
     }
     updateConsent(value === "accepted");
     setVisible(false);

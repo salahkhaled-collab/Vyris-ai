@@ -1,8 +1,3 @@
-// Workspace facts for comparing decision options. Pure formatter: turns risk
-// signals into a short, bounded text block the model can cite, so a
-// recommendation rests on the business's real numbers, not only on the
-// options the user typed.
-
 import type { RiskSignals } from "./risk-signals";
 
 const MAX_CHARS = 1500;

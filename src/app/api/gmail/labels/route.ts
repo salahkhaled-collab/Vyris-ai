@@ -8,11 +8,6 @@ import { consume, HOUR } from "@/lib/rate-limit";
 
 export const maxDuration = 30;
 
-/**
- * POST /api/gmail/labels { assignments: [{ id, priority }] }: puts one Vyris
- * priority label on each message in the user's own Gmail. Only labels change.
- * 403 missing_scope means the user hasn't granted label access yet.
- */
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -38,7 +33,6 @@ export async function POST(req: NextRequest) {
     const { applied } = await applyPriorityLabels(accessToken, assignments);
     return NextResponse.json({ applied });
   } catch (err) {
-    // Google says the stored grant can't modify mail (e.g. the box was unticked).
     if (err instanceof GmailError && err.status === 403) {
       return NextResponse.json({ error: "missing_scope", message: "Allow Vyris to add labels in Gmail." }, { status: 403 });
     }

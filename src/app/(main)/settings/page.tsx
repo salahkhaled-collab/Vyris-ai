@@ -79,7 +79,6 @@ export default function SettingsPage() {
       <Topbar eyebrow="Account" title="Settings" />
 
       <div className="max-w-2xl w-full mx-auto px-6 lg:px-10 py-10 space-y-8">
-        {/* Account */}
         <section className="bg-panel border border-line rounded-2xl p-6">
           <h2 className="font-display text-xl mb-4">Account</h2>
           <div className="flex items-center gap-4">
@@ -104,7 +103,6 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {/* Notifications */}
         <section className="bg-panel border border-line rounded-2xl p-6">
           <h2 className="font-display text-xl mb-1">Morning reminder</h2>
           <p className="text-sm text-muted mb-4">
@@ -114,7 +112,6 @@ export default function SettingsPage() {
           <PushToggle />
         </section>
 
-        {/* Role */}
         <section className="bg-panel border border-line rounded-2xl p-6">
           <h2 className="font-display text-xl mb-1">Role</h2>
           <p className="text-sm text-muted mb-4">
@@ -138,7 +135,6 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {/* Workspace */}
         <section className="bg-panel border border-line rounded-2xl p-6">
           <h2 className="font-display text-xl mb-1">Workspace</h2>
           <p className="text-sm text-muted mb-4">
@@ -164,10 +160,8 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {/* Saved notes */}
         <MemoryList />
 
-        {/* Legal */}
         <section className="bg-panel border border-line rounded-2xl p-6">
           <h2 className="font-display text-xl mb-4">Legal</h2>
           <div className="flex gap-6 text-sm">
@@ -180,7 +174,6 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {/* Danger zone */}
         <section className="bg-panel border border-red-500/30 rounded-2xl p-6">
           <div className="flex items-center gap-2 mb-1">
             <AlertTriangle className="w-4 h-4 text-red-500" strokeWidth={1.75} />
@@ -230,7 +223,6 @@ export default function SettingsPage() {
           )}
         </section>
 
-        {/* Sign out */}
         <button
           onClick={() => signOut()}
           className="flex items-center gap-2 text-sm text-muted hover:text-ink-text transition-colors"

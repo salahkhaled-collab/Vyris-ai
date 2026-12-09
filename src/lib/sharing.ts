@@ -1,11 +1,3 @@
-// src/lib/sharing.ts
-//
-// Share an existing record with your team, or make it private again.
-// One rule for every shareable module (projects keep their own route):
-//   * only the record's OWNER can change sharing;
-//   * the team is always the active workspace's team, never a value from the client.
-// Server-only.
-
 import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/task-access";
 
@@ -63,7 +55,6 @@ export async function setSharing(
   if (record.ownerId !== userId) {
     return { ok: false, status: 403, error: "forbidden", message: "Only the owner can change sharing." };
   }
-  // Sharing happens inside the workspace you have open, with its team.
   const scope = await getScope(userId);
   if (record.workspaceId !== scope.workspaceId) {
     return { ok: false, status: 404, error: "not_found", message: "That item no longer exists." };

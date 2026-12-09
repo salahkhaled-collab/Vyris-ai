@@ -1,8 +1,5 @@
 "use client";
 
-// Switch between the workspaces you belong to, or start a new one (ADR 0001).
-// Built only from the classes the sidebar already uses, so the look is unchanged.
-
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Check, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -32,7 +29,6 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
   const [error, setError] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // Close on Escape or a click/tap outside, like other menus.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -65,7 +61,6 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
     }
   }
 
-  /** Every page loads its data for the open workspace, so start fresh after a change. */
   function reopenApp() {
     window.location.assign("/dashboard");
   }

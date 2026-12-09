@@ -3,7 +3,6 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { isShareableType, setSharing } from "@/lib/sharing";
 
-/** PATCH /api/sharing { type, id, share } — owner-only; team comes from the owner's account. */
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {

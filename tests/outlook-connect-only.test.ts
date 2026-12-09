@@ -1,7 +1,3 @@
-// Outlook is connect-only: Microsoft can be linked to the Vyris account you're
-// signed in to, but never used to sign up or sign in (its email claim isn't
-// verified and its casing can differ, which would create duplicate users), and
-// reconnecting never touches another user's tokens.
 import assert from "node:assert/strict";
 process.env.AZURE_AD_CLIENT_ID = "test-client";
 process.env.AZURE_AD_CLIENT_SECRET = "test-secret";

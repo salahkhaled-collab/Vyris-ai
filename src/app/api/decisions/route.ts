@@ -8,7 +8,6 @@ import { scopeFilter } from "@/lib/ai/scope";
 import { loadRiskSignals } from "@/lib/risk-signals-server";
 import { formatDecisionEvidence } from "@/lib/decision-evidence";
 
-// The recommendation calls the AI before saving.
 export const maxDuration = 60;
 
 export async function GET() {
@@ -30,7 +29,6 @@ export async function GET() {
   return NextResponse.json(decisions);
 }
 
-/** Facts from the user's own workspace, so the lean rests on real numbers. */
 async function workspaceEvidence(userId: string): Promise<string> {
   try {
     const scope = await getScope(userId);
@@ -129,8 +127,6 @@ export async function POST(req: NextRequest) {
       deadline: typeof body.deadline === "string" ? body.deadline.slice(0, 40) : "",
       recommendation,
       ownerId: session.user.id,
-      // Never trust a workspace or teamId from the client: both come from the
-      // caller's active workspace.
       workspaceId: scope.workspaceId,
       teamId: body.shareWithTeam ? scope.teamId : null,
       options: { create: options },

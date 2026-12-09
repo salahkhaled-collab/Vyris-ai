@@ -1,12 +1,3 @@
-// Read-only check for ADR 0001 (workspaces). Run after the backfill migration:
-//   node scripts/verify-workspaces.mjs
-// Exits 1 if anything is wrong. Prints counts and IDs only, never content.
-//
-// The key check: for every user and every module, the set of records visible
-// under the OLD rule (ownerId = me OR teamId = my team) must equal the set
-// visible under the NEW rule (in my active workspace AND (mine OR shared with
-// the workspace's team)). That is the "no disruption" proof.
-
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -29,13 +20,11 @@ function diff(a, b) {
 }
 
 async function main() {
-  // 1. Every record has a workspace.
   for (const m of [...SHARED_MODELS, ...OWNER_MODELS.map(([m]) => m)]) {
     const n = await prisma[m].count({ where: { workspaceId: null } });
     if (n) problem(`${m}: ${n} rows without a workspace`);
   }
 
-  // 2. Every workspace has a team, exactly one owner, and only real members.
   const workspaces = await prisma.workspace.findMany({
     select: { id: true, teamId: true, isTeam: true, members: { select: { userId: true, role: true } } },
   });
@@ -46,7 +35,6 @@ async function main() {
   }
   const wsById = new Map(workspaces.map((w) => [w.id, w]));
 
-  // 3. Per user: membership, active workspace, and old vs new visibility.
   const users = await prisma.user.findMany({ select: { id: true, teamId: true, activeWorkspaceId: true } });
   let compared = 0;
   for (const u of users) {
@@ -71,7 +59,6 @@ async function main() {
       compared++;
     }
 
-    // Tasks: mine, assigned to me, or in a project I can see.
     const oldTasks = { OR: [{ ownerId: u.id }, { assigneeId: u.id }, { project: oldScope }] };
     const newTasks = {
       project: { workspaceId: ws.id },
@@ -86,7 +73,6 @@ async function main() {
       if (d.onlyOld.length) problem(`user ${u.id} would LOSE ${m}: ${d.onlyOld.join(", ")}`);
     }
 
-    // Team-mates: the people the user sees as their team must not change.
     const oldMates = u.teamId
       ? new Set((await prisma.user.findMany({ where: { teamId: u.teamId }, select: { id: true } })).map((x) => x.id))
       : new Set();

@@ -8,7 +8,6 @@ import { ownedFilter } from "@/lib/ai/scope";
 
 const MAX_RULES = 30;
 
-/** GET: the user's rules, each with its most recent run. */
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -33,7 +32,6 @@ export async function GET() {
   });
 }
 
-/** POST { name, trigger, action } — structured rules only, so they can actually run. */
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {

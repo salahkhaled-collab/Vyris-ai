@@ -8,14 +8,8 @@ import { isWriteTool, normalizeActionInput } from "@/lib/ai/actions";
 import { createHash } from "crypto";
 import { consume, isLimited, DAY, MINUTE } from "@/lib/rate-limit";
 
-// Some actions (task status) can run automation rules that send email.
 export const maxDuration = 30;
 
-/**
- * POST /api/ai/actions { tool, input }: run a change the assistant proposed,
- * after the user clicked Approve. It runs as the signed-in user through the
- * same tool code, so every access check applies; only write tools are allowed.
- */
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -30,14 +24,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "rate_limited", message: "Too many actions at once. Wait a minute." }, { status: 429 });
   }
 
-  // The same normalisation the proposal went through: what was shown is what runs.
   const normalized = normalizeActionInput(tool, input);
   if (!normalized.ok) {
     return NextResponse.json({ error: "invalid_action", message: normalized.error }, { status: 400 });
   }
 
-  // Each proposal runs at most once: "Try again" after a slow response, or a
-  // double click, mustn't create the same project twice.
   const actionId = typeof body?.actionId === "string" ? body.actionId.slice(0, 200) : "";
   const doneKey = actionId
     ? "ai-action-done:" +
@@ -49,7 +40,6 @@ export async function POST(req: NextRequest) {
 
   try {
     const scope = await getScope(session.user.id);
-    // A proposal saved by a scheduled bot runs only in the workspace it was made in.
     const runId = typeof body?.runId === "string" ? body.runId.slice(0, 64) : "";
     if (runId) {
       const run = await prisma.botRun.findFirst({ where: { id: runId, userId: scope.userId }, select: { workspaceId: true } });

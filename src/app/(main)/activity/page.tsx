@@ -13,7 +13,6 @@ export default function ActivityPage() {
   const { workspace } = useUser();
 
   useEffect(() => {
-    // ?projectId= preselects a project (read once on mount; no Suspense boundary needed).
     setProjectId(new URLSearchParams(window.location.search).get("projectId") ?? "");
     fetch("/api/projects")
       .then((r) => (r.ok ? r.json() : { projects: [] }))
