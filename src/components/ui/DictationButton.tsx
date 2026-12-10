@@ -1,7 +1,7 @@
 "use client";
 
 import { useDictation } from "@/lib/useDictation";
-import { Mic, MicOff } from "lucide-react";
+import { Mic } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function DictationButton({
@@ -43,11 +43,11 @@ export function DictationButton({
         ) : isTranscribing ? (
           <Mic className="w-4 h-4 animate-pulse opacity-60" strokeWidth={1.75} />
         ) : (
-          <MicOff className="w-4 h-4" strokeWidth={1.75} />
+          <Mic className="w-4 h-4" strokeWidth={1.75} />
         )}
       </button>
       {error && (
-        <div className="absolute bottom-full mb-2 right-0 w-48 text-[11px] text-signal/90 bg-panel border border-line rounded-lg px-2.5 py-1.5 shadow-lg z-10">
+        <div role="alert" className="absolute bottom-full mb-2 right-0 w-48 text-[11px] text-red-500 bg-panel border border-line rounded-lg px-2.5 py-1.5 shadow-lg z-10">
           {error}
         </div>
       )}

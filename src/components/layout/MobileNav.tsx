@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useSession, signIn, signOut } from "next-auth/react";
 import { navigation, navigationFor, settingsItem, studentNavigation } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { Mail, Menu, Sparkles, X } from "lucide-react";
+import { Mail, Menu, X } from "lucide-react";
 import { ASK_STATE_EVENT, closeAskVyris, openAskVyris } from "@/lib/ask-vyris";
 import { VyrisMark } from "@/components/ui/VyrisMark";
 import { FeedbackButton } from "@/components/layout/FeedbackButton";
@@ -68,7 +68,7 @@ export function MobileNav() {
           className="flex-1 flex flex-col items-center justify-center gap-1 text-[10px] font-medium"
         >
           <span className={cn("w-[52px] h-9 rounded-full flex items-center justify-center text-white", askOpen ? "bg-ink-text" : "bg-brass")}>
-            <Sparkles className="w-5 h-5" strokeWidth={1.75} />
+            <VyrisMark size="sm" className="text-white" />
           </span>
           <span className={askOpen ? "text-ink-text" : "text-brass"}>Ask Vyris</span>
         </button>

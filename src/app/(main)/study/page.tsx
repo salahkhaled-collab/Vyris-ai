@@ -231,7 +231,7 @@ export default function StudyPage() {
           <button
             onClick={() => setConfirmId(a.id)}
             aria-label={`Delete "${a.title}"`}
-            className="p-1 text-muted hover:text-signal/80 transition-colors shrink-0"
+            className="p-1 text-muted hover:text-red-500 transition-colors shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
@@ -353,7 +353,7 @@ export default function StudyPage() {
                           <button
                             onClick={() => setConfirmId(c.id)}
                             aria-label={`Delete ${c.name}`}
-                            className="p-1 text-muted hover:text-signal/80 transition-colors"
+                            className="p-1 text-muted hover:text-red-500 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                           </button>

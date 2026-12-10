@@ -781,7 +781,7 @@ function DepRow({ d, onOpen, onRemove }: { d: Brief; onOpen: () => void; onRemov
         {d.title}
       </button>
       <span className="text-[11px] text-muted">{STATUS_LABEL[d.status]}</span>
-      <button onClick={onRemove} aria-label={`Remove dependency on ${d.title}`} className="text-muted hover:text-signal/80">
+      <button onClick={onRemove} aria-label={`Remove dependency on ${d.title}`} className="text-muted hover:text-red-500">
         <X className="w-3.5 h-3.5" strokeWidth={1.75} />
       </button>
     </div>

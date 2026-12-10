@@ -203,7 +203,7 @@ export default function OnboardingQuestionsPage() {
           </>
         )}
 
-        {error && <div className="mt-4 text-sm text-signal">{error}</div>}
+        {error && <div role="alert" className="mt-4 text-sm text-red-500">{error}</div>}
 
         {step > 0 && (
           <button

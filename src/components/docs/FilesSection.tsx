@@ -107,7 +107,7 @@ export function FilesSection() {
             </button>
           </div>
         </div>
-        {error && <div className="text-xs text-signal/80 mt-3">{error}</div>}
+        {error && <div role="alert" className="text-xs text-red-500 mt-3">{error}</div>}
       </Panel>
 
       {loading && <div className="text-sm text-muted py-8 text-center">Loading documents...</div>}
@@ -155,7 +155,7 @@ export function FilesSection() {
                 </a>
                 <button
                   onClick={() => deleteDoc(d.id)}
-                  className="shrink-0 text-muted hover:text-signal/80 transition-colors"
+                  className="shrink-0 text-muted hover:text-red-500 transition-colors"
                   aria-label="Delete"
                 >
                   <Trash2 className="w-4 h-4" strokeWidth={1.75} />

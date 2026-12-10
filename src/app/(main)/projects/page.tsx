@@ -678,7 +678,7 @@ export default function ProjectsPage() {
                         )}
                         <button
                           onClick={() => deleteProject(project.id)}
-                          className="flex items-center gap-1 text-[11px] text-muted hover:text-signal/80 transition-colors whitespace-nowrap"
+                          className="flex items-center gap-1 text-[11px] text-muted hover:text-red-500 transition-colors whitespace-nowrap"
                         >
                           <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                           Delete project
@@ -795,7 +795,7 @@ export default function ProjectsPage() {
                             )}
                             <button
                               onClick={() => deleteTask(project.id, task.id)}
-                              className="text-muted hover:text-signal/80 transition-colors"
+                              className="text-muted hover:text-red-500 transition-colors"
                               aria-label="Delete task"
                             >
                               <X className="w-3.5 h-3.5" strokeWidth={1.75} />

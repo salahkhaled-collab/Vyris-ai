@@ -315,7 +315,7 @@ export default function AutomationPage() {
               </div>
             )}
             {error && (
-              <div className="text-xs text-signal/80 px-1">{error}</div>
+              <div role="alert" className="text-xs text-red-500 px-1">{error}</div>
             )}
           </div>
 
@@ -354,7 +354,7 @@ export default function AutomationPage() {
             )}
 
             {rulesError && (
-              <div className="px-6 py-4 text-xs text-signal/80">{rulesError}</div>
+              <div role="alert" className="px-6 py-4 text-xs text-red-500">{rulesError}</div>
             )}
 
             {!rulesLoading && rules.length === 0 && !creating && (
@@ -468,7 +468,7 @@ export default function AutomationPage() {
                       )}
                       {rule.status === "ACTIVE" ? "active" : "paused"}
                     </button>
-                    <button onClick={() => deleteRule(rule.id)} className="text-muted hover:text-signal/80">
+                    <button onClick={() => deleteRule(rule.id)} className="text-muted hover:text-red-500">
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                     </button>
                   </div>
