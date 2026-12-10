@@ -167,7 +167,7 @@ function DraftPanel() {
         </div>
 
         <div className="flex items-center justify-between">
-          {error && <p className="text-xs text-signal/80">{error}</p>}
+          {error && <p role="alert" className="text-xs text-red-500">{error}</p>}
           {!error && <span />}
           <button
             onClick={handleDraft}

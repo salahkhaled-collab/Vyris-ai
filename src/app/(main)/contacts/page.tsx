@@ -294,7 +294,7 @@ function TeamTab() {
 
   return (
     <div className="space-y-6">
-      {error && <div className="text-sm text-signal/80">{error}</div>}
+      {error && <div role="alert" className="text-sm text-red-500">{error}</div>}
 
       {!isAdmin && (
         <p className="text-xs text-muted">Only team admins can invite or remove people.</p>
@@ -591,8 +591,8 @@ function PersonalTab() {
         </Panel>
       )}
 
-      {fetchError && <div className="text-sm text-signal/80 py-4">{fetchError}</div>}
-      {mutateError && <div className="text-sm text-signal/80 py-2">{mutateError}</div>}
+      {fetchError && <div role="alert" className="text-sm text-red-500 py-4">{fetchError}</div>}
+      {mutateError && <div role="alert" className="text-sm text-red-500 py-2">{mutateError}</div>}
       {loading && <div className="text-sm text-muted py-8 text-center">Loading contacts...</div>}
       {!loading && filtered.length === 0 && !creating && (
         <Panel className="p-10 text-center">
@@ -611,7 +611,7 @@ function PersonalTab() {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {c.tag && <span className={cn("text-[10px] px-2 py-0.5 rounded-full", tagTone[c.tag] ?? "bg-panel-2 text-muted")}>{c.tag}</span>}
-                <button onClick={() => deleteContact(c.id)} className="text-muted hover:text-signal/80"><Trash2 className="w-3.5 h-3.5" strokeWidth={1.75}/></button>
+                <button onClick={() => deleteContact(c.id)} className="text-muted hover:text-red-500"><Trash2 className="w-3.5 h-3.5" strokeWidth={1.75}/></button>
               </div>
             </div>
             <div className="space-y-1 mt-3 text-xs text-muted">

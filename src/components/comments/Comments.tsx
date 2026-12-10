@@ -128,7 +128,7 @@ export function Comments({ targetKind, targetId }: { targetKind: "TASK" | "PROJE
               {c.author.id === meId && (
                 <button
                   onClick={() => void remove(c.id)}
-                  className="ml-auto text-muted hover:text-signal/80 transition-colors"
+                  className="ml-auto text-muted hover:text-red-500 transition-colors"
                   aria-label="Delete comment"
                 >
                   <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />

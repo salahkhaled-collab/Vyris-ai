@@ -190,7 +190,7 @@ export default function RisksPage() {
           </Panel>
         )}
 
-        {error && <div className="text-sm text-signal/80">{error}</div>}
+        {error && <div role="alert" className="text-sm text-red-500">{error}</div>}
         {loading && <div className="text-sm text-muted py-8 text-center">Loading risks...</div>}
 
         {!loading && filtered.length === 0 && !creating && (
@@ -224,7 +224,7 @@ export default function RisksPage() {
                     teamId={r.teamId}
                     onChange={(teamId) => setRisks((prev) => prev.map((x) => (x.id === r.id ? { ...x, teamId } : x)))}
                   />
-                  <button onClick={() => deleteRisk(r.id)} className="text-muted hover:text-signal/80" aria-label="Delete risk">
+                  <button onClick={() => deleteRisk(r.id)} className="text-muted hover:text-red-500" aria-label="Delete risk">
                     <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                   </button>
                 </div>

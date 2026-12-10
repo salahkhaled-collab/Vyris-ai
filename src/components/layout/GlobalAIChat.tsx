@@ -291,7 +291,7 @@ export function GlobalAIChat() {
           <div className="flex items-center gap-3 px-4 py-3.5 border-b border-line shrink-0">
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <div className="w-7 h-7 rounded-full bg-brass/10 flex items-center justify-center shrink-0">
-                <Bot className="w-4 h-4 text-brass" strokeWidth={1.75} />
+                {bot ? <Bot className="w-4 h-4 text-brass" strokeWidth={1.75} /> : <VyrisMark size="sm" />}
               </div>
               <div className="min-w-0">
                 {bots && bots.length > 0 ? (
@@ -413,7 +413,7 @@ export function GlobalAIChat() {
             )}
 
             {error && (
-              <div className="text-xs text-signal/80 px-1">{error}</div>
+              <div role="alert" className="text-xs text-red-500 px-1">{error}</div>
             )}
 
             {actionFeedback && (
