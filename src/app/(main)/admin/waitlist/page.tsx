@@ -62,8 +62,7 @@ export default function WaitlistAdminPage() {
           <Panel className="p-6">
             <h2 className="font-display text-xl mb-1">Not available</h2>
             <p className="text-sm text-muted">
-              This page is only for the Vyris owner. If that&apos;s you, add your email to the ADMIN_EMAILS setting in
-              Vercel and redeploy.
+              This page is only for the site owner.
             </p>
           </Panel>
         )}
