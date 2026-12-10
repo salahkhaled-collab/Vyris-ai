@@ -182,7 +182,7 @@ export default function CalendarPage() {
 
   return (
     <>
-      <Topbar eyebrow="Intelligence" title="Calendar" />
+      <Topbar eyebrow="Work" title="Calendar" />
 
       <main className="flex-1 overflow-y-auto scroll-thin px-6 lg:px-10 py-8 space-y-6">
         {status !== "authenticated" && (

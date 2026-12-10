@@ -19,7 +19,7 @@ export default function DocumentsPage() {
 
   return (
     <>
-      <Topbar eyebrow={student ? "Study" : "Intelligence"} title={student ? "Notes" : "Documents"} />
+      <Topbar eyebrow={student ? "Study" : "Operations"} title={student ? "Notes" : "Documents"} />
 
       <main className="flex-1 overflow-y-auto scroll-thin px-6 lg:px-10 py-8 space-y-6">
         <div role="tablist" aria-label="Documents" className="inline-flex gap-1 p-1 rounded-xl bg-panel-2">

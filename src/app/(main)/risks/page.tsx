@@ -109,7 +109,7 @@ export default function RisksPage() {
   return (
     <>
       <Topbar
-        eyebrow="Direction"
+        eyebrow="Advisory"
         title="Risks"
         statusText={`${openCount} open`}
       />

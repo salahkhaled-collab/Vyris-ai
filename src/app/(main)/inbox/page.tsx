@@ -455,13 +455,15 @@ export default function InboxPage() {
   return (
     <>
       <Topbar
-        eyebrow="Overview"
+        eyebrow="Work"
         title="Inbox"
         statusText={
           status === "authenticated"
             ? unreadEmailCount > 0
               ? `${unreadEmailCount} unread`
-              : "All caught up"
+              : emailError
+                ? "Not connected"
+                : "All caught up"
             : undefined
         }
       />
