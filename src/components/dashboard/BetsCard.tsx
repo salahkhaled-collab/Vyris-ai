@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useLoad } from "@/lib/use-load";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { useShowCharts } from "@/lib/use-show-charts";
 
 type Bet = { id: string; title: string; status: string };
@@ -23,15 +24,9 @@ const label = (s: string) => s.replace("_", " ").toLowerCase();
 
 export function BetsCard() {
   const [showCharts] = useShowCharts();
-  const [items, setItems] = useState<Bet[] | null>(null);
+  const { data: items, failed, retry } = useLoad("/api/strategic-bets", (d) => (Array.isArray(d) ? (d as Bet[]) : []));
 
-  useEffect(() => {
-    fetch("/api/strategic-bets")
-      .then((r) => r.json())
-      .then((d) => setItems(Array.isArray(d) ? (d as Bet[]) : []))
-      .catch(() => setItems([]));
-  }, []);
-
+  if (failed) return <ErrorState message="Couldn't load strategic bets." onRetry={retry} />;
   if (items === null) return <p className="text-xs text-muted">Loading...</p>;
   if (items.length === 0)
     return (

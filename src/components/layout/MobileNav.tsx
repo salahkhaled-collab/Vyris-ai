@@ -11,7 +11,7 @@ import { ASK_STATE_EVENT, closeAskVyris, openAskVyris } from "@/lib/ask-vyris";
 import { VyrisMark } from "@/components/ui/VyrisMark";
 import { FeedbackButton } from "@/components/layout/FeedbackButton";
 import { WorkspaceSwitcher } from "@/components/layout/WorkspaceSwitcher";
-import { useUser } from "@/lib/user-context";
+import { useUser, useSignedOut } from "@/lib/user-context";
 
 const allItems = navigation.flatMap((g) => g.items);
 const todayItem = allItems.find((i) => i.href === "/dashboard");
@@ -25,6 +25,7 @@ export function MobileNav() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const { workspace, loading } = useUser();
+  const signedOut = useSignedOut();
   const pending = !workspace && loading;
   const drawerNavigation = pending ? [] : navigationFor(workspace?.mode);
   const student = workspace?.mode === "STUDENT";
@@ -170,6 +171,10 @@ export function MobileNav() {
                 >
                   Sign out
                 </button>
+              </div>
+            ) : !signedOut ? (
+              <div className="flex items-center gap-3" aria-hidden>
+                <div className="w-8 h-8 rounded-full bg-brass-soft" />
               </div>
             ) : (
               <div className="flex items-center gap-3">
