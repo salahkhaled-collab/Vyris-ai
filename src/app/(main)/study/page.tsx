@@ -231,7 +231,7 @@ export default function StudyPage() {
           <button
             onClick={() => setConfirmId(a.id)}
             aria-label={`Delete "${a.title}"`}
-            className="p-1 text-muted hover:text-signal/80 transition-colors shrink-0"
+            className="p-1 text-muted hover:text-red-500 transition-colors shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
@@ -261,7 +261,7 @@ export default function StudyPage() {
 
       <main className="flex-1 overflow-y-auto scroll-thin px-4 lg:px-10 pt-3 pb-8 lg:py-8 space-y-4 lg:space-y-6">
         {error && (
-          <div className="text-sm text-red-500" role="alert">
+          <div className="text-sm text-red-600" role="alert">
             {error}
           </div>
         )}
@@ -353,7 +353,7 @@ export default function StudyPage() {
                           <button
                             onClick={() => setConfirmId(c.id)}
                             aria-label={`Delete ${c.name}`}
-                            className="p-1 text-muted hover:text-signal/80 transition-colors"
+                            className="p-1 text-muted hover:text-red-500 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                           </button>

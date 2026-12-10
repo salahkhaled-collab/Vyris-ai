@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Comments } from "@/components/comments/Comments";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/lib/user-context";
@@ -76,6 +77,7 @@ export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [view, setView] = useState<View>("board");
   const [mine, setMine] = useState(true);
@@ -94,9 +96,10 @@ export default function TasksPage() {
       const res = await fetch(`/api/tasks${mine ? "?mine=1" : ""}`);
       if (!res.ok) throw new Error();
       setTasks((await res.json()).tasks);
+      setLoadFailed(false);
       setError(null);
     } catch {
-      setError("Couldn't load tasks.");
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -230,12 +233,17 @@ export default function TasksPage() {
         </div>
 
         {error && (
-          <div className="text-sm text-red-500" role="alert">
+          <div className="text-sm text-red-600" role="alert">
             {error}
           </div>
         )}
+        {!loading && loadFailed && (
+          <Panel className="p-10 text-center">
+            <ErrorState message="Couldn't load tasks." onRetry={() => void load()} className="text-sm" />
+          </Panel>
+        )}
         {loading && <div className="text-sm text-muted py-8 text-center">Loading tasks...</div>}
-        {!loading && shown.length === 0 && (
+        {!loading && !loadFailed && shown.length === 0 && (
           <Panel className="p-10 text-center">
             <div className="text-sm font-medium mb-1">No tasks here</div>
             <div className="text-xs text-muted">Add tasks from a project, or switch to all visible tasks.</div>
@@ -781,7 +789,7 @@ function DepRow({ d, onOpen, onRemove }: { d: Brief; onOpen: () => void; onRemov
         {d.title}
       </button>
       <span className="text-[11px] text-muted">{STATUS_LABEL[d.status]}</span>
-      <button onClick={onRemove} aria-label={`Remove dependency on ${d.title}`} className="text-muted hover:text-signal/80">
+      <button onClick={onRemove} aria-label={`Remove dependency on ${d.title}`} className="text-muted hover:text-red-500">
         <X className="w-3.5 h-3.5" strokeWidth={1.75} />
       </button>
     </div>

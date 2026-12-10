@@ -103,6 +103,7 @@ export default function SignUpPage() {
             <input dir="auto"
               id="name"
               type="text"
+              autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Alex Morgan"
@@ -117,6 +118,7 @@ export default function SignUpPage() {
             <input
               id="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -132,6 +134,7 @@ export default function SignUpPage() {
             <input
               id="password"
               type="password"
+              autoComplete="new-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -147,6 +150,7 @@ export default function SignUpPage() {
             <input
               id="confirm-password"
               type="password"
+              autoComplete="new-password"
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}

@@ -6,12 +6,12 @@ import { usePathname } from "next/navigation";
 import { useSession, signIn, signOut } from "next-auth/react";
 import { navigation, navigationFor, settingsItem, studentNavigation } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { Mail, Menu, Sparkles, X } from "lucide-react";
+import { Mail, Menu, X } from "lucide-react";
 import { ASK_STATE_EVENT, closeAskVyris, openAskVyris } from "@/lib/ask-vyris";
 import { VyrisMark } from "@/components/ui/VyrisMark";
 import { FeedbackButton } from "@/components/layout/FeedbackButton";
 import { WorkspaceSwitcher } from "@/components/layout/WorkspaceSwitcher";
-import { useUser } from "@/lib/user-context";
+import { useUser, useSignedOut } from "@/lib/user-context";
 
 const allItems = navigation.flatMap((g) => g.items);
 const todayItem = allItems.find((i) => i.href === "/dashboard");
@@ -25,6 +25,7 @@ export function MobileNav() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const { workspace, loading } = useUser();
+  const signedOut = useSignedOut();
   const pending = !workspace && loading;
   const drawerNavigation = pending ? [] : navigationFor(workspace?.mode);
   const student = workspace?.mode === "STUDENT";
@@ -68,7 +69,7 @@ export function MobileNav() {
           className="flex-1 flex flex-col items-center justify-center gap-1 text-[10px] font-medium"
         >
           <span className={cn("w-[52px] h-9 rounded-full flex items-center justify-center text-white", askOpen ? "bg-ink-text" : "bg-brass")}>
-            <Sparkles className="w-5 h-5" strokeWidth={1.75} />
+            <VyrisMark size="sm" className="text-white" />
           </span>
           <span className={askOpen ? "text-ink-text" : "text-brass"}>Ask Vyris</span>
         </button>
@@ -170,6 +171,10 @@ export function MobileNav() {
                 >
                   Sign out
                 </button>
+              </div>
+            ) : !signedOut ? (
+              <div className="flex items-center gap-3" aria-hidden>
+                <div className="w-8 h-8 rounded-full bg-brass-soft" />
               </div>
             ) : (
               <div className="flex items-center gap-3">

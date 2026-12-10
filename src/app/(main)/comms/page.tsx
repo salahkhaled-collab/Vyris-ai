@@ -167,7 +167,7 @@ function DraftPanel() {
         </div>
 
         <div className="flex items-center justify-between">
-          {error && <p className="text-xs text-signal/80">{error}</p>}
+          {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
           {!error && <span />}
           <button
             onClick={handleDraft}
@@ -265,7 +265,7 @@ export default function CommsPage() {
 
           {status !== "authenticated" && (
             <Panel className="p-6 text-sm text-muted">
-              Sign in to see messages and emails you&apos;ve sent from the Team page.
+              Sign in to see messages and emails you&apos;ve sent to your contacts.
             </Panel>
           )}
 

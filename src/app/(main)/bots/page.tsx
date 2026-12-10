@@ -110,7 +110,7 @@ export default function BotsPage() {
 
   return (
     <>
-      <Topbar eyebrow="AI" title="Bots" />
+      <Topbar eyebrow="Operations" title="Bots" />
       <main className="flex-1 overflow-y-auto scroll-thin px-4 lg:px-10 py-6 space-y-6">
         <p className="text-sm text-muted max-w-2xl">
           A bot is an assistant with one job. It uses only the areas you choose, works with your own access, and every change it proposes

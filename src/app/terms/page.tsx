@@ -45,7 +45,7 @@ export default function TermsPage() {
             Last updated: July 15, 2026
           </p>
 
-          <div className="text-sm leading-relaxed text-[#c5c5d2] space-y-6">
+          <div className="text-sm leading-relaxed text-ink-text/80 space-y-6">
             <p>
               These terms govern your use of Vyris, an AI-powered chief of staff
               application, at{" "}

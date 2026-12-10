@@ -45,7 +45,7 @@ export default function PrivacyPolicyPage() {
             Last updated: 2 December 2026
           </p>
 
-          <div className="text-sm leading-relaxed text-[#c5c5d2] space-y-6">
+          <div className="text-sm leading-relaxed text-ink-text/80 space-y-6">
             <p>
               Vyris (&quot;we,&quot; &quot;us,&quot; &quot;our&quot;) provides an AI-powered chief of staff
               application. This policy explains what data we collect, why, and how

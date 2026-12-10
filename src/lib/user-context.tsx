@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
+import { confirmSignedOut } from "@/lib/load";
 
 export type Role = "CEO" | "FOUNDER" | "EXECUTIVE" | "MANAGER" | "OTHER";
 export type WorkspaceType = "PERSONAL" | "TEAM";
@@ -140,6 +141,21 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   };
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;
+}
+
+export function useSignedOut() {
+  const { status } = useSession();
+  const [signedOut, setSignedOut] = useState(false);
+  useEffect(() => {
+    setSignedOut(false);
+    if (status !== "unauthenticated") return;
+    let active = true;
+    void confirmSignedOut().then((out) => active && setSignedOut(out));
+    return () => {
+      active = false;
+    };
+  }, [status]);
+  return signedOut;
 }
 
 export function useUser() {

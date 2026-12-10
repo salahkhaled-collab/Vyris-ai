@@ -327,7 +327,7 @@ export default function StrategyPage() {
   if (loading) {
     return (
       <>
-        <Topbar eyebrow="Direction" title="Strategic Planning" statusText="Loading…" />
+        <Topbar eyebrow="Advisory" title="Strategic Planning" statusText="Loading…" />
         <main className="flex-1 flex items-center justify-center py-20">
           <Loader2 className="w-5 h-5 animate-spin text-muted" />
         </main>
@@ -338,7 +338,7 @@ export default function StrategyPage() {
   if (error) {
     return (
       <>
-        <Topbar eyebrow="Direction" title="Strategic Planning" statusText="Error" />
+        <Topbar eyebrow="Advisory" title="Strategic Planning" statusText="Error" />
         <main className="flex-1 px-6 lg:px-10 py-8">
           <Panel className="p-6 text-sm text-muted">{error}</Panel>
         </main>
@@ -349,7 +349,7 @@ export default function StrategyPage() {
   return (
     <>
       <Topbar
-        eyebrow="Direction"
+        eyebrow="Advisory"
         title="Strategic Planning"
         statusText={`${objectives.length} objective${objectives.length === 1 ? "" : "s"} tracked`}
       />

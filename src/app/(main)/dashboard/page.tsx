@@ -3,6 +3,8 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { useLoad } from "@/lib/use-load";
 import { useUser } from "@/lib/user-context";
 import { cn } from "@/lib/utils";
 import {
@@ -52,8 +54,11 @@ function EmptyCta({ text, href, action }: { text: string; href: string; action: 
 }
 
 function ObjectivesWidget() {
-  const [items, setItems] = useState<{ id: string; title: string; keyResults: { current: number; target: number }[] }[] | null>(null);
-  useEffect(() => { fetch("/api/objectives").then((r) => r.json()).then((d) => setItems(Array.isArray(d) ? d.slice(0, 4) : [])).catch(() =>setItems([])); }, []);
+  const { data: items, failed, retry } = useLoad(
+    "/api/objectives",
+    (d) => (Array.isArray(d) ? d.slice(0, 4) : []) as { id: string; title: string; keyResults: { current: number; target: number }[] }[]
+  );
+  if (failed) return <ErrorState message="Couldn't load objectives." onRetry={retry} />;
   if (items === null) return <p className="text-xs text-muted">Loading...</p>;
   if (items.length === 0) return <EmptyCta text="No objectives yet." href="/strategy" action="Set your first objective" />;
   return (
@@ -74,12 +79,16 @@ function ObjectivesWidget() {
 }
 
 function DecisionsWidget() {
-  const [items, setItems] = useState<{ id: string; title: string; deadline: string }[] | null>(null);
-  useEffect(() => {
-    fetch("/api/decisions").then((r) => r.json()).then((d) =>
-      setItems(Array.isArray(d) ? d.filter((x: { status: string }) => x.status === "OPEN").slice(0, 4) : [])
-    ).catch(() => setItems([]));
-  }, []);
+  const { data: items, failed, retry } = useLoad(
+    "/api/decisions",
+    (d) =>
+      (Array.isArray(d) ? d.filter((x: { status: string }) => x.status === "OPEN").slice(0, 4) : []) as {
+        id: string;
+        title: string;
+        deadline: string;
+      }[]
+  );
+  if (failed) return <ErrorState message="Couldn't load decisions." onRetry={retry} />;
   if (items === null) return <p className="text-xs text-muted">Loading...</p>;
   if (items.length === 0) return <EmptyCta text="Nothing open right now." href="/decisions" action="Log a decision" />;
   return (
@@ -88,72 +97,6 @@ function DecisionsWidget() {
         <div key={d.id} className="flex items-center justify-between text-sm">
           <span className="truncate">{d.title}</span>
           <span className="text-muted text-xs shrink-0 ml-2">{d.deadline}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const SEVERITY_ORDER = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
-const SEVERITY_COLOR: Record<string, string> = {
-  CRITICAL: "bg-red-600", HIGH: "bg-red-500", MEDIUM: "bg-brass", LOW: "bg-muted",
-};
-
-function RisksWidget() {
-  const [items, setItems] = useState<{ id: string; title: string; severity: keyof typeof SEVERITY_ORDER; status: string }[] | null>(null);
-  useEffect(() => {
-    fetch("/api/risks").then((r) => r.json()).then((d) =>
-      setItems((d.risks ?? []).filter((r: { status: string }) => r.status !== "RESOLVED")
-        .sort((a: { severity: keyof typeof SEVERITY_ORDER }, b: { severity: keyof typeof SEVERITY_ORDER }) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity])
-        .slice(0, 4))
-    ).catch(() => setItems([]));
-  }, []);
-  if (items === null) return <p className="text-xs text-muted">Loading...</p>;
-  if (items.length === 0) return <p className="text-xs text-muted">No open risks.</p>;
-  return (
-    <div className="space-y-2">
-      {items.map((r) => (
-        <div key={r.id} className="flex items-center gap-2 text-sm">
-          <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", SEVERITY_COLOR[r.severity])} />
-          <span className="truncate">{r.title}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const BET_COLOR: Record<string, string> = { ON_TRACK: "text-signal", AT_RISK: "text-brass", OFF_TRACK: "text-red-500" };
-
-function BetsWidget() {
-  const [items, setItems] = useState<{ id: string; title: string; status: string }[] | null>(null);
-  useEffect(() => { fetch("/api/strategic-bets").then((r) => r.json()).then((d) => setItems(Array.isArray(d) ? d.slice(0, 4) : [])).catch(() => setItems([])); }, []);
-  if (items === null) return <p className="text-xs text-muted">Loading...</p>;
-  if (items.length === 0) return <p className="text-xs text-muted">No strategic bets yet.</p>;
-  return (
-    <div className="space-y-2">
-      {items.map((b) => (
-        <div key={b.id} className="flex items-center justify-between text-sm">
-          <span className="truncate">{b.title}</span>
-          <span className={cn("text-xs shrink-0 ml-2", BET_COLOR[b.status] ?? "text-muted")}>
-            {b.status.replace("_", " ").toLowerCase()}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ProjectsWidget() {
-  const [items, setItems] = useState<{ id: string; title?: string; name?: string; status: string }[] | null>(null);
-  useEffect(() => { fetch("/api/projects").then((r) => r.json()).then((d) => setItems((d.projects ?? []).slice(0, 4))).catch(() => setItems([])); }, []);
-  if (items === null) return <p className="text-xs text-muted">Loading...</p>;
-  if (items.length === 0) return <p className="text-xs text-muted">No projects yet.</p>;
-  return (
-    <div className="space-y-2">
-      {items.map((p) => (
-        <div key={p.id} className="flex items-center justify-between text-sm">
-          <span className="truncate">{p.title ?? p.name}</span>
-          <span className="text-muted text-xs shrink-0 ml-2 capitalize">{p.status.toLowerCase()}</span>
         </div>
       ))}
     </div>

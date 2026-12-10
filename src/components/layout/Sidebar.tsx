@@ -10,12 +10,13 @@ import { cn } from "@/lib/utils";
 import { useSession, signIn, signOut } from "next-auth/react";
 import { FeedbackButton } from "@/components/layout/FeedbackButton";
 import { WorkspaceSwitcher } from "@/components/layout/WorkspaceSwitcher";
-import { useUser } from "@/lib/user-context";
+import { useUser, useSignedOut } from "@/lib/user-context";
 
 export function Sidebar() {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { workspace, loading } = useUser();
+  const signedOut = useSignedOut();
   const navigation = !workspace && loading ? [] : navigationFor(workspace?.mode);
   const [closed, setClosed] = useState<string[]>([]);
   useEffect(() => {
@@ -141,6 +142,10 @@ export function Sidebar() {
             >
               Sign out
             </button>
+          </div>
+        ) : !signedOut ? (
+          <div className="flex items-center gap-3 px-3 py-2 mt-1" aria-hidden>
+            <div className="w-7 h-7 rounded-full bg-brass-soft" />
           </div>
         ) : (
           <div className="flex items-center gap-3 px-3 py-2 mt-1">
