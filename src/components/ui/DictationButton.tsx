@@ -47,7 +47,7 @@ export function DictationButton({
         )}
       </button>
       {error && (
-        <div role="alert" className="absolute bottom-full mb-2 right-0 w-48 text-[11px] text-red-500 bg-panel border border-line rounded-lg px-2.5 py-1.5 shadow-lg z-10">
+        <div role="alert" className="absolute bottom-full mb-2 right-0 w-48 text-[11px] text-red-600 bg-panel border border-line rounded-lg px-2.5 py-1.5 shadow-lg z-10">
           {error}
         </div>
       )}

@@ -474,19 +474,19 @@ export default function ProjectsPage() {
         )}
 
         {shareError && (
-          <div className="text-sm text-red-500" role="alert">
+          <div className="text-sm text-red-600" role="alert">
             {shareError}
           </div>
         )}
 
         {assignError && (
-          <div className="text-sm text-red-500" role="alert">
+          <div className="text-sm text-red-600" role="alert">
             {assignError}
           </div>
         )}
 
         {renameError && (
-          <div className="text-sm text-red-500" role="alert">
+          <div className="text-sm text-red-600" role="alert">
             {renameError}
           </div>
         )}

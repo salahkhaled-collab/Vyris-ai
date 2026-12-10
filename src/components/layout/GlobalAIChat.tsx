@@ -413,7 +413,7 @@ export function GlobalAIChat() {
             )}
 
             {error && (
-              <div role="alert" className="text-xs text-red-500 px-1">{error}</div>
+              <div role="alert" className="text-xs text-red-600 px-1">{error}</div>
             )}
 
             {actionFeedback && (

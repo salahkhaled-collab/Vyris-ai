@@ -107,7 +107,7 @@ export function FilesSection() {
             </button>
           </div>
         </div>
-        {error && <div role="alert" className="text-xs text-red-500 mt-3">{error}</div>}
+        {error && <div role="alert" className="text-xs text-red-600 mt-3">{error}</div>}
       </Panel>
 
       {loading && <div className="text-sm text-muted py-8 text-center">Loading documents...</div>}

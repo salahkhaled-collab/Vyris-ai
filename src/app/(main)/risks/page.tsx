@@ -190,7 +190,7 @@ export default function RisksPage() {
           </Panel>
         )}
 
-        {error && <div role="alert" className="text-sm text-red-500">{error}</div>}
+        {error && <div role="alert" className="text-sm text-red-600">{error}</div>}
         {loading && <div className="text-sm text-muted py-8 text-center">Loading risks...</div>}
 
         {!loading && filtered.length === 0 && !creating && (

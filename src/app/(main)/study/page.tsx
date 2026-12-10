@@ -261,7 +261,7 @@ export default function StudyPage() {
 
       <main className="flex-1 overflow-y-auto scroll-thin px-4 lg:px-10 pt-3 pb-8 lg:py-8 space-y-4 lg:space-y-6">
         {error && (
-          <div className="text-sm text-red-500" role="alert">
+          <div className="text-sm text-red-600" role="alert">
             {error}
           </div>
         )}

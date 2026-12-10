@@ -230,7 +230,7 @@ export default function TasksPage() {
         </div>
 
         {error && (
-          <div className="text-sm text-red-500" role="alert">
+          <div className="text-sm text-red-600" role="alert">
             {error}
           </div>
         )}

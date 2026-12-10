@@ -315,7 +315,7 @@ export default function AutomationPage() {
               </div>
             )}
             {error && (
-              <div role="alert" className="text-xs text-red-500 px-1">{error}</div>
+              <div role="alert" className="text-xs text-red-600 px-1">{error}</div>
             )}
           </div>
 
@@ -354,7 +354,7 @@ export default function AutomationPage() {
             )}
 
             {rulesError && (
-              <div role="alert" className="px-6 py-4 text-xs text-red-500">{rulesError}</div>
+              <div role="alert" className="px-6 py-4 text-xs text-red-600">{rulesError}</div>
             )}
 
             {!rulesLoading && rules.length === 0 && !creating && (

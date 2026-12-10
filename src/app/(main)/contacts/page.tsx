@@ -294,7 +294,7 @@ function TeamTab() {
 
   return (
     <div className="space-y-6">
-      {error && <div role="alert" className="text-sm text-red-500">{error}</div>}
+      {error && <div role="alert" className="text-sm text-red-600">{error}</div>}
 
       {!isAdmin && (
         <p className="text-xs text-muted">Only team admins can invite or remove people.</p>
@@ -591,8 +591,8 @@ function PersonalTab() {
         </Panel>
       )}
 
-      {fetchError && <div role="alert" className="text-sm text-red-500 py-4">{fetchError}</div>}
-      {mutateError && <div role="alert" className="text-sm text-red-500 py-2">{mutateError}</div>}
+      {fetchError && <div role="alert" className="text-sm text-red-600 py-4">{fetchError}</div>}
+      {mutateError && <div role="alert" className="text-sm text-red-600 py-2">{mutateError}</div>}
       {loading && <div className="text-sm text-muted py-8 text-center">Loading contacts...</div>}
       {!loading && filtered.length === 0 && !creating && (
         <Panel className="p-10 text-center">

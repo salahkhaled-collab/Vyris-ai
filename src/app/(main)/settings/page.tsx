@@ -138,8 +138,8 @@ export default function SettingsPage() {
         <section className="bg-panel border border-line rounded-2xl p-6">
           <h2 className="font-display text-xl mb-1">Workspace</h2>
           <p className="text-sm text-muted mb-4">
-            Switching to Team creates a shared workspace you can invite
-            others into from the Contacts page.
+            Switching to Team creates a shared workspace. Invite people
+            to it from the Contacts page.
           </p>
           <div className="flex gap-3">
             {WORKSPACES.map((w) => (

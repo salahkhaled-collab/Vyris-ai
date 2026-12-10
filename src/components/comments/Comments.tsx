@@ -185,7 +185,7 @@ export function Comments({ targetKind, targetId }: { targetKind: "TASK" | "PROJE
         )}
       </div>
       {error && (
-        <div className="text-xs text-red-500" role="alert">
+        <div className="text-xs text-red-600" role="alert">
           {error}
         </div>
       )}
