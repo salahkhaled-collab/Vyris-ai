@@ -258,7 +258,7 @@ export default function AutomationPage() {
   return (
     <>
       <Topbar
-        eyebrow="Intelligence"
+        eyebrow="Operations"
         title="AI & Automation"
         statusText={`${activeCount} rules active`}
       />

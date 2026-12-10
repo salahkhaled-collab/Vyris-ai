@@ -68,7 +68,7 @@ export default function ContactsPage() {
 
   return (
     <>
-      <Topbar eyebrow="Intelligence" title="Contacts" />
+      <Topbar eyebrow="Operations" title="Contacts" />
 
       <main className="flex-1 overflow-y-auto scroll-thin px-6 lg:px-10 py-8 space-y-6">
         <div className="flex items-center gap-2 bg-panel-2 rounded-full p-1 w-fit">

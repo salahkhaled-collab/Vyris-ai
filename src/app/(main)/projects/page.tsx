@@ -394,7 +394,7 @@ export default function ProjectsPage() {
 
   return (
     <>
-      <Topbar eyebrow={student ? "Study" : "Operations"} title={student ? "Group projects" : "Projects"} statusText={`${activeCount} active`} />
+      <Topbar eyebrow={student ? "Study" : "Work"} title={student ? "Group projects" : "Projects"} statusText={`${activeCount} active`} />
 
       <main className="flex-1 overflow-y-auto scroll-thin px-4 lg:px-10 pt-3 pb-8 lg:py-8 space-y-4 lg:space-y-6">
         <div className="flex items-center justify-between">

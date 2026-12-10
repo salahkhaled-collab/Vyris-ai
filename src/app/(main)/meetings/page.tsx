@@ -81,7 +81,7 @@ export default function MeetingsPage() {
   return (
     <>
       <Topbar
-        eyebrow="Operations"
+        eyebrow="Work"
         title="Meetings"
         statusText={events ? `${meetingsOnly.length} this week` : undefined}
       />

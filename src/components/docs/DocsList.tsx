@@ -69,7 +69,7 @@ export function DocsList({ student, boardsOnly = false }: { student: boolean; bo
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={student ? "Search notes..." : "Search docs..."}
+            placeholder={student ? "Search notes..." : boardsOnly ? "Search whiteboards…" : "Search docs…"}
             dir="auto"
             className="w-full bg-panel border border-line rounded-lg pl-9 pr-3 py-2 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
           />

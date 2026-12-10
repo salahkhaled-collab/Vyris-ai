@@ -9,7 +9,7 @@ export default function BoardsPage() {
   const student = workspace?.mode === "STUDENT";
   return (
     <>
-      <Topbar eyebrow={student ? "Study" : "Intelligence"} title="Whiteboards" />
+      <Topbar eyebrow={student ? "Study" : "Operations"} title="Whiteboards" />
       <main className="flex-1 overflow-y-auto scroll-thin px-6 lg:px-10 py-8">
         <DocsList student={student} boardsOnly />
       </main>

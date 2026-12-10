@@ -110,7 +110,7 @@ export default function DecisionsPage() {
   if (loading) {
     return (
       <>
-        <Topbar eyebrow="Direction" title="Decision Support" statusText="Loading…" />
+        <Topbar eyebrow="Advisory" title="Decision Support" statusText="Loading…" />
         <main className="flex-1 flex items-center justify-center py-20">
           <Loader2 className="w-5 h-5 animate-spin text-muted" />
         </main>
@@ -121,7 +121,7 @@ export default function DecisionsPage() {
   if (error) {
     return (
       <>
-        <Topbar eyebrow="Direction" title="Decision Support" statusText="Error" />
+        <Topbar eyebrow="Advisory" title="Decision Support" statusText="Error" />
         <main className="flex-1 px-6 lg:px-10 py-8">
           <Panel className="p-6 text-sm text-muted">{error}</Panel>
         </main>
@@ -131,7 +131,7 @@ export default function DecisionsPage() {
 
   return (
     <>
-      <Topbar eyebrow="Direction" title="Decision Support" statusText={`${open.length} open decision${open.length === 1 ? "" : "s"}`} />
+      <Topbar eyebrow="Advisory" title="Decision Support" statusText={`${open.length} open decision${open.length === 1 ? "" : "s"}`} />
 
       <div className="px-6 lg:px-10 pt-6">
         <NewDecisionForm onCreated={loadDecisions} />

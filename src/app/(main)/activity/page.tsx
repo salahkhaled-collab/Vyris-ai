@@ -22,7 +22,7 @@ export default function ActivityPage() {
 
   return (
     <>
-      <Topbar eyebrow="Workspace" title="Activity" />
+      <Topbar eyebrow="Work" title="Activity" />
       <main className="flex-1 overflow-y-auto scroll-thin px-4 lg:px-10 pt-3 pb-8 lg:py-8 space-y-4 lg:space-y-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="hidden lg:block font-display text-xl">Recent activity</h2>
