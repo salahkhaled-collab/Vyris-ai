@@ -270,7 +270,7 @@ export default function CommsPage() {
           )}
 
           {status === "authenticated" && loading && (
-            <Panel className="p-6 text-sm text-muted">Loading...</Panel>
+            <Panel className="p-6 text-sm text-muted">Loading…</Panel>
           )}
 
           {status === "authenticated" && error && (

@@ -20,7 +20,7 @@ import { SAVE_DELAY_MS, createAutosave, docTitle, saveLabel, timeAgo, type DocKi
 const BoardEditor = dynamic(() => import("@/components/docs/BoardEditor"), { ssr: false });
 const RichTextEditor = dynamic(() => import("@/components/docs/RichTextEditor"), {
   ssr: false,
-  loading: () => <div className="min-h-[50vh] text-sm text-muted">Loading editor...</div>,
+  loading: () => <div className="min-h-[50vh] text-sm text-muted">Loading editor…</div>,
 });
 
 interface FullDoc {
@@ -380,7 +380,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
 
   return (
     <>
-      <Topbar eyebrow={doc?.kind === "NOTE" ? "Note" : doc?.kind === "BOARD" ? "Board" : "Doc"} title={doc ? docTitle({ title, kind: doc.kind }) : "Loading..."} />
+      <Topbar eyebrow={doc?.kind === "NOTE" ? "Note" : doc?.kind === "BOARD" ? "Board" : "Doc"} title={doc ? docTitle({ title, kind: doc.kind }) : "Loading…"} />
       <main className={cn("flex-1 min-h-0 overflow-y-auto scroll-thin lg:overflow-hidden lg:flex", isBoard && "lg:!pb-2")}>
         <div className={cn("flex-1 min-w-0 scroll-thin", isBoard ? "px-3 lg:px-5 py-3 lg:flex lg:flex-col lg:overflow-hidden" : "px-4 lg:px-10 py-6 lg:overflow-y-auto")}>
           <div className={isBoard ? "space-y-3 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col" : "max-w-3xl mx-auto space-y-4"}>
@@ -495,7 +495,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
               </div>
             )}
 
-            {!doc && <div className="text-sm text-muted py-8 text-center">Loading...</div>}
+            {!doc && <div className="text-sm text-muted py-8 text-center">Loading…</div>}
 
             {doc && (
               <Panel className={isBoard ? "p-2 lg:p-3 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col" : "px-5 lg:px-8 py-6"}>
@@ -528,7 +528,7 @@ export default function DocPage({ params }: { params: { id: string } }) {
                   </div>
                 )}
                 {mode === "pending" ? (
-                  <div className="min-h-[50vh] text-sm text-muted">Loading editor...</div>
+                  <div className="min-h-[50vh] text-sm text-muted">Loading editor…</div>
                 ) : (
                   doc.kind === "BOARD" ? (
                     <div className="h-[70vh] lg:h-auto lg:flex-1 lg:min-h-[420px]">
@@ -723,7 +723,7 @@ function VersionHistory({
               </p>
               <div className="flex gap-2">
                 <button onClick={() => void restore()} disabled={restoring} className={cn(BTN, "bg-brass text-white disabled:opacity-60")}>
-                  {restoring ? "Restoring..." : "Restore"}
+                  {restoring ? "Restoring…" : "Restore"}
                 </button>
                 <button onClick={() => setConfirm(false)} className={cn(BTN, "bg-panel-2")}>
                   Cancel
@@ -738,7 +738,7 @@ function VersionHistory({
         </div>
       ) : (
         <>
-          {!versions && !error && <div className="text-xs text-muted">Loading...</div>}
+          {!versions && !error && <div className="text-xs text-muted">Loading…</div>}
           {versions && versions.length === 0 && <p className="text-xs text-muted">No earlier versions yet. A version is kept every few minutes while people edit.</p>}
           {versions && versions.length > 0 && (
             <ul className="space-y-1">

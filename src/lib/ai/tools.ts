@@ -461,7 +461,7 @@ export const VYRIS_TOOLS = [
   {
     name: "get_activity",
     description:
-      "Recent changes across the workspace or one project (created, completed, assigned, commented, edited...). Use for 'what happened this week', project summaries and stand-ups.",
+      "Recent changes across the workspace or one project (created, completed, assigned, commented, edited…). Use for 'what happened this week', project summaries and stand-ups.",
     input_schema: {
       type: "object",
       properties: {

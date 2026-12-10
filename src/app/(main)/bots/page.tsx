@@ -296,7 +296,7 @@ export default function BotsPage() {
             </Panel>
           )}
 
-          {!bots && !error && <p className="text-sm text-muted">Loading...</p>}
+          {!bots && !error && <p className="text-sm text-muted">Loading…</p>}
           {bots && bots.length === 0 && !draft && <p className="text-sm text-muted">No bots yet. Add a ready-made one above or make your own.</p>}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {(bots ?? []).map((b) => (
@@ -338,7 +338,7 @@ export default function BotsPage() {
                         className={cn(BTN, "flex items-center gap-1.5 bg-panel-2 disabled:opacity-50")}
                       >
                         <Play className="w-3.5 h-3.5" strokeWidth={1.9} />
-                        {running === b.id ? "Running..." : <>Run<span className="hidden sm:inline"> now</span></>}
+                        {running === b.id ? "Running…" : <>Run<span className="hidden sm:inline"> now</span></>}
                       </button>
                       {scheduleOf(b) && (
                         <button
@@ -416,7 +416,7 @@ export default function BotsPage() {
 }
 
 function runLabel(run: { status: string; createdAt: string }): string {
-  if (run.status === "RUNNING") return Date.now() - new Date(run.createdAt).getTime() > 10 * 60_000 ? "Didn't finish" : "Running...";
+  if (run.status === "RUNNING") return Date.now() - new Date(run.createdAt).getTime() > 10 * 60_000 ? "Didn't finish" : "Running…";
   return run.status === "FAILED" ? "Failed" : "Skipped";
 }
 

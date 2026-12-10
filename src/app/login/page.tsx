@@ -119,7 +119,7 @@ function LoginContent() {
             disabled={loading}
             className="w-full py-3 rounded-lg text-sm font-medium bg-brass text-white hover:opacity-90 transition-opacity flex items-center justify-center"
           >
-            {loading ? "Signing in..." : "Sign In"}
+            {loading ? "Signing in…" : "Sign In"}
           </button>
         </form>
 

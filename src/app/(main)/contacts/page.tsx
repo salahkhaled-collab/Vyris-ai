@@ -270,7 +270,7 @@ function TeamTab() {
   }
 
   if (loading) {
-    return <div className="text-sm text-muted py-8 text-center">Loading team...</div>;
+    return <div className="text-sm text-muted py-8 text-center">Loading team…</div>;
   }
 
   if (workspaceType !== "TEAM" || !hasTeam) {
@@ -286,7 +286,7 @@ function TeamTab() {
           disabled={switching}
           className="px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-60"
         >
-          {switching ? "Setting up..." : "Enable Team workspace"}
+          {switching ? "Setting up…" : "Enable Team workspace"}
         </button>
       </Panel>
     );
@@ -336,7 +336,7 @@ function TeamTab() {
               className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
-              {inviting ? "Sending..." : "Send invite"}
+              {inviting ? "Sending…" : "Send invite"}
             </button>
             <button
               onClick={() => void sendInvite(false)}
@@ -579,7 +579,7 @@ function PersonalTab() {
               {TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
-          <textarea dir="auto" value={form.notes} onChange={(e) => setForm({...form, notes: e.target.value})} placeholder="Notes..." rows={2} className="w-full mt-3 bg-panel-2 border border-line rounded-lg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass resize-none"/>
+          <textarea dir="auto" value={form.notes} onChange={(e) => setForm({...form, notes: e.target.value})} placeholder="Notes…" rows={2} className="w-full mt-3 bg-panel-2 border border-line rounded-lg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass resize-none"/>
           <div className="flex items-center justify-between mt-3">
             {workspaceType === "TEAM" ? (
               <label className="flex items-center gap-2 text-xs text-muted cursor-pointer">
@@ -593,7 +593,7 @@ function PersonalTab() {
 
       {fetchError && <div role="alert" className="text-sm text-red-600 py-4">{fetchError}</div>}
       {mutateError && <div role="alert" className="text-sm text-red-600 py-2">{mutateError}</div>}
-      {loading && <div className="text-sm text-muted py-8 text-center">Loading contacts...</div>}
+      {loading && <div className="text-sm text-muted py-8 text-center">Loading contacts…</div>}
       {!loading && filtered.length === 0 && !creating && (
         <Panel className="p-10 text-center">
           <div className="text-sm font-medium mb-1">No contacts yet</div>

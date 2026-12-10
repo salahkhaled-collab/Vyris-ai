@@ -4,7 +4,7 @@ import {
   AlertTriangle,
   Home,
   Settings,
-  Bell,
+  Mail,
   FolderKanban,
   Calendar,
   Video,
@@ -50,7 +50,7 @@ export const navigation: NavGroup[] = [
   {
     label: "Work",
     items: [
-      { label: "Inbox", href: "/inbox", icon: Bell },
+      { label: "Inbox", href: "/inbox", icon: Mail },
       { label: "Projects", href: "/projects", icon: FolderKanban },
       { label: "Tasks", href: "/tasks", icon: ListChecks },
       { label: "Activity", href: "/activity", icon: Activity },

@@ -198,7 +198,7 @@ export function CommitmentsCard() {
               disabled={busy === "new" || !form.text.trim()}
               className="text-xs font-medium px-3 py-1.5 rounded-lg bg-brass text-white disabled:opacity-50"
             >
-              {busy === "new" ? "Saving..." : "Track it"}
+              {busy === "new" ? "Saving…" : "Track it"}
             </button>
           </div>
         </form>

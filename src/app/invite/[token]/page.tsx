@@ -48,7 +48,7 @@ export default function InvitePage() {
       <div className="max-w-sm w-full text-center">
         <VyrisMark size="lg" className="mx-auto mb-6" />
 
-        {status === "loading" && <p className="text-sm text-muted">Loading...</p>}
+        {status === "loading" && <p className="text-sm text-muted">Loading…</p>}
 
         {status === "unauthenticated" && (
           <>
@@ -66,13 +66,13 @@ export default function InvitePage() {
         )}
 
         {status === "authenticated" && state === "accepting" && (
-          <p className="text-sm text-muted">Joining the team...</p>
+          <p className="text-sm text-muted">Joining the team…</p>
         )}
 
         {status === "authenticated" && state === "success" && (
           <>
             <h1 className="font-display text-2xl mb-2">Welcome to {teamName}</h1>
-            <p className="text-sm text-muted">Taking you to your Command Center...</p>
+            <p className="text-sm text-muted">Taking you to your Command Center…</p>
           </>
         )}
 

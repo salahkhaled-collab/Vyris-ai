@@ -242,7 +242,7 @@ export default function TasksPage() {
             <ErrorState message="Couldn't load tasks." onRetry={() => void load()} className="text-sm" />
           </Panel>
         )}
-        {loading && <div className="text-sm text-muted py-8 text-center">Loading tasks...</div>}
+        {loading && <div className="text-sm text-muted py-8 text-center">Loading tasks…</div>}
         {!loading && !loadFailed && shown.length === 0 && (
           <Panel className="p-10 text-center">
             <div className="text-sm font-medium mb-1">No tasks here</div>

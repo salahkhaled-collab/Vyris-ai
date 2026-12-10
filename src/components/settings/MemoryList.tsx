@@ -77,7 +77,7 @@ export function MemoryList() {
       {error && <div className="text-sm text-red-500 mb-3">{error}</div>}
 
       {notes === null ? (
-        <p className="text-sm text-muted">Loading...</p>
+        <p className="text-sm text-muted">Loading…</p>
       ) : notes.length === 0 ? (
         <p className="text-sm text-muted">
           Nothing saved yet. Tell Vyris &ldquo;remember that&hellip;&rdquo; in a chat and it will show up here.

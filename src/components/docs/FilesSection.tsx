@@ -103,14 +103,14 @@ export function FilesSection() {
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-60"
             >
               <Upload className="w-4 h-4" strokeWidth={2} />
-              {uploading ? "Uploading..." : "Choose file"}
+              {uploading ? "Uploading…" : "Choose file"}
             </button>
           </div>
         </div>
         {error && <div role="alert" className="text-xs text-red-600 mt-3">{error}</div>}
       </Panel>
 
-      {loading && <div className="text-sm text-muted py-8 text-center">Loading documents...</div>}
+      {loading && <div className="text-sm text-muted py-8 text-center">Loading documents…</div>}
 
       {!loading && docs.length === 0 && (
         <Panel className="p-10 text-center">

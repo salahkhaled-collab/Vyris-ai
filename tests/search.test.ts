@@ -31,6 +31,7 @@ model("project", [{ id: "p1", title: "Acme launch" }]);
 model("task", [{ id: "t1", title: "Acme deck", project: { title: "Acme launch" } }]);
 model("doc", [{ id: "d1", title: "Acme notes", kind: "DOC" }, { id: "b1", title: "Acme map", kind: "BOARD" }]);
 model("contact", [{ id: "c1", name: "Acme CEO", company: "Acme" }]);
+model("decision", [{ id: "x1", title: "Acme pricing", status: "OPEN" }]);
 model("assignment", [{ id: "a1", title: "Acme essay", course: { name: "Biz" } }]);
 
 const { GET } = require("@/app/api/search/route");
@@ -51,11 +52,12 @@ const call = (q: string) => GET({ nextUrl: new URL(`http://x/api/search?q=${enco
   assert.deepEqual(
     hits.map((h: SearchHit) => [h.group, h.href]),
     [
-      ["Projects", "/projects/p1/space"],
+      ["Projects", "/projects#project-p1"],
       ["Tasks", "/tasks?task=t1"],
       ["Docs", "/docs/d1"],
       ["Whiteboards", "/docs/b1"],
       ["Contacts", "/contacts"],
+      ["Decisions", "/decisions"],
       ["Assignments", "/study"],
     ]
   );
@@ -66,10 +68,11 @@ const call = (q: string) => GET({ nextUrl: new URL(`http://x/api/search?q=${enco
   assert.deepEqual(seen.task.where, { ...taskAccessWhere(scope), title: has });
   assert.deepEqual(seen.doc.where, { AND: [docAccessWhere(scope), { title: has }] });
   assert.deepEqual(seen.contact.where, { ...scopeFilter(scope), name: has });
+  assert.deepEqual(seen.decision.where, { ...scopeFilter(scope), title: has });
   assert.deepEqual(seen.assignment.where.userId, ownWhere(scope).userId);
   assert.deepEqual(seen.assignment.where.workspaceId, ownWhere(scope).workspaceId);
   assert.ok(seen.assignment.where.OR.some((o: any) => o.doneAt === null), "same 30-day window as the list");
-  for (const m of ["project", "task", "contact", "assignment"]) assert.equal(seen[m].take, SEARCH_TAKE);
+  for (const m of ["project", "task", "contact", "decision", "assignment"]) assert.equal(seen[m].take, SEARCH_TAKE);
 
   console.log("search: ok");
 })().catch((e) => {

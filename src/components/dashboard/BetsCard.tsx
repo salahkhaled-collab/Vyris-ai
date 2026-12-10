@@ -27,7 +27,7 @@ export function BetsCard() {
   const { data: items, failed, retry } = useLoad("/api/strategic-bets", (d) => (Array.isArray(d) ? (d as Bet[]) : []));
 
   if (failed) return <ErrorState message="Couldn't load strategic bets." onRetry={retry} />;
-  if (items === null) return <p className="text-xs text-muted">Loading...</p>;
+  if (items === null) return <p className="text-xs text-muted">Loading…</p>;
   if (items.length === 0)
     return (
       <p className="text-xs text-muted">

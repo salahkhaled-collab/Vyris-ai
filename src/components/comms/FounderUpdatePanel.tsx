@@ -101,7 +101,7 @@ export function FounderUpdatePanel() {
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-brass text-white disabled:opacity-50"
         >
           {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-          {busy ? "Drafting..." : result ? "Draft again" : "Draft this week's update"}
+          {busy ? "Drafting…" : result ? "Draft again" : "Draft this week's update"}
         </button>
         {error && (
           <p role="alert" className="text-xs text-red-600">

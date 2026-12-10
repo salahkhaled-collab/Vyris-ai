@@ -106,7 +106,7 @@ export default function MeetingsPage() {
         )}
 
         {status === "authenticated" && loading && (
-          <div className="text-sm text-muted py-8 text-center">Loading your meetings...</div>
+          <div className="text-sm text-muted py-8 text-center">Loading your meetings…</div>
         )}
 
         {status === "authenticated" && error && (

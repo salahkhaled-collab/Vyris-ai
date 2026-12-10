@@ -91,7 +91,7 @@ export default function SignUpPage() {
 
         {success && (
           <div className="text-xs text-signal bg-signal/[0.1] border border-signal/20 rounded-lg p-3 text-center mb-4">
-            Account created! Signing you in...
+            Account created! Signing you in…
           </div>
         )}
 
@@ -164,7 +164,7 @@ export default function SignUpPage() {
             disabled={loading || success}
             className="w-full py-3 rounded-lg text-sm font-medium bg-brass text-white hover:opacity-90 transition-opacity flex items-center justify-center"
           >
-            {loading ? "Creating account..." : "Sign Up"}
+            {loading ? "Creating account…" : "Sign Up"}
           </button>
         </form>
 

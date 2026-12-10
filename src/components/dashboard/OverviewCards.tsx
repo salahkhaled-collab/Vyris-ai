@@ -10,7 +10,7 @@ import { myOpenTasks, dueLabel, type MyTask } from "@/lib/overview";
 export function MyTasksBody({ limit = 6 }: { limit?: number }) {
   const { data: tasks, failed, retry } = useLoad("/api/tasks?mine=1", (d) => myOpenTasks((d.tasks ?? []) as MyTask[], limit));
   if (failed) return <ErrorState message="Couldn't load your tasks." onRetry={retry} />;
-  if (tasks === null) return <p className="text-xs text-muted">Loading...</p>;
+  if (tasks === null) return <p className="text-xs text-muted">Loading…</p>;
   if (tasks.length === 0)
     return (
       <p className="text-xs text-muted">
@@ -43,7 +43,7 @@ export function MyTasksBody({ limit = 6 }: { limit?: number }) {
 export function TeamActivityBody({ limit = 6 }: { limit?: number }) {
   const { data: events, failed, retry } = useLoad(`/api/feed?limit=${limit}`, (d) => (d.events ?? []) as FeedEvent[]);
   if (failed) return <ErrorState message="Couldn't load activity." onRetry={retry} />;
-  if (events === null) return <p className="text-xs text-muted">Loading...</p>;
+  if (events === null) return <p className="text-xs text-muted">Loading…</p>;
   if (events.length === 0) return <p className="text-xs text-muted">No activity yet.</p>;
   const now = new Date();
   return (

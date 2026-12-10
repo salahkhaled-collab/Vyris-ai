@@ -82,7 +82,7 @@ export function DeadlinesCard({ className, assignments }: { className?: string; 
       {failed ? (
         <p className="text-xs text-muted">Couldn&apos;t load deadlines. Refresh to try again.</p>
       ) : !g ? (
-        <p className="text-xs text-muted">Loading...</p>
+        <p className="text-xs text-muted">Loading…</p>
       ) : next.length === 0 ? (
         <p className="text-xs text-muted">
           Nothing due.{" "}

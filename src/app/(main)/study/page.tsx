@@ -266,7 +266,7 @@ export default function StudyPage() {
           </div>
         )}
 
-        {loading && <div className="text-sm text-muted py-8 text-center">Loading...</div>}
+        {loading && <div className="text-sm text-muted py-8 text-center">Loading…</div>}
 
         <MoodlePanel onSynced={load} />
 
@@ -371,7 +371,7 @@ export default function StudyPage() {
                   onChange={(e) => setCourseName(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && void addCourse()}
                   maxLength={COURSE_NAME_MAX}
-                  placeholder="Course name..."
+                  placeholder="Course name…"
                   aria-label="New course name"
                   className={cn(input, "flex-1 min-w-0")}
                 />

@@ -210,7 +210,7 @@ export default function SettingsPage() {
                   disabled={!emailMatches || deleting}
                   className="px-4 py-2 rounded-lg text-sm font-medium bg-red-500 text-white disabled:opacity-40"
                 >
-                  {deleting ? "Deleting..." : "Permanently delete my account"}
+                  {deleting ? "Deleting…" : "Permanently delete my account"}
                 </button>
                 <button
                   onClick={() => { setDeleteConfirming(false); setDeleteEmailInput(""); setDeleteError(null); }}

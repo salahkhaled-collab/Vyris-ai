@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   const has = { contains: q, mode: "insensitive" as const };
   const since = new Date(Date.now() - 30 * 86_400_000);
 
-  const [projects, tasks, docs, contacts, assignments] = await Promise.all([
+  const [projects, tasks, docs, contacts, decisions, assignments] = await Promise.all([
     prisma.project.findMany({
       where: { ...scopeFilter(scope), title: has },
       select: { id: true, title: true },
@@ -45,6 +45,12 @@ export async function GET(req: NextRequest) {
       orderBy: { name: "asc" },
       take: SEARCH_TAKE,
     }),
+    prisma.decision.findMany({
+      where: { ...scopeFilter(scope), title: has },
+      select: { id: true, title: true, status: true },
+      orderBy: { createdAt: "desc" },
+      take: SEARCH_TAKE,
+    }),
     prisma.assignment.findMany({
       where: { ...ownWhere(scope), title: has, OR: [{ doneAt: null }, { doneAt: { gte: since } }] },
       select: { id: true, title: true, course: { select: { name: true } } },
@@ -54,10 +60,11 @@ export async function GET(req: NextRequest) {
   ]);
 
   const hits: SearchHit[] = [
-    ...projects.map((p) => ({ id: p.id, title: p.title, href: `/projects/${p.id}/space`, group: "Projects" as const })),
+    ...projects.map((p) => ({ id: p.id, title: p.title, href: `/projects#project-${encodeURIComponent(p.id)}`, group: "Projects" as const })),
     ...tasks.map((t) => ({ id: t.id, title: t.title, href: `/tasks?task=${t.id}`, group: "Tasks" as const, sub: t.project?.title ?? null })),
     ...docs.map((d) => ({ id: d.id, title: d.title, href: `/docs/${d.id}`, group: d.kind === "BOARD" ? ("Whiteboards" as const) : ("Docs" as const) })),
     ...contacts.map((c) => ({ id: c.id, title: c.name, href: "/contacts", group: "Contacts" as const, sub: c.company })),
+    ...decisions.map((d) => ({ id: d.id, title: d.title, href: "/decisions", group: "Decisions" as const, sub: d.status === "OPEN" ? "Open" : null })),
     ...assignments.map((a) => ({ id: a.id, title: a.title, href: "/study", group: "Assignments" as const, sub: a.course?.name ?? null })),
   ];
   return NextResponse.json({ hits });

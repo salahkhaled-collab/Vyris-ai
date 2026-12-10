@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth-options";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const signedIn = Boolean((await getServerSession(authOptions))?.user?.id);
   return (
     <div className="min-h-screen bg-ink text-ink-text flex items-center justify-center px-6">
       <div className="max-w-md text-center">
@@ -17,18 +20,20 @@ export default function NotFound() {
         </p>
         <div className="flex items-center justify-center gap-3">
           <Link
-            href="/"
+            href={signedIn ? "/dashboard" : "/"}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium bg-brass text-white hover:opacity-90 transition-opacity"
           >
             <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} />
             Back to home
           </Link>
+          {!signedIn && (
           <Link
             href="/login"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium bg-panel-2 text-ink-text hover:text-brass transition-colors"
           >
             Log in
           </Link>
+          )}
         </div>
       </div>
     </div>
