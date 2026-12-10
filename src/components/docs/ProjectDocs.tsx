@@ -40,7 +40,7 @@ export function ProjectDocs({ projectId }: { projectId: string }) {
         <h4 className="text-[11px] uppercase tracking-[0.14em] text-muted">Docs</h4>
         <button onClick={() => void create()} disabled={creating} className="flex items-center gap-1 text-[11px] text-brass font-medium hover:underline disabled:opacity-60">
           <Plus className="w-3 h-3" strokeWidth={2} />
-          {creating ? "Creating..." : "New doc"}
+          {creating ? "Creating…" : "New doc"}
         </button>
       </div>
       {error && (
@@ -48,7 +48,7 @@ export function ProjectDocs({ projectId }: { projectId: string }) {
           {error}
         </div>
       )}
-      {docs === null && <p className="text-xs text-muted">Loading...</p>}
+      {docs === null && <p className="text-xs text-muted">Loading…</p>}
       {docs?.length === 0 && <p className="text-xs text-muted">No docs in this project yet.</p>}
       {docs && docs.length > 0 && (
         <ul className="space-y-1">

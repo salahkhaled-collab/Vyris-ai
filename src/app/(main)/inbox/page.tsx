@@ -262,7 +262,7 @@ export default function InboxPage() {
           } catch (err) {
             if (!(err instanceof ApiError) || err.status !== 429 || attempt === 2) throw err;
             const wait = err.retryAfter ?? 20;
-            updateQueue(email.id, { message: `Waiting ${wait}s for the AI usage limit...` });
+            updateQueue(email.id, { message: `Waiting ${wait}s for the AI usage limit…` });
             await sleep(wait * 1000);
             updateQueue(email.id, { message: null });
           }
@@ -491,7 +491,7 @@ export default function InboxPage() {
                   className="hidden lg:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-brass text-white disabled:opacity-50"
                 >
                   {drafting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />}
-                  {drafting ? "Drafting..." : `Draft ${candidates.length} repl${candidates.length === 1 ? "y" : "ies"}`}
+                  {drafting ? "Drafting…" : `Draft ${candidates.length} repl${candidates.length === 1 ? "y" : "ies"}`}
                 </button>
               )}
               {emails && emails.length > 0 && (
@@ -501,7 +501,7 @@ export default function InboxPage() {
                   className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-panel-2 border border-line disabled:opacity-50"
                 >
                   {triaging ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />}
-                  {triaging ? "Sorting..." : triage ? "Re-prioritize" : "Prioritize"}
+                  {triaging ? "Sorting…" : triage ? "Re-prioritize" : "Prioritize"}
                 </button>
               )}
               <button
@@ -583,7 +583,7 @@ export default function InboxPage() {
                         <textarea dir="auto"
                           value={q.draft}
                           onChange={(e) => updateQueue(q.email.id, { draft: e.target.value })}
-                          placeholder="Write a reply..."
+                          placeholder="Write a reply…"
                           rows={5}
                           className="w-full bg-panel-2 border border-line rounded-lg px-3 py-2 text-sm resize-y focus:outline-none focus:ring-1 focus:ring-brass"
                         />
@@ -600,7 +600,7 @@ export default function InboxPage() {
                             disabled={!q.draft.trim() || q.state === "sending"}
                             className="px-3 py-1.5 rounded-lg text-xs font-medium bg-brass text-white disabled:opacity-50"
                           >
-                            {q.state === "sending" ? "Sending..." : "Send"}
+                            {q.state === "sending" ? "Sending…" : "Send"}
                           </button>
                         </div>
                       </>
@@ -639,7 +639,7 @@ export default function InboxPage() {
           )}
 
           {status === "authenticated" && emailLoading && (
-            <Panel className="p-6 text-sm text-muted">Loading your inbox...</Panel>
+            <Panel className="p-6 text-sm text-muted">Loading your inbox…</Panel>
           )}
 
           {status === "authenticated" && emailError && (
@@ -793,7 +793,7 @@ export default function InboxPage() {
                   disabled={sending || composeSuccess}
                   className="w-full mt-2 px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-50"
                 >
-                  {sending ? "Sending..." : "Send"}
+                  {sending ? "Sending…" : "Send"}
                 </button>
               </div>
             </Panel>
@@ -827,7 +827,7 @@ export default function InboxPage() {
                     className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-brass text-white disabled:opacity-50"
                   >
                     {summarizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />}
-                    {summarizing ? "Reading the thread..." : "Summarize & draft reply"}
+                    {summarizing ? "Reading the thread…" : "Summarize & draft reply"}
                   </button>
                 )}
                 {summaryError && <div className="text-xs text-red-500 mt-2">{summaryError}</div>}
@@ -862,7 +862,7 @@ export default function InboxPage() {
                             disabled={!draft.trim() || replySending || replyStatus === "Reply sent."}
                             className="px-4 py-2 rounded-lg text-xs font-medium bg-brass text-white disabled:opacity-50"
                           >
-                            {replySending ? "Sending..." : "Send reply"}
+                            {replySending ? "Sending…" : "Send reply"}
                           </button>}
                         </div>
                       </div>
@@ -874,7 +874,7 @@ export default function InboxPage() {
                 )}
               </div>
 
-              {openEmailLoading && <div className="text-sm text-muted">Loading...</div>}
+              {openEmailLoading && <div className="text-sm text-muted">Loading…</div>}
               {openEmailError && <div className="text-sm text-red-600">{openEmailError}</div>}
               {openEmailBody !== null && (
                 openEmailBody.html ? (

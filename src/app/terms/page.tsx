@@ -21,7 +21,7 @@ export default function TermsPage() {
         </Link>
         <a
           href={`${SITE_URL}/login`}
-          className="text-xs font-mono text-muted hover:text-brass transition-colors"
+          className="text-[13px] text-muted hover:text-brass transition-colors"
         >
           &larr; Return to Login
         </a>
@@ -41,7 +41,7 @@ export default function TermsPage() {
           </svg>
 
           <h1 className="font-display text-4xl mb-2 text-ink-text">Terms of Service</h1>
-          <p className="text-muted text-xs font-mono mb-10">
+          <p className="text-muted text-[13px] mb-10">
             Last updated: July 15, 2026
           </p>
 

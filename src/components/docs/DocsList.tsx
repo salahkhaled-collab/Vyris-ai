@@ -69,7 +69,7 @@ export function DocsList({ student, boardsOnly = false }: { student: boolean; bo
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={student ? "Search notes..." : boardsOnly ? "Search whiteboards…" : "Search docs…"}
+            placeholder={student ? "Search notes…" : boardsOnly ? "Search whiteboards…" : "Search docs…"}
             dir="auto"
             className="w-full bg-panel border border-line rounded-lg pl-9 pr-3 py-2 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
           />
@@ -95,7 +95,7 @@ export function DocsList({ student, boardsOnly = false }: { student: boolean; bo
           className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-60"
         >
           <FilePlus2 className="w-4 h-4" strokeWidth={2} />
-          {creating === "DOC" ? "Creating..." : "New doc"}
+          {creating === "DOC" ? "Creating…" : "New doc"}
         </button>
         <button
           onClick={() => void create("NOTE")}
@@ -103,7 +103,7 @@ export function DocsList({ student, boardsOnly = false }: { student: boolean; bo
           className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-panel-2 disabled:opacity-60"
         >
           <NotebookPen className="w-4 h-4" strokeWidth={2} />
-          {creating === "NOTE" ? "Creating..." : "New note"}
+          {creating === "NOTE" ? "Creating…" : "New note"}
         </button>
         </>
         )}
@@ -113,7 +113,7 @@ export function DocsList({ student, boardsOnly = false }: { student: boolean; bo
           className={cn("flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-60", boardsOnly ? "bg-brass text-white" : "bg-panel-2")}
         >
           <PenTool className="w-4 h-4" strokeWidth={2} />
-          {creating === "BOARD" ? "Creating..." : "New board"}
+          {creating === "BOARD" ? "Creating…" : "New board"}
         </button>
       </div>
 
@@ -123,7 +123,7 @@ export function DocsList({ student, boardsOnly = false }: { student: boolean; bo
         </div>
       )}
 
-      {!docs && !error && <div className="text-sm text-muted py-8 text-center">Loading...</div>}
+      {!docs && !error && <div className="text-sm text-muted py-8 text-center">Loading…</div>}
 
       {docs && docs.length === 0 && (
         <Panel className="p-10 text-center">

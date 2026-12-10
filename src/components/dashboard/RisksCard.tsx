@@ -25,7 +25,7 @@ export function RisksCard() {
   );
 
   if (failed) return <ErrorState message="Couldn't load risks." onRetry={retry} />;
-  if (items === null) return <p className="text-xs text-muted">Loading...</p>;
+  if (items === null) return <p className="text-xs text-muted">Loading…</p>;
   if (items.length === 0) return <p className="text-xs text-muted">No open risks.</p>;
 
   const counts = ORDER.map((s) => ({ s, n: items.filter((r) => r.severity === s).length }));

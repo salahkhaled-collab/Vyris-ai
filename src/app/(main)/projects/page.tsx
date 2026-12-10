@@ -421,7 +421,7 @@ export default function ProjectsPage() {
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && createProject()}
-              placeholder="Project title..."
+              placeholder="Project title…"
               className="w-full bg-panel-2 border border-line rounded-lg px-4 py-2.5 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass mb-3"
             />
             <textarea dir="auto"
@@ -468,7 +468,7 @@ export default function ProjectsPage() {
           </Panel>
         )}
 
-        {loading && <div className="text-sm text-muted py-8 text-center">Loading projects...</div>}
+        {loading && <div className="text-sm text-muted py-8 text-center">Loading projects…</div>}
 
         {!loading && loadFailed && (
           <Panel className="p-10 text-center">
@@ -671,7 +671,7 @@ export default function ProjectsPage() {
                           ))}
                           <Link
                             href={`/projects/${project.id}/space`}
-                            className="flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full text-brass hover:underline whitespace-nowrap"
+                            className="hidden md:flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full text-brass hover:underline whitespace-nowrap"
                           >
                             <Box className="w-3.5 h-3.5" strokeWidth={1.75} />
                             3D
@@ -710,7 +710,7 @@ export default function ProjectsPage() {
                           }}
                           maxLength={200}
                           aria-label="Project name"
-                          placeholder="Project name..."
+                          placeholder="Project name…"
                           className="flex-1 min-w-0 bg-panel-2 border border-line rounded-lg px-3 py-1.5 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
                         />
                         <button
@@ -857,7 +857,7 @@ export default function ProjectsPage() {
                           setNewTaskInputs((prev) => ({ ...prev, [project.id]: e.target.value }))
                         }
                         onKeyDown={(e) => e.key === "Enter" && addTask(project.id)}
-                        placeholder="Add a task..."
+                        placeholder="Add a task…"
                         className="flex-1 min-w-0 bg-panel-2 border border-line rounded-lg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
                       />
                       <input

@@ -25,7 +25,7 @@ export function DictationButton({
         aria-pressed={isListening}
         title={
           isTranscribing
-            ? "Transcribing..."
+            ? "Transcribing…"
             : isListening
             ? "Listening — click to stop"
             : "Click to dictate"

@@ -37,7 +37,9 @@ export function Topbar({ eyebrow, title, titleIcon: TitleIcon, statusText }: Top
         </button>
         {statusText && (
           <div className="hidden md:flex items-center gap-2 px-3 py-2 rounded-full bg-panel-2 text-sm text-muted">
-            <span className="w-1.5 h-1.5 rounded-full bg-signal shadow-[0_0_0_4px_rgba(127,224,200,0.12)]" />
+            {!/^0\b|Not connected/.test(statusText) && (
+              <span className="w-1.5 h-1.5 rounded-full bg-signal shadow-[0_0_0_4px_rgba(127,224,200,0.12)]" />
+            )}
             {statusText}
           </div>
         )}

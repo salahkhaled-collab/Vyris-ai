@@ -90,7 +90,7 @@ export function StudentHome() {
                   </Link>
                 </div>
                 {courses === null ? (
-                  <p className="px-5 py-3 text-xs text-muted">{failed ? "Couldn't load courses." : "Loading..."}</p>
+                  <p className="px-5 py-3 text-xs text-muted">{failed ? "Couldn't load courses." : "Loading…"}</p>
                 ) : courses.length === 0 ? (
                   <p className="px-5 py-3 text-xs text-muted">
                     No courses yet.{" "}

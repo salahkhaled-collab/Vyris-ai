@@ -149,7 +149,7 @@ export function MoodlePanel({ onSynced }: { onSynced: () => void }) {
               disabled={!url.trim() || busy}
               className="px-4 py-1.5 rounded-lg text-xs font-medium bg-brass text-white disabled:opacity-50 whitespace-nowrap"
             >
-              {busy ? "Connecting..." : "Connect"}
+              {busy ? "Connecting…" : "Connect"}
             </button>
           </div>
         </>

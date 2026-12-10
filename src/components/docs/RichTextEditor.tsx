@@ -53,7 +53,7 @@ export interface RichTextEditorProps {
   collab?: Collab | null;
 }
 
-export default function RichTextEditor({ content, editable = true, placeholder = "Start writing...", onChange, onBlur, onReady, collab }: RichTextEditorProps) {
+export default function RichTextEditor({ content, editable = true, placeholder = "Start writing…", onChange, onBlur, onReady, collab }: RichTextEditorProps) {
   const editor = useEditor({
     immediatelyRender: false,
     editable,
@@ -77,7 +77,7 @@ export default function RichTextEditor({ content, editable = true, placeholder =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
 
-  if (!editor) return <div className="min-h-[50vh] text-sm text-muted">Loading editor...</div>;
+  if (!editor) return <div className="min-h-[50vh] text-sm text-muted">Loading editor…</div>;
   return (
     <div>
       {collab && <style>{CURSOR_CSS}</style>}

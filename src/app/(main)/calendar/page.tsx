@@ -236,7 +236,7 @@ export default function CalendarPage() {
               </div>
             </div>
 
-            {loading && <div className="text-sm text-muted py-8 text-center">Loading...</div>}
+            {loading && <div className="text-sm text-muted py-8 text-center">Loading…</div>}
             {error && (
               <Panel className="p-6 text-sm text-muted">
                 {error}{" "}
@@ -349,7 +349,7 @@ export default function CalendarPage() {
                               disabled={deletingId === e.id}
                               className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
                             >
-                              {deletingId === e.id ? "Deleting..." : "Confirm"}
+                              {deletingId === e.id ? "Deleting…" : "Confirm"}
                             </button>
                             <button
                               onClick={() => setConfirmDeleteId(null)}
@@ -488,7 +488,7 @@ export default function CalendarPage() {
                   disabled={saving}
                   className="w-full mt-2 px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-50"
                 >
-                  {saving ? "Adding..." : formKind === "reminder" ? "Add reminder" : "Add meeting"}
+                  {saving ? "Adding…" : formKind === "reminder" ? "Add reminder" : "Add meeting"}
                 </button>
               </div>
             </Panel>

@@ -91,7 +91,7 @@ export function GmailLabelsButton({ triage }: { triage: Record<string, TriageRes
           <>
             <span className="inline-flex items-center gap-1 text-muted">
               {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5 text-signal" />}
-              {busy ? "Updating Gmail labels..." : "Gmail labels on"}
+              {busy ? "Updating Gmail labels…" : "Gmail labels on"}
             </span>
             <button onClick={turnOff} className="underline text-muted">
               Turn off

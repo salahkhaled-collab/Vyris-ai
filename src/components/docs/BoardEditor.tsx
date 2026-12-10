@@ -11,7 +11,7 @@ import { STICKY_COLORS, STICKY_SIZE, TEMPLATES, rightOfContent, sticky, taskTitl
 
 const Excalidraw = dynamic(async () => (await import("@excalidraw/excalidraw")).Excalidraw, {
   ssr: false,
-  loading: () => <div className="h-full grid place-items-center text-sm text-muted">Loading board...</div>,
+  loading: () => <div className="h-full grid place-items-center text-sm text-muted">Loading board…</div>,
 });
 
 type El = { id: string; type: string; text?: string; isDeleted?: boolean; boundElements?: { id: string; type: string }[] | null };

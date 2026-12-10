@@ -167,7 +167,7 @@ export function MeetingNotesPanel() {
           className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-40"
         >
           {extracting && <Loader2 className="w-4 h-4 animate-spin" />}
-          {extracting ? "Reading notes..." : "Extract action items"}
+          {extracting ? "Reading notes…" : "Extract action items"}
         </button>
       </div>
 
@@ -271,7 +271,7 @@ export function MeetingNotesPanel() {
                   aria-label="Project"
                   className="bg-panel-2 border border-line rounded-lg px-2 py-2 text-sm"
                 >
-                  <option value="">Choose a project...</option>
+                  <option value="">Choose a project…</option>
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.title}
@@ -284,7 +284,7 @@ export function MeetingNotesPanel() {
                 disabled={!projectId || chosen.length === 0 || creating}
                 className="px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-40"
               >
-                {creating ? "Creating..." : `Create ${chosen.length} task${chosen.length === 1 ? "" : "s"}`}
+                {creating ? "Creating…" : `Create ${chosen.length} task${chosen.length === 1 ? "" : "s"}`}
               </button>
             </div>
           )}

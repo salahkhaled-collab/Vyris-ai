@@ -90,7 +90,7 @@ export function ActivityFeed({ projectId, limit = 30, compact = false }: { proje
     }
   }
 
-  if (loading) return <div className={cn("text-muted", compact ? "text-xs" : "text-sm py-8 text-center")}>Loading activity...</div>;
+  if (loading) return <div className={cn("text-muted", compact ? "text-xs" : "text-sm py-8 text-center")}>Loading activity…</div>;
   if (error && events.length === 0)
     return (
       <div className="text-sm text-red-500" role="alert">
@@ -176,7 +176,7 @@ export function ActivityFeed({ projectId, limit = 30, compact = false }: { proje
             disabled={loadingMore}
             className="px-4 py-1.5 rounded-lg text-xs font-medium bg-panel-2 border border-line disabled:opacity-50"
           >
-            {loadingMore ? "Loading..." : "Load more"}
+            {loadingMore ? "Loading…" : "Load more"}
           </button>
         </div>
       )}

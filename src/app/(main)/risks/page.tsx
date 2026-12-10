@@ -183,7 +183,7 @@ export default function RisksPage() {
                   disabled={!form.title.trim() || !form.description.trim() || saving}
                   className="px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-50"
                 >
-                  {saving ? "Saving..." : "Save risk"}
+                  {saving ? "Saving…" : "Save risk"}
                 </button>
               </div>
             </div>
@@ -191,7 +191,7 @@ export default function RisksPage() {
         )}
 
         {error && <div role="alert" className="text-sm text-red-600">{error}</div>}
-        {loading && <div className="text-sm text-muted py-8 text-center">Loading risks...</div>}
+        {loading && <div className="text-sm text-muted py-8 text-center">Loading risks…</div>}
 
         {!loading && filtered.length === 0 && !creating && (
           <Panel className="p-10 text-center">

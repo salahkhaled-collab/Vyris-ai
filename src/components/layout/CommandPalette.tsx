@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Search, FolderKanban, ListChecks, FileText, PenTool, Users, GraduationCap, type LucideIcon } from "lucide-react";
+import { Search, FolderKanban, ListChecks, FileText, PenTool, Users, GitBranch, GraduationCap, type LucideIcon } from "lucide-react";
 import { navigationFor, settingsItem, NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/lib/user-context";
@@ -14,6 +14,7 @@ const GROUP_ICONS: Record<SearchGroup, LucideIcon> = {
   Docs: FileText,
   Whiteboards: PenTool,
   Contacts: Users,
+  Decisions: GitBranch,
   Assignments: GraduationCap,
 };
 
@@ -144,7 +145,7 @@ export function CommandPalette() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onInputKeyDown}
-            placeholder="Jump to a page or search..."
+            placeholder="Jump to a page or search…"
             className="flex-1 bg-transparent text-sm placeholder:text-muted focus:outline-none"
           />
           <kbd className="text-[10px] font-mono text-muted px-1.5 py-0.5 rounded border border-line">
@@ -193,7 +194,7 @@ export function CommandPalette() {
               </div>
             );
           })}
-          {loading && <div className="px-3 py-2 text-xs text-muted">Searching...</div>}
+          {loading && <div className="px-3 py-2 text-xs text-muted">Searching…</div>}
         </div>
       </div>
     </div>

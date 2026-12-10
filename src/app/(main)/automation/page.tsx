@@ -324,7 +324,7 @@ export default function AutomationPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
-              placeholder="Ask Vyris anything — delegate a task, request a summary..."
+              placeholder="Ask Vyris anything — delegate a task, request a summary…"
               disabled={pending}
               className="flex-1 bg-panel-2 border border-line rounded-lg px-4 py-2.5 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass disabled:opacity-60"
             />
@@ -350,7 +350,7 @@ export default function AutomationPage() {
 
           <div className="flex-1 overflow-y-auto scroll-thin divide-y divide-line">
             {rulesLoading && (
-              <div className="px-6 py-8 text-sm text-muted text-center">Loading rules...</div>
+              <div className="px-6 py-8 text-sm text-muted text-center">Loading rules…</div>
             )}
 
             {rulesError && (
@@ -442,7 +442,7 @@ export default function AutomationPage() {
                   disabled={!form.name.trim() || saving}
                   className="w-full px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-50"
                 >
-                  {saving ? "Saving..." : "Save rule"}
+                  {saving ? "Saving…" : "Save rule"}
                 </button>
               </div>
             )}
@@ -500,7 +500,7 @@ export default function AutomationPage() {
                           className="flex items-center gap-1 text-[11px] text-brass hover:underline disabled:opacity-50"
                         >
                           <Play className="w-3 h-3" strokeWidth={2} />
-                          {runningId === rule.id ? "Running..." : "Run now"}
+                          {runningId === rule.id ? "Running…" : "Run now"}
                         </button>
                       )}
                     </div>

@@ -2,7 +2,7 @@ export const SEARCH_MIN = 2;
 export const SEARCH_MAX = 100;
 export const SEARCH_TAKE = 5;
 
-export const SEARCH_GROUPS = ["Projects", "Tasks", "Docs", "Whiteboards", "Contacts", "Assignments"] as const;
+export const SEARCH_GROUPS = ["Projects", "Tasks", "Docs", "Whiteboards", "Contacts", "Decisions", "Assignments"] as const;
 export type SearchGroup = (typeof SEARCH_GROUPS)[number];
 
 export interface SearchHit {

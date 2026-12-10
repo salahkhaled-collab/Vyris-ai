@@ -66,7 +66,7 @@ export function ProjectsCard() {
   );
 
   if (failed) return <ErrorState message="Couldn't load projects." onRetry={retry} />;
-  if (items === null) return <p className="text-xs text-muted">Loading...</p>;
+  if (items === null) return <p className="text-xs text-muted">Loading…</p>;
 
   return (
     <div>

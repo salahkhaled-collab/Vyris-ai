@@ -62,7 +62,7 @@ export function Contributions({ projectId, student }: { projectId: string; stude
       </div>
 
       {failed && <p className="text-xs text-red-500">Couldn&apos;t load contributions. Refresh to try again.</p>}
-      {!failed && rows === null && <p className="text-xs text-muted">Loading...</p>}
+      {!failed && rows === null && <p className="text-xs text-muted">Loading…</p>}
       {rows && rows.length === 0 && <p className="text-xs text-muted">Nothing yet in this period.</p>}
       {rows && rows.length > 0 && (
         <div className="overflow-x-auto scroll-thin">

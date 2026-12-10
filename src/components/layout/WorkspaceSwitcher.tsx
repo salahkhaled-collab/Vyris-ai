@@ -127,7 +127,7 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
 
       {open && (
         <div className="mt-1 space-y-0.5">
-          {list === null && !error && <div className="px-3 py-2 text-xs text-muted">Loading...</div>}
+          {list === null && !error && <div className="px-3 py-2 text-xs text-muted">Loading…</div>}
           {list?.map((w) => {
             const active = w.id === workspace?.id;
             return (
@@ -173,7 +173,7 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
                   if (e.key === "Escape") setCreating(false);
                 }}
                 maxLength={80}
-                placeholder="Workspace name..."
+                placeholder="Workspace name…"
                 aria-label="Workspace name"
                 className="w-full bg-panel-2 border border-line rounded-lg px-3 py-1.5 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
               />

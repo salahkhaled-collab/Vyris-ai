@@ -34,7 +34,7 @@ import { MyTasksBody, TeamActivityBody } from "@/components/dashboard/OverviewCa
 
 const WIDGET_META: Record<string, { label: string; icon: typeof Target; href: string }> = {
   mytasks:    { label: "My tasks", icon: ListChecks, href: "/tasks" },
-  activity:   { label: "Team activity", icon: Activity, href: "/activity" },
+  activity:   { label: "Activity", icon: Activity, href: "/activity" },
   objectives: { label: "Objectives", icon: Target, href: "/strategy" },
   decisions:  { label: "Open Decisions", icon: GitBranch, href: "/decisions" },
   risks:      { label: "Risks", icon: AlertTriangle, href: "/risks" },
@@ -59,7 +59,7 @@ function ObjectivesWidget() {
     (d) => (Array.isArray(d) ? d.slice(0, 4) : []) as { id: string; title: string; keyResults: { current: number; target: number }[] }[]
   );
   if (failed) return <ErrorState message="Couldn't load objectives." onRetry={retry} />;
-  if (items === null) return <p className="text-xs text-muted">Loading...</p>;
+  if (items === null) return <p className="text-xs text-muted">Loading…</p>;
   if (items.length === 0) return <EmptyCta text="No objectives yet." href="/strategy" action="Set your first objective" />;
   return (
     <div className="space-y-3">
@@ -89,7 +89,7 @@ function DecisionsWidget() {
       }[]
   );
   if (failed) return <ErrorState message="Couldn't load decisions." onRetry={retry} />;
-  if (items === null) return <p className="text-xs text-muted">Loading...</p>;
+  if (items === null) return <p className="text-xs text-muted">Loading…</p>;
   if (items.length === 0) return <EmptyCta text="Nothing open right now." href="/decisions" action="Log a decision" />;
   return (
     <div className="space-y-2">
@@ -265,7 +265,7 @@ function WorkDashboard() {
         eyebrow={hello.date}
         title={hello.title}
         statusText={
-          status === "saving" ? "Saving layout..." : status === "error" ? "Couldn't save layout" : undefined
+          status === "saving" ? "Saving layout…" : status === "error" ? "Couldn't save layout" : undefined
         }
       />
 

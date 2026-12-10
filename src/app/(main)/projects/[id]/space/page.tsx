@@ -13,7 +13,7 @@ import { minimapProjector, neighbours } from "@/lib/spaces/links";
 
 const SpaceCanvas = dynamic(() => import("@/components/spaces/SpaceCanvas"), {
   ssr: false,
-  loading: () => <div className="h-full grid place-items-center text-sm text-muted">Loading 3D space...</div>,
+  loading: () => <div className="h-full grid place-items-center text-sm text-muted">Loading 3D space…</div>,
 });
 
 interface SpaceTask {
@@ -275,7 +275,7 @@ export default function ProjectSpacePage({ params }: { params: { id: string } })
               {error}
             </div>
           )}
-          {!data && !error && <div className="h-full grid place-items-center text-sm text-muted">Loading...</div>}
+          {!data && !error && <div className="h-full grid place-items-center text-sm text-muted">Loading…</div>}
           {empty && (
             <div className="h-full grid place-items-center px-4">
               <Panel className="p-8 text-center max-w-sm">
