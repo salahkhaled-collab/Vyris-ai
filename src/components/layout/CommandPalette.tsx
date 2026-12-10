@@ -2,15 +2,27 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search, FolderKanban, ListChecks, FileText, PenTool, Users, GraduationCap, type LucideIcon } from "lucide-react";
 import { navigationFor, settingsItem, NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/lib/user-context";
+import { groupHits, normalizeSearchQuery, type SearchGroup, type SearchHit } from "@/lib/search";
+
+const GROUP_ICONS: Record<SearchGroup, LucideIcon> = {
+  Projects: FolderKanban,
+  Tasks: ListChecks,
+  Docs: FileText,
+  Whiteboards: PenTool,
+  Contacts: Users,
+  Assignments: GraduationCap,
+};
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [loading, setLoading] = useState(false);
   const router = useRouter();
   const { workspaceType, workspace } = useUser();
   const mode = workspace?.mode;
@@ -28,6 +40,12 @@ export function CommandPalette() {
     const q = query.toLowerCase();
     return allItems.filter((item) => item.label.toLowerCase().includes(q));
   }, [query, allItems]);
+
+  const groups = useMemo(() => groupHits(hits), [hits]);
+  const entries = useMemo(
+    () => [...results.map((r) => r.href), ...groups.flatMap((g) => g.hits.map((h) => h.href))],
+    [results, groups]
+  );
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -54,25 +72,61 @@ export function CommandPalette() {
     setActiveIndex(0);
   }, [query]);
 
-  function go(item: NavItem) {
-    router.push(item.href);
+  useEffect(() => {
+    const q = open ? normalizeSearchQuery(query) : null;
+    if (!q) {
+      setHits([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : { hits: [] }))
+        .then((d) => {
+          if (ctrl.signal.aborted) return;
+          setHits(Array.isArray(d.hits) ? d.hits : []);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (ctrl.signal.aborted) return;
+          setHits([]);
+          setLoading(false);
+        });
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [query, open]);
+
+  function go(href: string) {
+    router.push(href);
     setOpen(false);
   }
 
   function onInputKeyDown(e: React.KeyboardEvent) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+      setActiveIndex((i) => Math.min(i + 1, entries.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActiveIndex((i) => Math.max(i - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (results[activeIndex]) go(results[activeIndex]);
+      if (entries[activeIndex]) go(entries[activeIndex]);
     }
   }
 
   if (!open) return null;
+
+  const rowClass = (i: number) =>
+    cn(
+      "w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-left transition-colors",
+      i === activeIndex ? "bg-brass-soft text-brass" : "text-ink-text hover:bg-black/[0.04]"
+    );
+  let index = results.length;
 
   return (
     <div
@@ -90,7 +144,7 @@ export function CommandPalette() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onInputKeyDown}
-            placeholder="Jump to a page..."
+            placeholder="Jump to a page or search..."
             className="flex-1 bg-transparent text-sm placeholder:text-muted focus:outline-none"
           />
           <kbd className="text-[10px] font-mono text-muted px-1.5 py-0.5 rounded border border-line">
@@ -99,7 +153,7 @@ export function CommandPalette() {
         </div>
 
         <div className="max-h-80 overflow-y-auto scroll-thin p-2">
-          {results.length === 0 && (
+          {entries.length === 0 && !loading && (
             <div className="px-4 py-6 text-sm text-muted text-center">No matches</div>
           )}
           {results.map((item, i) => {
@@ -107,20 +161,39 @@ export function CommandPalette() {
             return (
               <button
                 key={item.href}
-                onClick={() => go(item)}
+                onClick={() => go(item.href)}
                 onMouseEnter={() => setActiveIndex(i)}
-                className={cn(
-                  "w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-left transition-colors",
-                  i === activeIndex
-                    ? "bg-brass-soft text-brass"
-                    : "text-ink-text hover:bg-black/[0.04]"
-                )}
+                className={rowClass(i)}
               >
                 <Icon className="w-4 h-4" strokeWidth={1.75} />
                 {item.label}
               </button>
             );
           })}
+          {groups.map((g) => {
+            const Icon = GROUP_ICONS[g.group];
+            return (
+              <div key={g.group}>
+                <div className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.18em] text-muted">{g.group}</div>
+                {g.hits.map((h) => {
+                  const i = index++;
+                  return (
+                    <button
+                      key={`${g.group}-${h.id}`}
+                      onClick={() => go(h.href)}
+                      onMouseEnter={() => setActiveIndex(i)}
+                      className={rowClass(i)}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                      <span dir="auto" className="truncate">{h.title}</span>
+                      {h.sub && <span dir="auto" className="ml-auto truncate text-xs text-muted">{h.sub}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+          {loading && <div className="px-3 py-2 text-xs text-muted">Searching...</div>}
         </div>
       </div>
     </div>
