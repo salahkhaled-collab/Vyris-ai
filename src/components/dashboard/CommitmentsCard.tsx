@@ -95,7 +95,7 @@ export function CommitmentsCard() {
               onClick={() => void close(r.id, "DONE")}
               disabled={busy === r.id}
               aria-label={`Mark "${r.text}" done`}
-              className="mt-0.5 w-4 h-4 rounded border border-line shrink-0 flex items-center justify-center hover:border-brass"
+              className="relative before:absolute before:-inset-1 mt-0.5 w-4 h-4 rounded border border-line shrink-0 flex items-center justify-center hover:border-brass"
             >
               {busy === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
             </button>
@@ -116,7 +116,7 @@ export function CommitmentsCard() {
               onClick={() => void close(r.id, "DROPPED")}
               disabled={busy === r.id}
               aria-label={`Drop "${r.text}"`}
-              className="p-0.5 rounded hover:bg-black/[0.06] shrink-0"
+              className="p-1.5 -m-1 rounded hover:bg-black/[0.06] shrink-0"
             >
               <X className="w-3.5 h-3.5 text-muted" strokeWidth={1.75} />
             </button>
