@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useShowCharts } from "@/lib/use-show-charts";
+import { useLoad } from "@/lib/use-load";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 type ProgressData = {
   counts: { TODO: number; IN_PROGRESS: number; BLOCKED: number; DONE: number };
@@ -58,15 +60,12 @@ function ProgressChart() {
 
 export function ProjectsCard() {
   const [showCharts] = useShowCharts();
-  const [items, setItems] = useState<{ id: string; title?: string; name?: string; status: string }[] | null>(null);
+  const { data: items, failed, retry } = useLoad(
+    "/api/projects",
+    (d) => (d.projects ?? []).slice(0, 3) as { id: string; title?: string; name?: string; status: string }[]
+  );
 
-  useEffect(() => {
-    fetch("/api/projects")
-      .then((r) => r.json())
-      .then((d) => setItems((d.projects ?? []).slice(0, 3)))
-      .catch(() => setItems([]));
-  }, []);
-
+  if (failed) return <ErrorState message="Couldn't load projects." onRetry={retry} />;
   if (items === null) return <p className="text-xs text-muted">Loading...</p>;
 
   return (

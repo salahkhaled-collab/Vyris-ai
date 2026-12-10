@@ -1,25 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { useLoad } from "@/lib/use-load";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { eventHref, eventSentence, relativeTime, type FeedEvent } from "@/lib/activity-format";
 import { myOpenTasks, dueLabel, type MyTask } from "@/lib/overview";
 
 export function MyTasksBody({ limit = 6 }: { limit?: number }) {
-  const [tasks, setTasks] = useState<MyTask[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    fetch("/api/tasks?mine=1")
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => setTasks(myOpenTasks(d.tasks ?? [], limit)))
-      .catch(() => {
-        setFailed(true);
-        setTasks([]);
-      });
-  }, [limit]);
+  const { data: tasks, failed, retry } = useLoad("/api/tasks?mine=1", (d) => myOpenTasks((d.tasks ?? []) as MyTask[], limit));
+  if (failed) return <ErrorState message="Couldn't load your tasks." onRetry={retry} />;
   if (tasks === null) return <p className="text-xs text-muted">Loading...</p>;
-  if (failed) return <p className="text-xs text-muted">Couldn&apos;t load your tasks.</p>;
   if (tasks.length === 0)
     return (
       <p className="text-xs text-muted">
@@ -50,13 +41,8 @@ export function MyTasksBody({ limit = 6 }: { limit?: number }) {
 }
 
 export function TeamActivityBody({ limit = 6 }: { limit?: number }) {
-  const [events, setEvents] = useState<FeedEvent[] | null>(null);
-  useEffect(() => {
-    fetch(`/api/feed?limit=${limit}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => setEvents(d.events ?? []))
-      .catch(() => setEvents([]));
-  }, [limit]);
+  const { data: events, failed, retry } = useLoad(`/api/feed?limit=${limit}`, (d) => (d.events ?? []) as FeedEvent[]);
+  if (failed) return <ErrorState message="Couldn't load activity." onRetry={retry} />;
   if (events === null) return <p className="text-xs text-muted">Loading...</p>;
   if (events.length === 0) return <p className="text-xs text-muted">No activity yet.</p>;
   const now = new Date();

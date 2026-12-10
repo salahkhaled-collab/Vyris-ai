@@ -7,6 +7,8 @@ import { Comments } from "@/components/comments/Comments";
 import { Topbar } from "@/components/layout/Topbar";
 import { AI_ACTION_EVENT } from "@/components/ai/PendingActions";
 import { Panel } from "@/components/ui/Panel";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { getJson } from "@/lib/load";
 import { cn } from "@/lib/utils";
 import { ProjectEmails } from "@/components/projects/ProjectEmails";
 import { ProjectDocs } from "@/components/docs/ProjectDocs";
@@ -100,6 +102,7 @@ export default function ProjectsPage() {
   const student = workspace?.mode === "STUDENT";
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -120,9 +123,10 @@ export default function ProjectsPage() {
 
   function load() {
     setLoading(true);
-    fetch("/api/projects")
-      .then((res) => res.json())
-      .then((data) => setProjects(data.projects ?? []))
+    setLoadFailed(false);
+    getJson("/api/projects")
+      .then((data) => setProjects((data as { projects?: Project[] }).projects ?? []))
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   }
 
@@ -394,7 +398,7 @@ export default function ProjectsPage() {
 
   return (
     <>
-      <Topbar eyebrow={student ? "Study" : "Work"} title={student ? "Group projects" : "Projects"} statusText={`${activeCount} active`} />
+      <Topbar eyebrow={student ? "Study" : "Work"} title={student ? "Group projects" : "Projects"} statusText={loading || loadFailed ? undefined : `${activeCount} active`} />
 
       <main className="flex-1 overflow-y-auto scroll-thin px-4 lg:px-10 pt-3 pb-8 lg:py-8 space-y-4 lg:space-y-6">
         <div className="flex items-center justify-between">
@@ -466,7 +470,13 @@ export default function ProjectsPage() {
 
         {loading && <div className="text-sm text-muted py-8 text-center">Loading projects...</div>}
 
-        {!loading && projects.length === 0 && !creating && (
+        {!loading && loadFailed && (
+          <Panel className="p-10 text-center">
+            <ErrorState message="Couldn't load projects." onRetry={load} className="text-sm" />
+          </Panel>
+        )}
+
+        {!loading && !loadFailed && projects.length === 0 && !creating && (
           <Panel className="p-10 text-center">
             <div className="text-sm font-medium mb-1">{student ? "No group projects yet" : "No projects yet"}</div>
             <div className="text-xs text-muted">Create your first project to start tracking tasks.</div>

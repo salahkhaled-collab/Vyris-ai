@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useLoad } from "@/lib/use-load";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { useShowCharts } from "@/lib/use-show-charts";
 
 type Severity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
@@ -17,18 +18,13 @@ const COLOR: Record<Severity, string> = {
 
 export function RisksCard() {
   const [showCharts] = useShowCharts();
-  const [items, setItems] = useState<Risk[] | null>(null);
+  const { data: items, failed, retry } = useLoad("/api/risks", (d) =>
+    ((d.risks ?? []) as Risk[])
+      .filter((r) => r.status !== "RESOLVED")
+      .sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity))
+  );
 
-  useEffect(() => {
-    fetch("/api/risks")
-      .then((r) => r.json())
-      .then((d) => {
-        const open = ((d.risks ?? []) as Risk[]).filter((r) => r.status !== "RESOLVED");
-        setItems(open.sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity)));
-      })
-      .catch(() => setItems([]));
-  }, []);
-
+  if (failed) return <ErrorState message="Couldn't load risks." onRetry={retry} />;
   if (items === null) return <p className="text-xs text-muted">Loading...</p>;
   if (items.length === 0) return <p className="text-xs text-muted">No open risks.</p>;
 
