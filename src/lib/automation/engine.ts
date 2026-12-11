@@ -10,6 +10,7 @@ import { buildRawMessage, getMailboxAddress } from "@/lib/gmail";
 import { loadBrief } from "@/lib/morning-brief-server";
 import { briefEmail } from "@/lib/morning-brief";
 import { sendEmail } from "@/lib/email";
+import { emailHtml } from "@/lib/email-format";
 import { dayKey, parseAction, renderTitle, weekKey, type RuleAction, type TriggerKey } from "./rules";
 import { overdueEmail, taskEventEmail, weeklyEmail } from "./messages";
 
@@ -90,7 +91,7 @@ async function sendViaGmail(accessToken: string, subject: string, body: string):
     method: "POST",
     signal: AbortSignal.timeout(10_000),
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ raw: buildRawMessage({ to: mailbox, subject, body }) }),
+    body: JSON.stringify({ raw: buildRawMessage({ to: mailbox, subject, body, html: emailHtml(subject, body) }) }),
   });
   if (res.ok) return { sent: mailbox };
   console.error("[automation] Gmail send failed:", res.status, await res.text().catch(() => ""));
@@ -109,11 +110,7 @@ export async function emailOwner(userId: string, subject: string, body: string):
   }
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
   if (!user?.email) return { status: "FAILED", detail: "No email address to send to." };
-  const html = `<pre dir="auto" style="font-family:inherit;white-space:pre-wrap">${body
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")}</pre>`;
-  const result = await sendEmail({ to: user.email, subject, html });
+  const result = await sendEmail({ to: user.email, subject, html: emailHtml(subject, body), text: body });
   return result.sent
     ? { status: "SUCCESS", detail: `Emailed ${user.email}` }
     : { status: "FAILED", detail: `Couldn't send email: ${result.reason ?? "unknown error"}. Connect Gmail on the Inbox page.` };

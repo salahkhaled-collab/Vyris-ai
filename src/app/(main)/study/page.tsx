@@ -16,7 +16,8 @@ import {
 import { browserZone, dueDate, relativeDue, type StudyAssignment } from "@/components/dashboard/DeadlinesCard";
 import { WeekPlan } from "@/components/study/WeekPlan";
 import { MoodlePanel } from "@/components/study/MoodlePanel";
-import { Plus, Trash2, Pencil, ChevronDown, ChevronRight, GraduationCap } from "lucide-react";
+import { Plus, Trash2, Pencil, ChevronDown, ChevronRight, GraduationCap, CalendarCheck } from "lucide-react";
+import Link from "next/link";
 
 interface Course {
   id: string;
@@ -82,6 +83,14 @@ export default function StudyPage() {
   }, []);
 
   useEffect(load, [load]);
+
+  const [calendarOn, setCalendarOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    fetch("/api/assignments/calendar", { method: "POST" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setCalendarOn(d ? Boolean(d.connected) : null))
+      .catch(() => setCalendarOn(null));
+  }, []);
 
   async function addCourse() {
     if (!courseName.trim() || addingCourse) return;
@@ -269,6 +278,22 @@ export default function StudyPage() {
         {loading && <div className="text-sm text-muted py-8 text-center">Loading…</div>}
 
         <MoodlePanel onSynced={load} />
+
+        {calendarOn !== null && (
+          <div className="flex items-center gap-2 text-xs text-muted px-1">
+            <CalendarCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+            {calendarOn ? (
+              <span>Deadlines are added to your Google Calendar automatically, with reminders a day and an hour before.</span>
+            ) : (
+              <span>
+                <Link href="/calendar" className="text-brass font-medium hover:underline">
+                  Connect Google Calendar
+                </Link>{" "}
+                to add your deadlines to it automatically.
+              </span>
+            )}
+          </div>
+        )}
 
         {!loading && courses.length === 0 && assignments.length === 0 && (
           <Panel className="p-6 lg:p-10 text-center">

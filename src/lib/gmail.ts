@@ -254,18 +254,31 @@ export function buildRawMessage(input: {
   to: string;
   subject: string;
   body: string;
+  html?: string;
   inReplyTo?: string | null;
 }): string {
-  const headers = [
-    `To: ${input.to}`,
-    `Subject: ${encodeHeaderWord(input.subject)}`,
-    "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=utf-8",
-    "Content-Transfer-Encoding: 8bit",
-  ];
+  const boundary = `vyris-${Date.now().toString(36)}`;
+  const headers = [`To: ${input.to}`, `Subject: ${encodeHeaderWord(input.subject)}`, "MIME-Version: 1.0"];
   const ref = input.inReplyTo ? safeHeaderValue(input.inReplyTo) : "";
   if (ref) headers.push(`In-Reply-To: ${ref}`, `References: ${ref}`);
-  const message = [...headers, "", input.body].join("\r\n");
+  const content = input.html
+    ? [
+        `Content-Type: multipart/alternative; boundary="${boundary}"`,
+        "",
+        `--${boundary}`,
+        "Content-Type: text/plain; charset=utf-8",
+        "Content-Transfer-Encoding: 8bit",
+        "",
+        input.body,
+        `--${boundary}`,
+        "Content-Type: text/html; charset=utf-8",
+        "Content-Transfer-Encoding: 8bit",
+        "",
+        input.html,
+        `--${boundary}--`,
+      ]
+    : ["Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: 8bit", "", input.body];
+  const message = [...headers, ...content].join("\r\n");
   return Buffer.from(message).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
