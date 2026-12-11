@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Bell, Check, TrendingDown, X } from "lucide-react";
+import { Bell, Check, Search, TrendingDown, X } from "lucide-react";
 import type { MorningBrief } from "@/lib/morning-brief";
 import { dateLabel, doneKey, firstName, focusTone, greeting, initials, nextMeeting, remindersToday, senderName, startsIn, type Tone } from "@/lib/today-view";
 import { dayIn } from "@/lib/commitments";
@@ -440,13 +440,13 @@ export function TodayView({
             )}
           </h1>
         </div>
-        <Link
-          href="/settings"
-          aria-label="Notifications and settings"
-          className="w-10 h-10 shrink-0 rounded-full border border-line bg-panel flex items-center justify-center"
+        <button
+          onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))}
+          aria-label="Search"
+          className="w-10 h-10 shrink-0 rounded-full border border-line bg-panel flex items-center justify-center text-muted"
         >
-          <Bell className="w-5 h-5" strokeWidth={1.75} />
-        </Link>
+          <Search className="w-4 h-4" strokeWidth={1.75} />
+        </button>
       </header>
       {children}
       {status}

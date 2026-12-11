@@ -148,7 +148,7 @@ export function CommandPalette() {
             placeholder="Jump to a page or search…"
             className="flex-1 bg-transparent text-sm placeholder:text-muted focus:outline-none"
           />
-          <kbd className="text-[10px] font-mono text-muted px-1.5 py-0.5 rounded border border-line">
+          <kbd className="hidden sm:inline text-[10px] font-mono text-muted px-1.5 py-0.5 rounded border border-line">
             esc
           </kbd>
         </div>
