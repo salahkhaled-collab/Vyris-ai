@@ -431,7 +431,7 @@ export function GlobalAIChat() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
-              placeholder={`Ask Vyris on ${pageContext}...`}
+              placeholder={`Ask Vyris on ${pageContext}…`}
               disabled={pending}
               className={cn(
                 "flex-1 bg-panel-2 border border-line rounded-lg px-3 py-2 text-sm",
@@ -447,7 +447,7 @@ export function GlobalAIChat() {
               onClick={() => handleSend()}
               disabled={pending || !input.trim()}
               aria-label="Send message to Vyris"
-              className="shrink-0 p-2 rounded-lg bg-brass text-white disabled:opacity-50 hover:bg-brass/90 transition-colors"
+              className="shrink-0 p-2.5 rounded-lg bg-brass text-white disabled:opacity-50 hover:bg-brass/90 transition-colors"
             >
               <Send className="w-4 h-4" strokeWidth={2} />
             </button>

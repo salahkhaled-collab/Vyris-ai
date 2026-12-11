@@ -16,7 +16,7 @@ export function DictationButton({
   if (!isSupported) return null;
 
   return (
-    <div className="relative inline-flex">
+    <div className={cn("relative inline-flex shrink-0", className)}>
       <button
         type="button"
         onClick={isListening ? stop : start}
@@ -31,11 +31,8 @@ export function DictationButton({
             : "Click to dictate"
         }
         className={cn(
-          "shrink-0 p-2 rounded-lg transition-colors disabled:opacity-60",
-          isListening
-            ? "bg-signal/[0.15] text-signal"
-            : "bg-panel-2 text-muted hover:text-ink-text",
-          className
+          "p-2.5 rounded-lg transition-colors disabled:opacity-60",
+          isListening ? "bg-brass text-white" : "bg-panel-2 text-muted hover:text-ink-text"
         )}
       >
         {isListening ? (
