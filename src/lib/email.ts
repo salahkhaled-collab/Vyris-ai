@@ -6,6 +6,7 @@ export async function sendEmail(params: {
   to: string;
   subject: string;
   html: string;
+  text?: string;
 }): Promise<{ sent: boolean; reason?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -19,6 +20,7 @@ export async function sendEmail(params: {
       to: params.to,
       subject: params.subject,
       html: params.html,
+      ...(params.text && { text: params.text }),
     });
     if (error) {
       console.error("Resend send error:", error);
