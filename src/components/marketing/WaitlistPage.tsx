@@ -322,7 +322,7 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
                 The work around the work, handled.
               </h2>
             </Reveal>
-            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {features.map((f, i) => (
                 <Reveal key={f.title} delay={(i % 3) * 90}>
                   <div className="group h-full rounded-2xl border border-line bg-panel p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
@@ -378,7 +378,7 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
                 </button>
               ))}
             </div>
-            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {shownAgents.map((a, i) => {
                 const Icon = groupIcons[a.group];
                 return (
@@ -414,7 +414,7 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
               <div className="text-[11px] uppercase tracking-[0.18em] text-muted">How it works</div>
               <h2 className="mt-3 font-display text-4xl leading-tight tracking-tight sm:text-5xl">Three steps to a lighter week.</h2>
             </Reveal>
-            <ol className="mt-12 grid gap-10 md:grid-cols-3">
+            <ol className="mt-12 grid grid-cols-1 gap-10 md:grid-cols-3">
               {steps.map((s, i) => (
                 <li key={s.n}>
                   <Reveal delay={i * 120}>

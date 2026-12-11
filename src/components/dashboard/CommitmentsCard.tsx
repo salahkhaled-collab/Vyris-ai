@@ -209,7 +209,7 @@ export function CommitmentsCard() {
           Nothing tracked yet. Summarize an email in the Inbox and Vyris finds the promises in it, or add one here.
         </p>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <div className="min-w-0">
             <div className="text-[11px] uppercase tracking-[0.14em] text-muted mb-2">You promised</div>
             {list(mine, "Nothing you owe anyone.")}

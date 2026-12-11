@@ -47,7 +47,7 @@ export function WaitlistSuccess() {
           Thanks for joining. We&apos;ll email you as soon as your early access is ready.
         </p>
 
-        <ol className="mt-14 grid gap-5 md:grid-cols-3">
+        <ol className="mt-14 grid grid-cols-1 gap-5 md:grid-cols-3">
           {next.map((s, i) => (
             <li
               key={s.n}

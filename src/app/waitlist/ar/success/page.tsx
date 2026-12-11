@@ -29,7 +29,7 @@ export default function ArabicWaitlistSuccess() {
         </div>
         <h1 className="text-4xl font-bold leading-tight sm:text-5xl">أنت على القائمة.</h1>
         <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">شكراً إنك انضميت. ده اللي هيحصل بعد كده:</p>
-        <ol className="mt-10 grid gap-4 sm:grid-cols-3">
+        <ol className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-3">
           {next.map((s) => (
             <li key={s.n} className="rounded-2xl border border-line bg-panel p-5">
               <div className="text-sm font-semibold text-brass">{s.n}</div>

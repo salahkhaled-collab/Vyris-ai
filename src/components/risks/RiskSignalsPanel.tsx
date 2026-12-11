@@ -43,7 +43,7 @@ export function RiskSignalsPanel() {
       <p className="text-xs text-muted mb-4">
         Computed from your projects, team, goals and how your numbers moved this week. Ask Vyris to turn any of these into a tracked risk.
       </p>
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {signals.projects.length > 0 && (
           <Group label="Delivery">
             {signals.projects.slice(0, PREVIEW).map((p) => (

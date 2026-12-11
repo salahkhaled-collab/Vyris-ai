@@ -84,7 +84,7 @@ export function ArabicWaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
         <section className="border-t border-line bg-panel/40">
           <div className="mx-auto max-w-6xl px-6 py-16">
             <h2 className="text-3xl font-bold leading-tight sm:text-4xl">بيعمل إيه بالظبط؟</h2>
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {features.map((f) => (
                 <div key={f.title} className="rounded-2xl border border-line bg-panel p-6">
                   <f.icon className="h-5 w-5 text-brass" strokeWidth={1.75} />

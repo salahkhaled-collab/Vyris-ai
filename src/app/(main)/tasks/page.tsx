@@ -251,7 +251,7 @@ export default function TasksPage() {
         )}
 
         {!loading && shown.length > 0 && view === "board" && (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             {STATUSES.map((s) => {
               const col = shown.filter((t) => t.status === s);
               return (
@@ -415,7 +415,7 @@ function Calendar({
   };
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[1fr_16rem]">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_16rem]">
       <Panel className="p-3">
         <div className="flex items-center justify-between mb-2 px-1">
           <button onClick={() => step(-1)} aria-label="Previous month" className="text-muted hover:text-ink-text">

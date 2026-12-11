@@ -203,7 +203,7 @@ export default function StudyPage() {
           checked={Boolean(a.doneAt)}
           onChange={() => void toggleDone(a)}
           aria-label={a.doneAt ? `Mark "${a.title}" not done` : `Mark "${a.title}" done`}
-          className="accent-brass mt-1 shrink-0"
+          className="accent-brass mt-0.5 w-5 h-5 shrink-0"
         />
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -231,7 +231,7 @@ export default function StudyPage() {
           <button
             onClick={() => setConfirmId(a.id)}
             aria-label={`Delete "${a.title}"`}
-            className="p-1 text-muted hover:text-red-500 transition-colors shrink-0"
+            className="p-2 -m-1 text-muted hover:text-red-500 transition-colors shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
@@ -271,7 +271,7 @@ export default function StudyPage() {
         <MoodlePanel onSynced={load} />
 
         {!loading && courses.length === 0 && assignments.length === 0 && (
-          <Panel className="p-10 text-center">
+          <Panel className="p-6 lg:p-10 text-center">
             <GraduationCap className="w-6 h-6 text-brass mx-auto mb-2" strokeWidth={1.75} />
             <div className="text-sm font-medium mb-1">Nothing here yet</div>
             <div className="text-xs text-muted">Add your courses, then your assignments with their due dates.</div>
@@ -279,7 +279,7 @@ export default function StudyPage() {
         )}
 
         {!loading && (
-          <div className="grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start">
+          <div className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start">
             <Panel className="overflow-hidden">
               <div className="px-5 py-4 border-b border-line">
                 <h2 className="font-display text-lg">Courses</h2>
@@ -389,14 +389,14 @@ export default function StudyPage() {
                   onClick={() => void addCourse()}
                   disabled={!courseName.trim() || addingCourse}
                   aria-label="Add course"
-                  className="p-2 rounded-lg bg-brass text-white disabled:opacity-50 shrink-0"
+                  className="p-2.5 rounded-lg bg-brass text-white disabled:opacity-50 shrink-0"
                 >
                   <Plus className="w-4 h-4" strokeWidth={2} />
                 </button>
               </div>
             </Panel>
 
-            <div className="space-y-4">
+            <div className="flex flex-col gap-4 order-first lg:order-none">
               <Panel className="p-5 space-y-3">
                 <h2 className="font-display text-lg">Add an assignment</h2>
                 <input
@@ -409,6 +409,7 @@ export default function StudyPage() {
                   aria-label="Assignment title"
                   className={cn(input, "w-full")}
                 />
+                <div className={cn("space-y-3", !title.trim() && "hidden lg:block")}>
                 <div className="flex flex-wrap gap-2">
                   <select
                     value={courseId}
@@ -437,7 +438,7 @@ export default function StudyPage() {
                   onChange={(e) => setNotes(e.target.value)}
                   maxLength={ASSIGNMENT_NOTES_MAX}
                   rows={2}
-                  placeholder="Notes (optional)..."
+                  placeholder="Notes (optional)…"
                   aria-label="Notes"
                   className={cn(input, "w-full resize-none")}
                 />
@@ -450,6 +451,7 @@ export default function StudyPage() {
                     <Plus className="w-3.5 h-3.5" strokeWidth={2} />
                     Add
                   </button>
+                </div>
                 </div>
               </Panel>
 

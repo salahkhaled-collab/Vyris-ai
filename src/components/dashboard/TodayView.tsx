@@ -408,7 +408,7 @@ export function TodayView({
         {children}
         {status}
         {brief && data && (
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
             <div className="space-y-4 min-w-0 [&>section]:mb-0">
               <FocusCard brief={brief} done={done} toggle={toggle} />
               {below}

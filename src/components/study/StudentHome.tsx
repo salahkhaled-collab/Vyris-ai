@@ -62,7 +62,7 @@ export function StudentHome() {
             </Link>
           </Panel>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
             <div className="space-y-4">
               <DeadlinesCard assignments={failed ? [] : assignments} />
               {assignments && <WeekPlan assignments={assignments} />}

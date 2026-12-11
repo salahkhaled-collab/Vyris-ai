@@ -535,7 +535,7 @@ export default function ProjectsPage() {
               <AlertTriangle className="w-4 h-4 text-brass" strokeWidth={1.75} />
               <h3 className="text-sm font-medium">Needs attention</h3>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <AttentionGroup
                 label="Blocked"
                 items={attention.blocked}

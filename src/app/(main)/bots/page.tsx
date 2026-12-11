@@ -126,7 +126,7 @@ export default function BotsPage() {
         {availableTemplates.length > 0 && (
         <section>
           <h2 className="font-display text-lg mb-3">Ready-made bots</h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {availableTemplates.map((t) => (
               <Panel key={t.id} className="p-4 flex flex-col">
                 <div className="font-medium text-sm">{t.name}</div>
@@ -298,7 +298,7 @@ export default function BotsPage() {
 
           {!bots && !error && <p className="text-sm text-muted">Loading…</p>}
           {bots && bots.length === 0 && !draft && <p className="text-sm text-muted">No bots yet. Add a ready-made one above or make your own.</p>}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {(bots ?? []).map((b) => (
               <Panel key={b.id} className="p-4 flex flex-col">
                 <div className="flex items-center gap-2">
