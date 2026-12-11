@@ -22,8 +22,8 @@ export function WeekPlan({ assignments, className }: { assignments: StudyAssignm
       <div className="divide-y divide-line">
         {plan.days.map((d, i) =>
           d.sessions.length === 0 ? null : (
-            <div key={i} className="px-5 py-3 flex gap-4">
-              <div className="w-24 shrink-0 text-xs font-medium pt-0.5">{dayName(d.start, i)}</div>
+            <div key={i} className="px-5 py-3 flex gap-3 lg:gap-4">
+              <div className="w-20 lg:w-24 shrink-0 text-xs font-medium pt-0.5">{dayName(d.start, i)}</div>
               <ul className="flex-1 min-w-0 space-y-1">
                 {d.sessions.map((s, j) => (
                   <li key={j} dir="auto" className={cn("text-sm truncate", s.overdue && "text-red-500")}>

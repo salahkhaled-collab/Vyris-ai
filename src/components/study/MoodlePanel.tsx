@@ -41,6 +41,7 @@ export function MoodlePanel({ onSynced }: { onSynced: () => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const [help, setHelp] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -129,7 +130,10 @@ export function MoodlePanel({ onSynced }: { onSynced: () => void }) {
 
       {!status.connected && (
         <>
-          <ol className="text-xs text-muted list-decimal pl-4 space-y-0.5">
+          <button onClick={() => setHelp((h) => !h)} aria-expanded={help} className="sm:hidden text-xs text-brass font-medium">
+            {help ? "Hide steps" : "How do I get the link?"}
+          </button>
+          <ol className={cn("text-xs text-muted list-decimal pl-4 space-y-0.5", !help && "hidden sm:block")}>
             <li>In Moodle, open Calendar.</li>
             <li>Click Import or export calendars, then Export calendar.</li>
             <li>Pick All events and Recent and next 60 days.</li>
@@ -140,7 +144,7 @@ export function MoodlePanel({ onSynced }: { onSynced: () => void }) {
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void connect()}
-              placeholder="https://moodle.your-school.edu/calendar/export_execute.php?..."
+              placeholder="Paste your Moodle calendar link"
               aria-label="Moodle calendar link"
               className={cn(input, "flex-1 min-w-[12rem]")}
             />

@@ -160,7 +160,7 @@ export default function MetricsAdminPage() {
 
             <Funnel steps={m.funnel} />
 
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
               <WeeklyBars title="Sign-ups" rows={m.weeks} pick={(r) => r.signups} />
               <WeeklyBars title="Active users" rows={m.weeks} pick={(r) => r.activeUsers} />
               <WeeklyBars title="Waitlist joins" rows={m.weeks} pick={(r) => r.waitlist} />
