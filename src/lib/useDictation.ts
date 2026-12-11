@@ -48,13 +48,14 @@ export function useDictation(onTranscript: (text: string) => void) {
 
       recorder.onstop = async () => {
         stopTracks();
-        const blob = new Blob(chunksRef.current, { type: mimeType });
+        const type = recorder.mimeType || mimeType;
+        const blob = new Blob(chunksRef.current, { type });
         if (blob.size === 0) return;
 
         setIsTranscribing(true);
         try {
           const form = new FormData();
-          form.append("audio", blob, "dictation.webm");
+          form.append("audio", blob, type.includes("mp4") ? "dictation.m4a" : "dictation.webm");
 
           const res = await fetch("/api/ai/transcribe", { method: "POST", body: form });
           const data = await res.json();

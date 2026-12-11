@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: "missing_transcription_url",
-        message: "PYTHON_LLM_TRANSCRIBE_URL is not set on the server.",
+        message: "Voice input isn't set up yet. Type your message instead.",
       },
       { status: 500 }
     );
@@ -49,9 +49,9 @@ export async function POST(req: NextRequest) {
   }
 
   const forwardForm = new FormData();
- const type = audio.type || "";
-const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
-forwardForm.append("file", audio, `dictation.${ext}`);
+  const type = audio.type || "";
+  const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+  forwardForm.append("file", audio, `dictation.${ext}`);
   forwardForm.append("model", process.env.PYTHON_LLM_TRANSCRIBE_MODEL ?? "vyris-transcriber");
 
   try {
