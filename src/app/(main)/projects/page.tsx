@@ -587,7 +587,7 @@ export default function ProjectsPage() {
                     <ChevronRight className="w-4 h-4 text-muted shrink-0" strokeWidth={1.75} />
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="font-display font-semibold text-[17px] lg:font-sans lg:font-medium lg:text-sm" dir="auto">
+                    <div className="font-medium text-[15px] lg:text-sm" dir="auto">
                       {project.title}
                     </div>
                     {project.description && (

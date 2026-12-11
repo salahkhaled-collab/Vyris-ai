@@ -11,15 +11,15 @@ interface TopbarProps {
 
 export function Topbar({ eyebrow, title, titleIcon: TitleIcon, statusText }: TopbarProps) {
   return (
-    <header className="flex items-center justify-between px-4 lg:px-10 pt-4 pb-1 lg:py-5 lg:border-b border-line">
-      <div>
+    <header className="flex items-center justify-between gap-3 px-4 lg:px-10 pt-4 pb-1 lg:py-5 lg:border-b border-line">
+      <div className="min-w-0">
         <div className="hidden lg:block text-[11px] uppercase tracking-[0.18em] text-muted">{eyebrow}</div>
         <div className="flex items-center gap-2 lg:mt-1">
           {TitleIcon && <TitleIcon className="hidden lg:block w-5 h-5 text-muted" strokeWidth={1.8} />}
-          <h1 className="font-display text-[30px] leading-9 lg:text-2xl lg:leading-normal">{title}</h1>
+          <h1 className="font-display text-[30px] leading-9 line-clamp-2 break-words lg:text-2xl lg:leading-normal">{title}</h1>
         </div>
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 shrink-0">
         <button
           onClick={() =>
             window.dispatchEvent(

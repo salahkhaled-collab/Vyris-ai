@@ -426,19 +426,21 @@ export default function DocPage({ params }: { params: { id: string } }) {
                 <button
                   onClick={() => setHistoryOpen((o) => !o)}
                   aria-pressed={historyOpen}
+                  aria-label="Version history"
                   className={cn(BTN, "flex items-center gap-1.5", historyOpen ? "bg-brass-soft text-brass" : "bg-panel-2")}
                 >
                   <History className="w-3.5 h-3.5" strokeWidth={1.9} />
-                  Version history
+                  <span className="hidden sm:inline">Version history</span>
                 </button>
                 {isBoard && (
                   <button
                     onClick={() => setCommentsOpen((o) => !o)}
                     aria-pressed={commentsOpen}
+                    aria-label="Comments"
                     className={cn(BTN, "flex items-center gap-1.5", commentsOpen ? "bg-brass-soft text-brass" : "bg-panel-2")}
                   >
                     <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.9} />
-                    Comments
+                    <span className="hidden sm:inline">Comments</span>
                   </button>
                 )}
                 <button
@@ -447,10 +449,11 @@ export default function DocPage({ params }: { params: { id: string } }) {
                       prompt: `Read the ${doc.kind === "BOARD" ? "board" : "doc"} with id ${doc.id}. Summarize it, list open questions and suggest tasks.`,
                     })
                   }
+                  aria-label="Ask Vyris about this"
                   className={cn(BTN, "flex items-center gap-1.5 bg-panel-2")}
                 >
                   <Sparkles className="w-3.5 h-3.5" strokeWidth={1.9} />
-                  Ask Vyris
+                  <span className="hidden sm:inline">Ask Vyris</span>
                 </button>
                 {doc.canManage &&
                   (confirmDelete ? (
@@ -464,9 +467,9 @@ export default function DocPage({ params }: { params: { id: string } }) {
                       </button>
                     </span>
                   ) : (
-                    <button onClick={() => setConfirmDelete(true)} className={cn(BTN, "flex items-center gap-1.5 text-muted hover:text-red-500")}>
+                    <button onClick={() => setConfirmDelete(true)} aria-label="Delete" className={cn(BTN, "flex items-center gap-1.5 text-muted hover:text-red-500")}>
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={1.9} />
-                      Delete
+                      <span className="hidden sm:inline">Delete</span>
                     </button>
                   ))}
               </div>
@@ -612,7 +615,7 @@ function ShareControl({ doc, onChange }: { doc: FullDoc; onChange: (projectId: s
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="bg-panel-2 border border-line rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-brass max-w-[16rem]"
+        className="bg-panel-2 border border-line rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-brass max-w-[9rem] sm:max-w-[16rem]"
       >
         <option value="">Private (only me)</option>
         {list.map((p) => (
