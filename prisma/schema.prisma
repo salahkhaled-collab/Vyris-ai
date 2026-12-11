@@ -821,6 +821,7 @@ model Assignment {
   notes       String?
   doneAt      DateTime?
   externalId  String?
+  calendarSig String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

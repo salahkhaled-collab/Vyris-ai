@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import { prisma } from "@/lib/prisma";
 import { ownWhere } from "@/lib/study-server";
 import { isPrivateIp, parseIcs, planSync } from "@/lib/moodle";
+import { syncStudyCalendar } from "@/lib/study-calendar";
 import type { Scope } from "@/lib/ai/scope";
 
 const MAX_BYTES = 3_000_000;
@@ -90,6 +91,7 @@ export async function runMoodleSync(scope: Scope, url: string) {
   try {
     const result = await syncMoodle(scope, url);
     await prisma.moodleLink.updateMany({ where: ownWhere(scope), data: { lastSyncAt: new Date(), lastError: null } });
+    await syncStudyCalendar(scope).catch(() => null);
     return result;
   } catch (e) {
     const message = e instanceof MoodleError ? e.message : "Couldn't sync Moodle. Try again.";

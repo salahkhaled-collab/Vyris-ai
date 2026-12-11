@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseAssignmentInput } from "@/lib/study";
 import { assignmentSelect, ownWhere, ownsCourse, studyScope } from "@/lib/study-server";
+import { syncStudyCalendar } from "@/lib/study-calendar";
 
 const MAX_LIST = 500;
 const MAX_ASSIGNMENTS = 2000;
@@ -41,5 +42,6 @@ export async function POST(req: NextRequest) {
     },
     select: assignmentSelect,
   });
+  await syncStudyCalendar(scope, { ids: [assignment.id] }).catch(() => null);
   return NextResponse.json(assignment, { status: 201 });
 }
