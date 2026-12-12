@@ -47,9 +47,10 @@ Object.defineProperty(prisma, "assignment", {
 
 const calls: { method: string; url: string }[] = [];
 let statusFor: (method: string, url: string) => number = () => 200;
+let errorBody = "";
 (globalThis as any).fetch = async (url: string, init: any) => {
   calls.push({ method: init.method, url });
-  return { status: statusFor(init.method, url) };
+  return { status: statusFor(init.method, url), text: async () => errorBody };
 };
 
 const scope = { userId: "u1", workspaceId: "w1", teamId: null, role: "OWNER" };
@@ -89,9 +90,34 @@ const row = (id: string, dueAt: Date, extra: any = {}) => ({ id, title: id, dueA
   calls.length = 0;
   rows = [row("x1", future), row("x2", future)];
   statusFor = () => 403;
+  errorBody = '{"error":{"errors":[{"reason":"insufficientPermissions"}]}}';
   r = await syncStudyCalendar(scope);
   assert.equal(r.connected, false, "no calendar permission stops the run");
   assert.equal(calls.length, 1);
+
+  calls.length = 0;
+  errorBody = '{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}';
+  r = await syncStudyCalendar(scope);
+  assert.equal(r.connected, true, "a rate limit is not a missing connection");
+
+  calls.length = 0;
+  statusFor = () => 500;
+  rows = Array.from({ length: 40 }, (_, i) => row(`f${i}`, future));
+  r = await syncStudyCalendar(scope);
+  assert.equal(calls.length, 3, "stops after 3 failures in a row");
+  errorBody = "";
+
+  calls.length = 0;
+  statusFor = () => 200;
+  rows = [row("moved", new Date(Date.now() - 3 * 86_400_000), { calendarSig: "old" })];
+  r = await syncStudyCalendar(scope, { ids: ["moved"] });
+  assert.deepEqual(calls.map((c) => c.method), ["PATCH"], "a due date moved into the past still moves the event");
+
+  calls.length = 0;
+  rows = [row("fin", future, { doneAt: new Date(), calendarSig: "old" })];
+  r = await syncStudyCalendar(scope, { ids: ["fin"] });
+  assert.deepEqual(calls.map((c) => c.method), ["DELETE"], "marking done removes the event");
+  assert.equal(saved.fin, null, "and clears the signature so undoing adds it back");
 
   calls.length = 0;
   statusFor = () => 200;

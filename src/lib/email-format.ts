@@ -72,7 +72,16 @@ function item(text: string): string {
   const badge = late
     ? ` <span style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#fdecea;color:${C.late};font-size:12px;font-weight:600;">Late</span>`
     : "";
-  return `<li style="margin:0 0 8px 0;padding:0;line-height:1.5;">${clean}${badge}</li>`;
+  return `<li dir="auto" style="margin:0 0 8px 0;padding:0;line-height:1.5;">${clean}${badge}</li>`;
+}
+
+const NUMBERED = /^\d+\.\s+/;
+
+function renderList(items: string[]): string {
+  const numbered = items.every((i) => NUMBERED.test(i));
+  const tag = numbered ? "ol" : "ul";
+  const body = (numbered ? items.map((i) => i.replace(NUMBERED, "")) : items).map(item).join("");
+  return `<${tag} style="margin:0;padding:0 0 0 20px;color:${C.ink};font-size:15px;">${body}</${tag}>`;
 }
 
 export function emailHtml(subject: string, body: string): string {
@@ -83,12 +92,12 @@ export function emailHtml(subject: string, body: string): string {
     if (b.kind === "para") {
       parts.push(
         first
-          ? `<p style="margin:0 0 20px 0;font-size:16px;line-height:1.5;color:${C.ink};">${escapeHtml(b.text)}</p>`
-          : `<p style="margin:0 0 16px 0;font-size:15px;line-height:1.5;color:${C.ink};">${escapeHtml(b.text)}</p>`
+          ? `<p dir="auto" style="margin:0 0 20px 0;font-size:16px;line-height:1.5;color:${C.ink};">${escapeHtml(b.text)}</p>`
+          : `<p dir="auto" style="margin:0 0 16px 0;font-size:15px;line-height:1.5;color:${C.ink};">${escapeHtml(b.text)}</p>`
       );
     } else if (b.kind === "section") {
       const list = b.items.length
-        ? `<ul style="margin:0;padding:0 0 0 18px;color:${C.ink};font-size:15px;">${b.items.map(item).join("")}</ul>`
+        ? renderList(b.items)
         : `<p style="margin:0;font-size:14px;color:${C.muted};">${escapeHtml(b.empty ?? "")}</p>`;
       parts.push(
         `<div style="margin:0 0 20px 0;padding:16px 18px;border:1px solid ${C.line};border-radius:12px;background:${C.card};">` +

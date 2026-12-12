@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { connectGoogle } from "@/lib/google-connect";
 import { connectOutlook } from "@/lib/outlook-connect";
 import { WORKSPACE_HINT_KEY } from "@/lib/user-context";
+import { BOT_TEMPLATES } from "@/lib/bots";
+import { Check } from "lucide-react";
 import {
   LANGUAGE_QUESTION,
   SCHOOL_NAME_MAX,
@@ -21,6 +23,7 @@ export default function OnboardingQuestionsPage() {
   const [outlookAvailable, setOutlookAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bots, setBots] = useState<string[]>(() => BOT_TEMPLATES.map((t) => t.id));
 
   const lastAdvance = useRef(0);
 
@@ -38,8 +41,9 @@ export default function OnboardingQuestionsPage() {
   }, []);
 
   const questions: OnboardingQuestion[] = [USE_QUESTION, ...questionsFor(answers.use), LANGUAGE_QUESTION];
-  const total = questions.length + 1;
+  const total = questions.length + 2;
   const question = questions[step] as OnboardingQuestion | undefined;
+  const pickBots = step === questions.length;
   const isTeam = answers.use === "work" && answers.team === "team";
   const askSchoolName = question?.id === "studyLevel";
 
@@ -68,6 +72,7 @@ export default function OnboardingQuestionsPage() {
           onboardingAnswers: answers,
           ...(answers.use === "work" ? { workspaceType: isTeam ? "TEAM" : "PERSONAL" } : {}),
           onboarded: true,
+          bots,
         }),
       });
       if (!res.ok) {
@@ -165,6 +170,51 @@ export default function OnboardingQuestionsPage() {
                 </button>
               </>
             )}
+          </>
+        ) : pickBots ? (
+          <>
+            <h1 className="font-display text-3xl mb-2">Pick your bots</h1>
+            <p className="text-sm text-muted mb-8">
+              Bots work for you in the background and in chat. Untick any you don't want. You can change, pause or add bots later on the Bots page.
+            </p>
+            <div className="space-y-3">
+              {BOT_TEMPLATES.map((t) => {
+                const on = bots.includes(t.id);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    onClick={() => setBots((b) => (on ? b.filter((id) => id !== t.id) : [...b, t.id]))}
+                    className={cn(
+                      "w-full flex items-start gap-3 text-left rounded-xl border px-5 py-4 transition-colors",
+                      on ? "border-brass bg-brass-soft" : "border-line bg-panel hover:bg-brass-soft/40"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "mt-0.5 w-5 h-5 shrink-0 rounded border flex items-center justify-center",
+                        on ? "bg-brass border-brass text-white" : "border-line bg-panel"
+                      )}
+                    >
+                      {on && <Check className="w-3.5 h-3.5" strokeWidth={2.5} />}
+                    </span>
+                    <span>
+                      <span className={cn("block text-sm font-medium", on ? "text-brass" : "text-ink-text")}>{t.name}</span>
+                      <span className="block text-xs text-muted mt-0.5">{t.description}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => setStep((s) => s + 1)}
+              className="w-full mt-6 px-6 py-3 rounded-lg text-sm font-medium bg-brass text-white"
+            >
+              {bots.length ? `Continue with ${bots.length} bot${bots.length === 1 ? "" : "s"}` : "Continue without bots"}
+            </button>
           </>
         ) : (
           <>
