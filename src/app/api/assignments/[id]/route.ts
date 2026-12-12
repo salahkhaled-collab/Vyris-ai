@@ -33,9 +33,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   const scope = await studyScope();
   if (scope instanceof NextResponse) return scope;
-  const existing = await prisma.assignment.findFirst({ where: { id: params.id, ...ownWhere(scope) }, select: { calendarSig: true } });
+  const existing = await prisma.assignment.findFirst({ where: { id: params.id, ...ownWhere(scope) }, select: { calendarSig: true, calendarEventId: true } });
   const { count } = await prisma.assignment.deleteMany({ where: { id: params.id, ...ownWhere(scope) } });
   if (!count) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  if (existing?.calendarSig) await removeStudyEvent(scope.userId, params.id).catch(() => null);
+  if (existing?.calendarSig) await removeStudyEvent(scope.userId, params.id, existing.calendarEventId).catch(() => null);
   return NextResponse.json({ deleted: true });
 }

@@ -11,6 +11,8 @@ import { loadBrief } from "@/lib/morning-brief-server";
 import { briefEmail } from "@/lib/morning-brief";
 import { sendEmail } from "@/lib/email";
 import { emailHtml } from "@/lib/email-format";
+import { getOutlookMailboxAddress, withMicrosoftToken } from "@/lib/microsoft";
+import { graphOk, sendOutlookMail } from "@/lib/outlook-write";
 import { dayKey, parseAction, renderTitle, weekKey, type RuleAction, type TriggerKey } from "./rules";
 import { overdueEmail, taskEventEmail, weeklyEmail } from "./messages";
 
@@ -98,6 +100,20 @@ async function sendViaGmail(accessToken: string, subject: string, body: string):
   return res.status === 401 ? "unauthorized" : "failed";
 }
 
+async function sendViaOutlook(userId: string, subject: string, body: string): Promise<string | null> {
+  try {
+    const r = await withMicrosoftToken(userId, "send", async (token) => {
+      const to = await getOutlookMailboxAddress(token);
+      if (!to) return null;
+      return graphOk(await sendOutlookMail(token, { to, subject, text: body, html: emailHtml(subject, body) })) ? to : null;
+    });
+    return "value" in r ? r.value : null;
+  } catch (err) {
+    console.error("[automation] Outlook send failed:", err);
+    return null;
+  }
+}
+
 export async function emailOwner(userId: string, subject: string, body: string): Promise<Outcome> {
   const { accessToken } = await getGoogleAccessToken(userId, "gmail_send");
   if (accessToken) {
@@ -108,6 +124,8 @@ export async function emailOwner(userId: string, subject: string, body: string):
     }
     if (typeof result === "object") return { status: "SUCCESS", detail: `Emailed ${result.sent}` };
   }
+  const viaOutlook = await sendViaOutlook(userId, subject, body);
+  if (viaOutlook) return { status: "SUCCESS", detail: `Emailed ${viaOutlook}` };
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
   if (!user?.email) return { status: "FAILED", detail: "No email address to send to." };
   const result = await sendEmail({ to: user.email, subject, html: emailHtml(subject, body), text: body });
