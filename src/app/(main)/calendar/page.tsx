@@ -34,7 +34,6 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outlookAvailable, setOutlookAvailable] = useState(false);
-  const [readOnly, setReadOnly] = useState(false);
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -60,7 +59,6 @@ export default function CalendarPage() {
           setOutlookAvailable(Boolean(data.outlookAvailable));
         } else {
           setEvents(data.events);
-          setReadOnly(data.source === "outlook");
           setError(null);
         }
       })
@@ -226,13 +224,13 @@ export default function CalendarPage() {
                 >
                   <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
                 </button>
-                {!readOnly && <button
+                <button
                   onClick={() => openAddModal()}
                   className="ml-2 flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-brass text-white hover:bg-brass/90"
                 >
                   <Plus className="w-3.5 h-3.5" strokeWidth={2} />
                   Add
-                </button>}
+                </button>
               </div>
             </div>
 
@@ -358,7 +356,7 @@ export default function CalendarPage() {
                               Cancel
                             </button>
                           </div>
-                        ) : readOnly ? null : (
+                        ) : (
                           <button
                             onClick={() => setConfirmDeleteId(e.id)}
                             className="p-1.5 rounded hover:bg-black/[0.06] border border-line"
