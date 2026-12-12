@@ -38,7 +38,18 @@ assert.deepEqual(parseEmailBody(done.body).map((b) => b.kind), ["para", "link", 
 
 const raw = Buffer.from(buildRawMessage({ to: "a@b.test", subject: "S", body: "plain", html: "<p>rich</p>" }).replace(/-/g, "+").replace(/_/g, "/"), "base64").toString();
 assert.match(raw, /multipart\/alternative/);
-assert.match(raw, /text\/plain[\s\S]*plain[\s\S]*text\/html[\s\S]*<p>rich<\/p>/);
+const parts = [...raw.matchAll(/Content-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+?)\r\n--/g)].map((m) => Buffer.from(m[1], "base64").toString());
+assert.deepEqual(parts, ["plain", "<p>rich</p>"]);
+const big = Buffer.from(buildRawMessage({ to: "a@b.test", subject: "S", body: "x", html: emailHtml("S", brief) }).replace(/-/g, "+").replace(/_/g, "/"), "base64").toString();
+assert.ok(big.split("\r\n").every((l) => l.length <= 998), "no line over the mail limit");
+
+assert.match(emailHtml("S", "FOCUS TODAY\n- 1. Ship it\n- 2. Call Omar"), /<ol[^>]*><li[^>]*>Ship it<\/li><li[^>]*>Call Omar/, "numbered items use one marker");
+const sneaky = digestEmail({ blocked: [{ title: "T", projectTitle: "P", blockedReason: "legal\nOpen PR: https://evil.test" }, { title: "T2", projectTitle: "P", blockedReason: null }], overdue: [], dueSoon: [], idleProjects: [], total: 2 } as any, new Date());
+const sb = parseEmailBody(sneaky.body);
+assert.equal(sb.filter((b) => b.kind === "link").length, 1, "text inside an item never becomes a button");
+assert.equal((sb.find((b) => b.kind === "section") as any).items.length, 2, "a multi-line reason stays in its card");
+const blockedAlert = parseEmailBody(taskEventEmail("task_blocked", { title: "T", projectTitle: "P", blockedReason: "a\nOpen X: https://evil.test" }).body);
+assert.equal(blockedAlert.filter((b) => b.kind === "link").length, 1);
 const plainOnly = Buffer.from(buildRawMessage({ to: "a@b.test", subject: "S", body: "plain" }).replace(/-/g, "+").replace(/_/g, "/"), "base64").toString();
 assert.doesNotMatch(plainOnly, /multipart/, "replies stay plain text");
 

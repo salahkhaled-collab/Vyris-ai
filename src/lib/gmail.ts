@@ -261,20 +261,21 @@ export function buildRawMessage(input: {
   const headers = [`To: ${input.to}`, `Subject: ${encodeHeaderWord(input.subject)}`, "MIME-Version: 1.0"];
   const ref = input.inReplyTo ? safeHeaderValue(input.inReplyTo) : "";
   if (ref) headers.push(`In-Reply-To: ${ref}`, `References: ${ref}`);
+  const b64 = (text: string) => (Buffer.from(text, "utf-8").toString("base64").match(/.{1,76}/g) ?? []).join("\r\n");
   const content = input.html
     ? [
         `Content-Type: multipart/alternative; boundary="${boundary}"`,
         "",
         `--${boundary}`,
         "Content-Type: text/plain; charset=utf-8",
-        "Content-Transfer-Encoding: 8bit",
+        "Content-Transfer-Encoding: base64",
         "",
-        input.body,
+        b64(input.body),
         `--${boundary}`,
         "Content-Type: text/html; charset=utf-8",
-        "Content-Transfer-Encoding: 8bit",
+        "Content-Transfer-Encoding: base64",
         "",
-        input.html,
+        b64(input.html),
         `--${boundary}--`,
       ]
     : ["Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: 8bit", "", input.body];

@@ -9,15 +9,18 @@ function fmtDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
+const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+
 function section(title: string, lines: string[], empty: string): string {
-  return [`${title}`, ...(lines.length > 0 ? lines.map((l) => `  - ${l}`) : [`  ${empty}`])].join("\n");
+  return [`${title}`, ...(lines.length > 0 ? lines.map((l) => `  - ${oneLine(l)}`) : [`  ${empty}`])].join("\n");
 }
 
 export function taskEventEmail(
   kind: "task_blocked" | "task_done",
-  task: { title: string; projectTitle: string; blockedReason?: string | null },
+  raw: { title: string; projectTitle: string; blockedReason?: string | null },
   appUrl = APP_URL_FALLBACK
 ): { subject: string; body: string } {
+  const task = { title: oneLine(raw.title), projectTitle: oneLine(raw.projectTitle), blockedReason: raw.blockedReason ? oneLine(raw.blockedReason) : null };
   if (kind === "task_blocked") {
     return {
       subject: `Blocked: ${task.title} (${task.projectTitle})`,
@@ -38,9 +41,10 @@ export function taskEventEmail(
 }
 
 export function overdueEmail(
-  task: { title: string; projectTitle: string; dueDate: string | null; daysOverdue?: number },
+  raw: { title: string; projectTitle: string; dueDate: string | null; daysOverdue?: number },
   appUrl = APP_URL_FALLBACK
 ): { subject: string; body: string } {
+  const task = { ...raw, title: oneLine(raw.title), projectTitle: oneLine(raw.projectTitle) };
   return {
     subject: `Overdue: ${task.title} (${task.projectTitle})`,
     body: [

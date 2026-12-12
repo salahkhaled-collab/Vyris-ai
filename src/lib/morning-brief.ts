@@ -180,7 +180,7 @@ export function timeIn(iso: string, timeZone: string): string {
 }
 
 const section = (title: string, lines: string[], empty: string | null): string[] =>
-  lines.length ? [title.toUpperCase(), ...lines.map((l) => `- ${l}`), ""] : empty ? [title.toUpperCase(), empty, ""] : [];
+  lines.length ? [title.toUpperCase(), ...lines.map((l) => `- ${l.replace(/\s+/g, " ").trim()}`), ""] : empty ? [title.toUpperCase(), empty, ""] : [];
 
 export function briefEmail(brief: MorningBrief, now: Date, timeZone: string, appUrl: string): { subject: string; body: string } {
   const day = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone });
