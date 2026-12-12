@@ -8,6 +8,8 @@ import { Role, WorkspaceType } from "@prisma/client";
 import { isValidLayout } from "@/lib/dashboard-layout";
 import { cleanOnboardingAnswers } from "@/lib/onboarding";
 import { isOutlookConfigured } from "@/lib/microsoft";
+import { RULE_BOTS } from "@/lib/bots-rules";
+import { seedDefaultBots } from "@/lib/bots-rules-server";
 
 const VALID_ROLES: Role[] = ["CEO", "FOUNDER", "EXECUTIVE", "MANAGER", "OTHER"];
 const VALID_WORKSPACES: WorkspaceType[] = ["PERSONAL", "TEAM"];
@@ -133,6 +135,14 @@ export async function PATCH(req: NextRequest) {
     data,
     select: { role: true, workspaceType: true, onboarded: true, dashboardLayout: true, timeZone: true },
   });
+
+  const rawBots = (body as { bots?: unknown }).bots;
+  if (Array.isArray(rawBots)) {
+    const chosen: unknown[] = rawBots;
+    const picked = RULE_BOTS.filter((id) => chosen.includes(id));
+    const ws = await getActiveWorkspace(session.user.id);
+    await seedDefaultBots(session.user.id, ws.workspaceId, picked).catch((err) => console.error("[bots] setup failed:", err));
+  }
 
   return NextResponse.json(updated);
 }

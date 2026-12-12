@@ -150,22 +150,22 @@ export async function runRuleBot(
   return { reply: result.reply, empty: result.empty, pendingActions };
 }
 
-export async function seedDefaultBots(userId: string, workspaceId: string): Promise<number> {
+export async function seedDefaultBots(userId: string, workspaceId: string, only?: readonly string[]): Promise<number> {
   const now = new Date();
   const claim = await prisma.user.updateMany({ where: { id: userId, botsSeededAt: null }, data: { botsSeededAt: now } });
   if (claim.count !== 1) return 0;
   try {
-    return await createMissingBots(userId, workspaceId, now);
+    return await createMissingBots(userId, workspaceId, now, only);
   } catch (err) {
     await prisma.user.update({ where: { id: userId }, data: { botsSeededAt: null } }).catch(() => null);
     throw err;
   }
 }
 
-async function createMissingBots(userId: string, workspaceId: string, now: Date): Promise<number> {
+async function createMissingBots(userId: string, workspaceId: string, now: Date, only?: readonly string[]): Promise<number> {
   const existing = await prisma.bot.findMany({ where: { ownerId: userId, workspaceId, template: { in: [...RULE_BOTS] } }, select: { template: true } });
   const have = new Set(existing.map((b) => b.template));
-  const missing = BOT_TEMPLATES.filter((t) => (RULE_BOTS as readonly string[]).includes(t.id) && !have.has(t.id));
+  const missing = BOT_TEMPLATES.filter((t) => (RULE_BOTS as readonly string[]).includes(t.id) && !have.has(t.id) && (!only || only.includes(t.id)));
   if (missing.length) {
     await prisma.bot.createMany({
       data: missing.map((t) => {
@@ -192,7 +192,7 @@ async function createMissingBots(userId: string, workspaceId: string, now: Date)
 
 export async function seedPendingUsers(limit = 20): Promise<number> {
   const users = await prisma.user.findMany({
-    where: { botsSeededAt: null, activeWorkspaceId: { not: null } },
+    where: { botsSeededAt: null, onboarded: true, activeWorkspaceId: { not: null } },
     select: { id: true, activeWorkspaceId: true },
     take: limit,
   });
