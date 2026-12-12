@@ -155,11 +155,15 @@ export default function PrivacyPolicyPage() {
               <p>
                 Outlook can only be connected to a Vyris account you are already signed in to;
                 it can&apos;t be used to create an account or to sign in. If you choose Connect
-                Outlook, Vyris asks Microsoft for read-only access, shown on Microsoft&apos;s
-                screen: your basic profile (User.Read), your email (Mail.Read) to show your
-                inbox, open a message, and summarise or sort it, and your calendar
-                (Calendars.Read) to show your schedule. Vyris cannot send, change or delete
-                Outlook email or events.
+                Outlook, Vyris asks Microsoft for this access, shown on Microsoft&apos;s
+                screen: your basic profile (User.Read); your email (Mail.Read) to show your
+                inbox, open a message, and summarise or sort it; sending email (Mail.Send),
+                used only when you press Send on an email you approved and to send your own
+                morning brief and alerts to your own address; and your calendar
+                (Calendars.Read and Calendars.ReadWrite) to show your schedule, add or delete
+                events you ask for, and add your study deadlines if you use the Study page.
+                Vyris never deletes Outlook email and only changes calendar events it created
+                or that you ask it to.
               </p>
               <p className="mt-4">
                 As with Google, the content of your email and calendar is read from Microsoft
@@ -207,8 +211,8 @@ export default function PrivacyPolicyPage() {
               except as needed to run the service: our hosting provider (Vercel), our
               database provider (Neon), our AI model provider (Groq) for the AI
               features described above, and our email delivery provider (Resend),
-              which sends your morning brief and alerts to your own address if Gmail
-              isn&apos;t connected.
+              which sends your morning brief and alerts to your own address if neither
+              Gmail nor Outlook is connected.
             </p>
 
             <h2 className="font-display text-2xl text-ink-text mt-12 mb-4 border-b border-line pb-2">

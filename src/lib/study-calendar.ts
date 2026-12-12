@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getGoogleAccessToken } from "@/lib/google-token";
+import { GraphError, calendarSourceFor, getMicrosoftAccessToken } from "@/lib/microsoft";
+import { graphWrite, outlookEventBody } from "@/lib/outlook-write";
 import { ownWhere } from "@/lib/study-server";
 import type { Scope } from "@/lib/ai/scope";
 
@@ -40,11 +42,18 @@ export function studyEvent(a: StudyEventInput) {
   };
 }
 
-export function studySig(event: ReturnType<typeof studyEvent>): string {
+type StudyEvent = ReturnType<typeof studyEvent>;
+
+export function studySig(event: StudyEvent): string {
   return JSON.stringify([event.summary, event.start.dateTime]);
 }
 
-type Result = "created" | "updated" | "removed" | "auth" | "failed";
+type Result = { kind: "created" | "updated" | "removed" | "auth" | "failed"; eventId?: string | null };
+
+interface Driver {
+  put(assignmentId: string, event: StudyEvent, existingId: string | null, isNew: boolean): Promise<Result>;
+  remove(assignmentId: string, existingId: string | null): Promise<Result>;
+}
 
 const ok = (s: number) => s >= 200 && s < 300;
 const gone = (s: number) => s === 404 || s === 410;
@@ -66,33 +75,87 @@ async function call(token: string, method: string, url: string, body?: unknown):
   }
 }
 
-async function putEvent(token: string, assignmentId: string, event: ReturnType<typeof studyEvent>, isNew: boolean): Promise<Result> {
-  const id = studyEventId(assignmentId);
-  const insert = () => call(token, "POST", API, { id, ...event });
-  const patch = () => call(token, "PATCH", `${API}/${id}`, event);
-
-  const first = await (isNew ? insert() : patch());
-  if (ok(first.status)) return isNew ? "created" : "updated";
-  if (first.auth) return "auth";
-  const retry = isNew ? first.status === 409 : gone(first.status);
-  if (!retry) return "failed";
-  const second = await (isNew ? patch() : insert());
-  if (ok(second.status)) return isNew ? "updated" : "created";
-  return second.auth ? "auth" : "failed";
+function googleDriver(token: string): Driver {
+  return {
+    async put(assignmentId, event, _existingId, isNew) {
+      const id = studyEventId(assignmentId);
+      const insert = () => call(token, "POST", API, { id, ...event });
+      const patch = () => call(token, "PATCH", `${API}/${id}`, event);
+      const first = await (isNew ? insert() : patch());
+      if (ok(first.status)) return { kind: isNew ? "created" : "updated" };
+      if (first.auth) return { kind: "auth" };
+      const retry = isNew ? first.status === 409 : gone(first.status);
+      if (!retry) return { kind: "failed" };
+      const second = await (isNew ? patch() : insert());
+      if (ok(second.status)) return { kind: isNew ? "updated" : "created" };
+      return { kind: second.auth ? "auth" : "failed" };
+    },
+    async remove(assignmentId) {
+      const r = await call(token, "DELETE", `${API}/${studyEventId(assignmentId)}`);
+      if (ok(r.status) || gone(r.status)) return { kind: "removed" };
+      return { kind: r.auth ? "auth" : "failed" };
+    },
+  };
 }
 
-async function deleteEvent(token: string, assignmentId: string): Promise<Result> {
-  const r = await call(token, "DELETE", `${API}/${studyEventId(assignmentId)}`);
-  if (ok(r.status) || gone(r.status)) return "removed";
-  return r.auth ? "auth" : "failed";
+function outlookBody(event: StudyEvent) {
+  return outlookEventBody({
+    subject: event.summary,
+    body: event.description,
+    start: { dateTime: event.start.dateTime.slice(0, 19), timeZone: "UTC" },
+    end: { dateTime: event.end.dateTime.slice(0, 19), timeZone: "UTC" },
+    free: true,
+    remindMinutesBefore: 1440,
+  });
+}
+
+async function graph(token: string, method: string, path: string, body?: unknown): Promise<{ status: number; id: string | null }> {
+  try {
+    const r = await graphWrite<{ id?: string }>(token, method, path, body);
+    return { status: r.status, id: r.data?.id ?? null };
+  } catch (err) {
+    return { status: err instanceof GraphError ? err.status : 0, id: null };
+  }
+}
+
+function outlookDriver(token: string): Driver {
+  const create = async (assignmentId: string, event: StudyEvent): Promise<Result> => {
+    const r = await graph(token, "POST", "/me/events", { ...outlookBody(event), transactionId: studyEventId(assignmentId) });
+    if (ok(r.status) && r.id) return { kind: "created", eventId: r.id };
+    return { kind: r.status === 401 || r.status === 403 ? "auth" : "failed" };
+  };
+  return {
+    async put(assignmentId, event, existingId) {
+      if (!existingId) return create(assignmentId, event);
+      const r = await graph(token, "PATCH", `/me/events/${encodeURIComponent(existingId)}`, outlookBody(event));
+      if (ok(r.status)) return { kind: "updated", eventId: existingId };
+      if (r.status === 401 || r.status === 403) return { kind: "auth" };
+      return gone(r.status) ? create(assignmentId, event) : { kind: "failed" };
+    },
+    async remove(_assignmentId, existingId) {
+      if (!existingId) return { kind: "removed" };
+      const r = await graph(token, "DELETE", `/me/events/${encodeURIComponent(existingId)}`);
+      if (ok(r.status) || gone(r.status)) return { kind: "removed" };
+      return { kind: r.status === 401 || r.status === 403 ? "auth" : "failed" };
+    },
+  };
+}
+
+async function driverFor(userId: string): Promise<Driver | null> {
+  if ((await calendarSourceFor(userId)) === "outlook") {
+    const { accessToken } = await getMicrosoftAccessToken(userId, "calendar_write");
+    return accessToken ? outlookDriver(accessToken) : null;
+  }
+  const { accessToken } = await getGoogleAccessToken(userId, "calendar");
+  return accessToken ? googleDriver(accessToken) : null;
 }
 
 export async function syncStudyCalendar(
   scope: Scope,
   opts: { ids?: string[] } = {}
 ): Promise<{ connected: boolean; added: number; updated: number }> {
-  const { accessToken } = await getGoogleAccessToken(scope.userId, "calendar");
-  if (!accessToken) return { connected: false, added: 0, updated: 0 };
+  const driver = await driverFor(scope.userId);
+  if (!driver) return { connected: false, added: 0, updated: 0 };
 
   const started = Date.now();
   const rows = await prisma.assignment.findMany({
@@ -102,7 +165,7 @@ export async function syncStudyCalendar(
         ? { id: { in: opts.ids } }
         : { OR: [{ dueAt: { gte: new Date(started - DAY) } }, { calendarSig: { not: null }, updatedAt: { gte: new Date(started - 7 * DAY) } }] }),
     },
-    select: { id: true, title: true, dueAt: true, doneAt: true, calendarSig: true, course: { select: { code: true, name: true } } },
+    select: { id: true, title: true, dueAt: true, doneAt: true, calendarSig: true, calendarEventId: true, course: { select: { code: true, name: true } } },
     orderBy: { dueAt: "asc" },
     take: 500,
   });
@@ -119,7 +182,7 @@ export async function syncStudyCalendar(
     if (a.doneAt) {
       if (a.calendarSig === null) continue;
       attempts++;
-      result = await deleteEvent(accessToken, a.id);
+      result = await driver.remove(a.id, a.calendarEventId);
       sig = null;
     } else {
       const event = studyEvent(a);
@@ -127,24 +190,25 @@ export async function syncStudyCalendar(
       if (a.calendarSig === sig) continue;
       if (a.calendarSig === null && a.dueAt.getTime() < started) continue;
       attempts++;
-      result = await putEvent(accessToken, a.id, event, a.calendarSig === null);
+      result = await driver.put(a.id, event, a.calendarEventId, a.calendarSig === null);
     }
 
-    if (result === "auth") return { connected: false, added, updated };
-    if (result === "failed") {
+    if (result.kind === "auth") return { connected: false, added, updated };
+    if (result.kind === "failed") {
       failures++;
       continue;
     }
     failures = 0;
-    if (result === "created") added++;
+    if (result.kind === "created") added++;
     else updated++;
-    await prisma.assignment.updateMany({ where: { id: a.id, ...ownWhere(scope) }, data: { calendarSig: sig } });
+    const eventId = result.kind === "removed" ? null : result.eventId ?? a.calendarEventId;
+    await prisma.assignment.updateMany({ where: { id: a.id, ...ownWhere(scope) }, data: { calendarSig: sig, calendarEventId: eventId } });
   }
   return { connected: true, added, updated };
 }
 
-export async function removeStudyEvent(userId: string, assignmentId: string): Promise<void> {
-  const { accessToken } = await getGoogleAccessToken(userId, "calendar");
-  if (!accessToken) return;
-  await deleteEvent(accessToken, assignmentId);
+export async function removeStudyEvent(userId: string, assignmentId: string, eventId: string | null = null): Promise<void> {
+  const driver = await driverFor(userId);
+  if (!driver) return;
+  await driver.remove(assignmentId, eventId);
 }

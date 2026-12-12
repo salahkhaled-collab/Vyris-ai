@@ -3,6 +3,39 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { getGoogleAccessToken } from "@/lib/google-token";
 import { buildRawMessage, parseRecipient } from "@/lib/gmail";
+import { OutlookReconnectNeeded, mailSourceFor, withMicrosoftToken } from "@/lib/microsoft";
+import { graphOk, sendOutlookMail } from "@/lib/outlook-write";
+
+async function sendWithOutlook(userId: string, req: NextRequest) {
+  const body: unknown = await req.json().catch(() => null);
+  const { to, subject, message } = (body ?? {}) as Record<string, unknown>;
+  if (typeof to !== "string" || typeof subject !== "string" || typeof message !== "string" || !subject.trim() || !message.trim()) {
+    return NextResponse.json({ error: "invalid_input", message: "To, subject, and message are required." }, { status: 400 });
+  }
+  const recipient = parseRecipient(to);
+  if (!recipient) {
+    return NextResponse.json({ error: "invalid_recipient", message: "That email address doesn't look right." }, { status: 400 });
+  }
+  try {
+    const r = await withMicrosoftToken(userId, "send", (token) => sendOutlookMail(token, { to: recipient, subject, text: message }));
+    if ("error" in r) {
+      return NextResponse.json({ error: "insufficient_scope", message: "Reconnect Outlook to enable sending." }, { status: 403 });
+    }
+    if (r.value === 403) {
+      return NextResponse.json({ error: "insufficient_scope", message: "Reconnect Outlook to enable sending." }, { status: 403 });
+    }
+    if (!graphOk(r.value)) {
+      return NextResponse.json({ error: "outlook_api_error", message: "Could not send the email." }, { status: 502 });
+    }
+    return NextResponse.json({ message: { sent: true } });
+  } catch (err) {
+    if (err instanceof OutlookReconnectNeeded) {
+      return NextResponse.json({ error: "reconnect", message: err.message }, { status: 401 });
+    }
+    console.error("Outlook send failed:", err);
+    return NextResponse.json({ error: "send_failed", message: "Could not reach Outlook." }, { status: 500 });
+  }
+}
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -13,6 +46,8 @@ export async function POST(req: NextRequest) {
       { status: 401 }
     );
   }
+
+  if ((await mailSourceFor(session.user.id)) === "outlook") return sendWithOutlook(session.user.id, req);
 
   const { accessToken, error } = await getGoogleAccessToken(session.user.id, "gmail_send");
 

@@ -283,7 +283,7 @@ export default function StudyPage() {
           <div className="flex items-center gap-2 text-xs text-muted px-1">
             <CalendarCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
             {calendarOn ? (
-              <span>Deadlines are added to your Google Calendar automatically, with reminders a day and an hour before.</span>
+              <span>Deadlines are added to your calendar automatically, with a reminder before each one.</span>
             ) : (
               <span>
                 <Link href="/calendar" className="text-brass font-medium hover:underline">

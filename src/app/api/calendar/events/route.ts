@@ -4,6 +4,60 @@ import { addMinutesWallClock } from "@/lib/event-kind";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { getGoogleAccessToken } from "@/lib/google-token";
+import { OutlookReconnectNeeded, calendarSourceFor, withMicrosoftToken } from "@/lib/microsoft";
+import { graphOk, graphWrite, outlookEventBody, outlookTime } from "@/lib/outlook-write";
+
+function outlookFailure(err: unknown, what: string) {
+  if (err instanceof OutlookReconnectNeeded) return NextResponse.json({ error: "reconnect", message: err.message }, { status: 401 });
+  console.error(`Outlook calendar ${what} failed:`, err);
+  return NextResponse.json({ error: `${what}_failed`, message: "Could not reach Outlook Calendar." }, { status: 500 });
+}
+
+const RECONNECT = { error: "insufficient_scope", message: "Reconnect Outlook to let Vyris change your calendar." };
+
+async function createOutlookEvent(userId: string, req: NextRequest) {
+  const parsed = parseEventInput(await req.json().catch(() => null));
+  if ("error" in parsed) return NextResponse.json({ error: "invalid_input", message: parsed.error }, { status: 400 });
+  const { kind, title, startTime, endTime, allDay, description, timeZone } = parsed;
+  const reminder = kind === "reminder";
+  const day = startTime.slice(0, 10);
+  const body = outlookEventBody({
+    subject: title,
+    body: description || undefined,
+    ...(allDay
+      ? {
+          start: { dateTime: `${day}T00:00:00`, timeZone: timeZone || "UTC" },
+          end: { dateTime: `${allDayEnd(day, (endTime ?? startTime).slice(0, 10))}T00:00:00`, timeZone: timeZone || "UTC" },
+          isAllDay: true,
+        }
+      : {
+          start: outlookTime(startTime, timeZone),
+          end: outlookTime(reminder ? addMinutesWallClock(startTime, 15) : endTime ?? startTime, timeZone),
+        }),
+    free: reminder,
+    ...(reminder && !allDay ? { remindMinutesBefore: 0 } : {}),
+  });
+  try {
+    const r = await withMicrosoftToken(userId, "calendar_write", (token) => graphWrite(token, "POST", "/me/events", body));
+    if ("error" in r || r.value.status === 403) return NextResponse.json(RECONNECT, { status: 403 });
+    if (!graphOk(r.value.status)) return NextResponse.json({ error: "calendar_api_error", message: "Could not create the event." }, { status: 502 });
+    return NextResponse.json({ event: r.value.data });
+  } catch (err) {
+    return outlookFailure(err, "insert");
+  }
+}
+
+async function deleteOutlookEvent(userId: string, eventId: string) {
+  try {
+    const r = await withMicrosoftToken(userId, "calendar_write", (token) => graphWrite(token, "DELETE", `/me/events/${encodeURIComponent(eventId)}`));
+    if ("error" in r || r.value.status === 403) return NextResponse.json(RECONNECT, { status: 403 });
+    if (r.value.status === 404) return NextResponse.json({ error: "not_found", message: "Event not found." }, { status: 404 });
+    if (!graphOk(r.value.status)) return NextResponse.json({ error: "calendar_api_error", message: "Could not delete the event." }, { status: 502 });
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return outlookFailure(err, "delete");
+  }
+}
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -14,6 +68,8 @@ export async function POST(req: NextRequest) {
       { status: 401 }
     );
   }
+
+  if ((await calendarSourceFor(session.user.id)) === "outlook") return createOutlookEvent(session.user.id, req);
 
   const { accessToken, error } = await getGoogleAccessToken(session.user.id, "calendar");
 
@@ -111,6 +167,12 @@ export async function DELETE(req: NextRequest) {
       { error: "not_authenticated", message: "Sign in with Google to delete events." },
       { status: 401 }
     );
+  }
+
+  if ((await calendarSourceFor(session.user.id)) === "outlook") {
+    const id = req.nextUrl.searchParams.get("eventId");
+    if (!id) return NextResponse.json({ error: "invalid_input", message: "eventId is required." }, { status: 400 });
+    return deleteOutlookEvent(session.user.id, id);
   }
 
   const { accessToken, error } = await getGoogleAccessToken(session.user.id, "calendar");

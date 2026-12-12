@@ -822,6 +822,7 @@ model Assignment {
   doneAt      DateTime?
   externalId  String?
   calendarSig String?
+  calendarEventId String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

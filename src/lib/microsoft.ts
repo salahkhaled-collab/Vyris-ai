@@ -13,11 +13,18 @@ export const OUTLOOK_SCOPES = [
   "offline_access",
   "User.Read",
   "Mail.Read",
+  "Mail.Send",
   "Calendars.Read",
+  "Calendars.ReadWrite",
 ];
 
-export type OutlookNeed = "mail" | "calendar";
-const NEED_SCOPE: Record<OutlookNeed, string> = { mail: "mail.read", calendar: "calendars.read" };
+export type OutlookNeed = "mail" | "calendar" | "send" | "calendar_write";
+const NEED_SCOPE: Record<OutlookNeed, string[]> = {
+  mail: ["mail.read"],
+  calendar: ["calendars.read", "calendars.readwrite"],
+  send: ["mail.send"],
+  calendar_write: ["calendars.readwrite"],
+};
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
 export const GRAPH_TIMEOUT_MS = 15_000;
@@ -36,7 +43,7 @@ export function hasOutlookScope(scope: string | null | undefined, need: OutlookN
   return scope
     .toLowerCase()
     .split(/\s+/)
-    .some((s) => s === want || s.endsWith("/" + want));
+    .some((s) => want.some((w) => s === w || s.endsWith("/" + w)));
 }
 
 export class GraphError extends Error {
