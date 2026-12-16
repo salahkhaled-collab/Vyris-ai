@@ -36,7 +36,8 @@ assert.equal(voteCounts(clearVotes(r2.elements)).size, 0);
 
 assert.equal(isWriteTool("add_board_stickies"), true);
 assert.equal(summarizeAction("add_board_stickies", { title: "Ideas", stickies: [{}, {}] }, { doc: "Retro" }), 'Add 2 stickies to board "Retro" in a frame "Ideas"');
-for (const nav of [navigation, studentNavigation]) assert.ok(nav.some((grp) => grp.items.some((i) => i.href === "/boards")));
+assert.ok(!navigation.some((grp) => grp.items.some((i) => i.href === "/boards")), "Whiteboards hidden from Work nav");
+assert.ok(studentNavigation.some((grp) => grp.items.some((i) => i.href === "/boards")), "Student nav unchanged");
 
 console.log("board-plus: ok");
 

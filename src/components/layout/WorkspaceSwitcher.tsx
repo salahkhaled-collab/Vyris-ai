@@ -24,7 +24,7 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
   const [list, setList] = useState<WorkspaceRow[] | null>(null);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
-  const [mode, setMode] = useState<WorkspaceMode>("WORK");
+  const mode: WorkspaceMode = "WORK";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -177,22 +177,6 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
                 aria-label="Workspace name"
                 className="w-full bg-panel-2 border border-line rounded-lg px-3 py-1.5 text-sm placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-brass"
               />
-              <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Workspace type">
-                {(["WORK", "STUDENT"] as WorkspaceMode[]).map((m) => (
-                  <button
-                    key={m}
-                    role="radio"
-                    aria-checked={mode === m}
-                    onClick={() => setMode(m)}
-                    className={cn(
-                      "text-[11px] px-2.5 py-1 rounded-full",
-                      mode === m ? "text-brass bg-brass-soft" : "text-muted hover:bg-black/[0.04]"
-                    )}
-                  >
-                    {modeLabel[m]}
-                  </button>
-                ))}
-              </div>
               <div className="flex gap-2">
                 <button
                   onClick={() => void create()}

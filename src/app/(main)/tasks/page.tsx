@@ -324,7 +324,7 @@ export default function TasksPage() {
 
       {openId && (
         <TaskPanel
-          key={openId}
+          key={`${openId}:${open ? "ready" : "missing"}`}
           task={open}
           all={tasks}
           members={members}

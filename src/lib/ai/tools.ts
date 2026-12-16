@@ -21,6 +21,7 @@ import { eventSentence, type FeedEvent } from "@/lib/activity-format";
 import { isCommentTarget, parseCommentBody } from "@/lib/comments";
 import { targetProject } from "@/lib/comment-target";
 import { MAX_AI_STICKIES, rightOfContent, stickyGroup } from "@/lib/board-templates";
+import { dropNulls } from "./tool-schema";
 
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 function pick<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
@@ -542,6 +543,7 @@ export async function runTool(
   input: Record<string, unknown>,
   scope: Scope
 ): Promise<unknown> {
+  input = dropNulls(input);
   const where = scopeFilter(scope);
   const taskScope = taskAccessWhere(scope);
 

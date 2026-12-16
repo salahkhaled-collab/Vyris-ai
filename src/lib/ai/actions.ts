@@ -7,6 +7,7 @@ import { MAX_AI_STICKIES, STICKY_COLORS } from "@/lib/board-templates";
 
 const STICKY_COLOR_NAMES = Object.keys(STICKY_COLORS);
 import type { VyrisToolName } from "./tools";
+import { dropNulls } from "./tool-schema";
 
 export const WRITE_TOOLS = new Set<string>([
   "remember",
@@ -60,6 +61,7 @@ export function normalizeActionInput(
   tool: string,
   input: Record<string, unknown>
 ): { ok: true; input: Record<string, unknown> } | { ok: false; error: string } {
+  input = dropNulls(input);
   const long = LONG_FIELDS[tool] ?? {};
   for (const [field, max] of Object.entries(long)) {
     const v = input[field];

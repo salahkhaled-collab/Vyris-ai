@@ -73,7 +73,7 @@ async function postJson<T>(url: string, body?: unknown): Promise<T> {
   const data = await res.json();
   if (!res.ok) {
     const d = data as { message?: string; retryAfter?: number };
-    const msg = res.status === 403 ? "Reconnect Gmail to enable sending." : d.message ?? "Something went wrong.";
+    const msg = d.message ?? (res.status === 403 ? "Reconnect Gmail to enable sending." : "Something went wrong.");
     throw new ApiError(msg, res.status, typeof d.retryAfter === "number" ? d.retryAfter : null);
   }
   return data as T;
@@ -130,7 +130,7 @@ export default function InboxPage() {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [outlookAvailable, setOutlookAvailable] = useState(false);
   const [mailSource, setMailSource] = useState<"gmail" | "outlook">("gmail");
-  const canSend = mailSource !== "outlook";
+  const isGmail = mailSource !== "outlook";
   const [outlookInUse, setOutlookInUse] = useState(false);
   useEffect(() => {
     setOutlookInUse(new URLSearchParams(window.location.search).get("error") === "OutlookInUse");
@@ -504,7 +504,7 @@ export default function InboxPage() {
             )}
             {status === "authenticated" && (
               <div className="flex flex-wrap items-center gap-2 [&>button]:whitespace-nowrap">
-              {candidates.length > 0 && canSend && (
+              {candidates.length > 0 && (
                 <button
                   onClick={() => void draftReplies()}
                   disabled={drafting}
@@ -546,10 +546,7 @@ export default function InboxPage() {
               That Outlook account is already connected to another Vyris account.
             </div>
           )}
-          {status === "authenticated" && canSend && <GmailLabelsButton triage={triage} />}
-          {status === "authenticated" && !canSend && (
-            <div className="text-xs text-muted">Replying from Vyris works with Gmail for now. Outlook replies are coming.</div>
-          )}
+          {status === "authenticated" && isGmail && <GmailLabelsButton triage={triage} />}
 
           {triage && emails && emails.length > 0 && (
             <div
@@ -751,7 +748,7 @@ export default function InboxPage() {
           )}
         </section>
 
-        {candidates.length > 0 && canSend && !drafting && queue.length === 0 && (
+        {candidates.length > 0 && !drafting && queue.length === 0 && (
           <button
             onClick={() => void draftReplies()}
             className="lg:hidden fixed z-30 left-1/2 -translate-x-1/2 bottom-[calc(5rem+env(safe-area-inset-bottom))] flex items-center gap-2 px-[18px] py-3 rounded-full bg-brass text-white text-[13px] font-medium shadow-[0_6px_18px_rgba(30,26,21,0.18)]"
@@ -877,13 +874,13 @@ export default function InboxPage() {
                           <span className={cn("text-xs", replyStatus === "Reply sent." ? "text-green-600" : "text-red-500")}>
                             {replyStatus}
                           </span>
-                          {canSend && <button
+                          <button
                             onClick={() => void sendReply()}
                             disabled={!draft.trim() || replySending || replyStatus === "Reply sent."}
                             className="px-4 py-2 rounded-lg text-xs font-medium bg-brass text-white disabled:opacity-50"
                           >
                             {replySending ? "Sending…" : "Send reply"}
-                          </button>}
+                          </button>
                         </div>
                       </div>
                     ) : (
