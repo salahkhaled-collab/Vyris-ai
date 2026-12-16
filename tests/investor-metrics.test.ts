@@ -57,7 +57,7 @@ const D = (s: string) => new Date(s);
   const { prisma } = require("@/lib/prisma");
   const seen: any = {};
   const Dp = (n: string, v: any) => Object.defineProperty(prisma, n, { value: v, configurable: true, writable: true });
-  Dp("user", { findMany: async () => [{ id: "a", createdAt: D("2026-11-02T10:00:00Z") }, { id: "b", createdAt: D("2026-11-03T10:00:00Z") }] });
+  Dp("user", { findMany: async () => [{ id: "a", createdAt: D("2026-11-02T10:00:00Z") }, { id: "b", createdAt: D("2026-11-03T10:00:00Z") }], findUnique: async () => (me ? { email: me.email, emailVerified: me.id === "owner" ? new Date() : null, accounts: [] } : null) });
   Dp("account", { findMany: async () => [{ userId: "a", scope: "openid https://www.googleapis.com/auth/gmail.readonly" }] });
   Dp("project", { groupBy: async () => [], findMany: async () => [] });
   Dp("aiConversation", { groupBy: async () => [{ ownerId: "b" }] });

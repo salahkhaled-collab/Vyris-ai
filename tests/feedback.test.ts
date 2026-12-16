@@ -15,6 +15,9 @@ Object.defineProperty(prisma, "feedback", { configurable: true, value: {
   create: async (a: any) => { const r = { id: "f" + rows.length, createdAt: new Date("2026-11-17T19:00:00Z"), ...a.data }; rows.push(r); return r; },
   findMany: async () => rows.map((r) => ({ ...r, user: { name: r.userId === "u1" ? "Mona" : "X", email: "mona@nile.studio" } })).reverse(),
 } });
+Object.defineProperty(prisma, "user", { configurable: true, value: {
+  findUnique: async () => (me ? { email: me.email, emailVerified: me.id === "o" ? new Date() : null, accounts: [] } : null),
+} });
 const req = (b: unknown) => ({ json: async () => b }) as any;
 
 (async () => {
