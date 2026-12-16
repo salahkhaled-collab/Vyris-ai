@@ -1,14 +1,16 @@
 export const WIDGET_IDS = ["mytasks", "activity", "objectives", "decisions", "risks", "bets", "projects"] as const;
-export const DEFAULT_ORDER: string[] = [...WIDGET_IDS];
+export const HIDDEN_WIDGETS: readonly string[] = ["objectives", "decisions", "risks", "bets"];
+export const DEFAULT_ORDER: string[] = ["mytasks", "projects", "activity"];
 
 const isWidgetId = (s: string) => (WIDGET_IDS as readonly string[]).includes(s);
+const isShownWidget = (s: string) => isWidgetId(s) && !HIDDEN_WIDGETS.includes(s);
 
 export function parseLayout(saved: string[]) {
   const hidden = saved
     .filter((s) => s.startsWith("hide:"))
     .map((s) => s.slice(5))
-    .filter(isWidgetId);
-  const visible = saved.filter(isWidgetId);
+    .filter(isShownWidget);
+  const visible = saved.filter(isShownWidget);
   const known = new Set([...visible, ...hidden]);
   const fresh = DEFAULT_ORDER.filter((w) => !known.has(w));
   return { order: [...new Set([...visible, ...fresh])], hidden: [...new Set(hidden)] };

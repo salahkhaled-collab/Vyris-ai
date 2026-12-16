@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+const { sameOriginPath, withQueryParam, safeRedirectPath } = require("@/lib/utils");
+const o = "https://vyris.vercel.app";
+assert.equal(sameOriginPath("https://vyris.vercel.app/inbox?x=1#t", o), "/inbox?x=1#t");
+assert.equal(sameOriginPath("/calendar", o), "/calendar");
+assert.equal(sameOriginPath("https://evil.com/inbox", o), null);
+assert.equal(sameOriginPath("//evil.com/inbox", o), null);
+assert.equal(sameOriginPath(null, o), null);
+assert.equal(safeRedirectPath(sameOriginPath("https://evil.com/x", o), "/dashboard"), "/dashboard");
+assert.equal(withQueryParam("/inbox", "authError", "OAuthSignin"), "/inbox?authError=OAuthSignin");
+assert.equal(withQueryParam("/calendar?range=month#d", "authError", "Access Denied"), "/calendar?range=month&authError=Access%20Denied#d");
+console.log("auth-redirect-test: all passed");

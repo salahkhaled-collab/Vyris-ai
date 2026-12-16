@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
+import Link from "next/link";
 import { VyrisMark } from "@/components/ui/VyrisMark";
 
 export default function InvitePage() {
@@ -54,14 +55,29 @@ export default function InvitePage() {
           <>
             <h1 className="font-display text-2xl mb-2">You&apos;ve been invited to Vyris</h1>
             <p className="text-sm text-muted mb-8">
-              Sign in with Google to accept and join the team.
+              Sign in or create an account to accept and join the team.
             </p>
+            <Link
+              href={`/login?callbackUrl=${encodeURIComponent(`/invite/${params.token}`)}`}
+              className="block w-full px-6 py-3 rounded-lg text-sm font-medium bg-brass text-white"
+            >
+              Sign in with email
+            </Link>
             <button
               onClick={() => signIn("google", { callbackUrl: `/invite/${params.token}` })}
-              className="w-full px-6 py-3 rounded-lg text-sm font-medium bg-brass text-white"
+              className="w-full mt-3 px-6 py-3 rounded-lg text-sm font-medium bg-panel-2 border border-line text-ink-text"
             >
               Continue with Google
             </button>
+            <p className="text-xs text-muted mt-6">
+              New to Vyris?{" "}
+              <Link
+                href={`/signup?callbackUrl=${encodeURIComponent(`/invite/${params.token}`)}`}
+                className="text-brass hover:underline"
+              >
+                Create an account
+              </Link>
+            </p>
           </>
         )}
 

@@ -1,3 +1,5 @@
+import { allowNullOptional } from "./tool-schema";
+
 const REQUEST_TIMEOUT_MS = 45_000;
 const MAX_RATE_LIMIT_RETRIES = 2;
 const MAX_RETRY_WAIT_MS = 5_000;
@@ -126,7 +128,7 @@ export async function completeWithPythonLlm(input: {
   const tools = input.tools?.length
     ? input.tools.map((t) => ({
         type: "function",
-        function: { name: t.name, description: t.description, parameters: t.input_schema },
+        function: { name: t.name, description: t.description, parameters: allowNullOptional(t.input_schema) },
       }))
     : undefined;
 

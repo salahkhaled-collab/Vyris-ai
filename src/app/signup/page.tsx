@@ -1,14 +1,17 @@
 "use client";
 
 import { track } from "@/lib/analytics";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { VyrisMark } from "@/components/ui/VyrisMark";
+import { safeRedirectPath } from "@/lib/utils";
 
-export default function SignUpPage() {
+function SignUpContent() {
   const router = useRouter();
+  const callbackUrl = safeRedirectPath(useSearchParams().get("callbackUrl"), "");
+  const withCallback = (path: string) => (callbackUrl ? `${path}${path.includes("?") ? "&" : "?"}callbackUrl=${encodeURIComponent(callbackUrl)}` : path);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,9 +67,9 @@ export default function SignUpPage() {
       });
 
       if (signInRes?.error) {
-        router.replace("/login?signup_success=true");
+        router.replace(withCallback("/login?signup_success=true"));
       } else {
-        router.replace("/onboarding");
+        router.replace(callbackUrl || "/onboarding");
       }
     } catch (err) {
       setError("An error occurred. Please try again.");
@@ -175,7 +178,7 @@ export default function SignUpPage() {
         </div>
 
         <button
-          onClick={() => signIn("google", { callbackUrl: "/onboarding" })}
+          onClick={() => signIn("google", { callbackUrl: callbackUrl || "/onboarding" })}
           className="w-full flex items-center justify-center gap-3 px-6 py-3 rounded-lg text-sm font-medium bg-panel-2 border border-line hover:bg-black/[0.05] transition-colors text-ink-text"
         >
           <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
@@ -201,7 +204,7 @@ export default function SignUpPage() {
 
         <p className="text-xs text-muted mt-6">
           Already have an account?{" "}
-          <Link href="/login" className="text-brass hover:underline">
+          <Link href={withCallback("/login")} className="text-brass hover:underline">
             Sign in
           </Link>
         </p>
@@ -213,5 +216,13 @@ export default function SignUpPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function SignUpPage() {
+  return (
+    <Suspense fallback={null}>
+      <SignUpContent />
+    </Suspense>
   );
 }
