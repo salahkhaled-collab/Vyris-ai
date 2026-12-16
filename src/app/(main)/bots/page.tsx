@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, MessageSquare, Pause, Pencil, Play, Plus, Trash2, Users } from "lucide-react";
+import { Clock, MessageSquare, Pause, Pencil, Play, Trash2, Users } from "lucide-react";
 import { PendingActions, type PendingActionView } from "@/components/ai/PendingActions";
 import { ChatText } from "@/components/ai/ChatText";
 import { DAY_NAMES, SCHEDULE_TASK_MAX, describeSchedule, scheduleOf } from "@/lib/bot-schedule";
@@ -42,7 +42,6 @@ interface RunRow {
 const noSched: Sched = { kind: "", hour: 9, day: 5, task: "" };
 
 const BTN = "px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap";
-const blank: Draft = { name: "", description: "", instructions: "", areas: ["tasks"], shared: false, sched: noSched };
 const areaLabel = (id: string) => BOT_AREAS.find((a) => a.id === id)?.label ?? id;
 
 export default function BotsPage() {
@@ -169,10 +168,6 @@ export default function BotsPage() {
                   {allPaused ? "Resume all" : "Pause all"}
                 </button>
               )}
-              <button onClick={() => setDraft({ ...blank })} className={cn(BTN, "flex items-center gap-1.5 bg-panel-2")}>
-                <Plus className="w-3.5 h-3.5" strokeWidth={2} />
-                New bot
-              </button>
             </div>
           </div>
 
@@ -301,7 +296,7 @@ export default function BotsPage() {
           )}
 
           {!bots && !error && <p className="text-sm text-muted">Loading…</p>}
-          {bots && bots.length === 0 && !draft && <p className="text-sm text-muted">No bots yet. Add a ready-made one above or make your own.</p>}
+          {bots && bots.length === 0 && !draft && <p className="text-sm text-muted">No bots yet. Add a ready-made one above.</p>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {(bots ?? []).map((b) => (
               <Panel key={b.id} className="p-4 flex flex-col">

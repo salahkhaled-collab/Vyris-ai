@@ -11,14 +11,13 @@ import { Check } from "lucide-react";
 import {
   LANGUAGE_QUESTION,
   SCHOOL_NAME_MAX,
-  USE_QUESTION,
   questionsFor,
   type OnboardingAnswers,
   type OnboardingQuestion,
 } from "@/lib/onboarding";
 
 export default function OnboardingQuestionsPage() {
-  const [answers, setAnswers] = useState<OnboardingAnswers>({});
+  const [answers, setAnswers] = useState<OnboardingAnswers>({ use: "work" });
   const [step, setStep] = useState(0);
   const [outlookAvailable, setOutlookAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -40,7 +39,7 @@ export default function OnboardingQuestionsPage() {
       .catch(() => {});
   }, []);
 
-  const questions: OnboardingQuestion[] = [USE_QUESTION, ...questionsFor(answers.use), LANGUAGE_QUESTION];
+  const questions: OnboardingQuestion[] = [...questionsFor(answers.use), LANGUAGE_QUESTION];
   const total = questions.length + 2;
   const question = questions[step] as OnboardingQuestion | undefined;
   const pickBots = step === questions.length;

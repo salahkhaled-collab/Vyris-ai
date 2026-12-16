@@ -30,7 +30,6 @@ import {
   AlertTriangle,
   Clock,
   CalendarDays,
-  Box,
 } from "lucide-react";
 
 type ProjectStatus = "ACTIVE" | "PAUSED" | "DONE";
@@ -669,13 +668,6 @@ export default function ProjectsPage() {
                               {label}
                             </Link>
                           ))}
-                          <Link
-                            href={`/projects/${project.id}/space`}
-                            className="hidden md:flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full text-brass hover:underline whitespace-nowrap"
-                          >
-                            <Box className="w-3.5 h-3.5" strokeWidth={1.75} />
-                            3D
-                          </Link>
                         </nav>
                         {project.owner.id === myId && (
                           <button

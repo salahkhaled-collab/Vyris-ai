@@ -1,14 +1,10 @@
 import {
-  Target,
-  GitBranch,
-  AlertTriangle,
   Home,
   Settings,
   Mail,
   FolderKanban,
   Calendar,
   Video,
-  MessageSquare,
   Bot,
   Users,
   FileText,
@@ -40,14 +36,6 @@ export const navigation: NavGroup[] = [
     ],
   },
   {
-    label: "Advisory",
-    items: [
-      { label: "Strategic Planning", href: "/strategy", icon: Target },
-      { label: "Decision Support", href: "/decisions", icon: GitBranch },
-      { label: "Risks", href: "/risks", icon: AlertTriangle },
-    ],
-  },
-  {
     label: "Work",
     items: [
       { label: "Inbox", href: "/inbox", icon: Mail },
@@ -61,12 +49,10 @@ export const navigation: NavGroup[] = [
   {
     label: "Operations",
     items: [
-      { label: "Communications", href: "/comms", icon: MessageSquare },
       { label: "AI & Automation", href: "/automation", icon: Bot },
       { label: "Bots", href: "/bots", icon: Wand2 },
       { label: "Contacts", href: "/contacts", icon: Users },
       { label: "Documents", href: "/documents", icon: FileText },
-      { label: "Whiteboards", href: "/boards", icon: PenTool },
     ],
   },
 ];
