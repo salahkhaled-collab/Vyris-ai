@@ -6,13 +6,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { VyrisMark } from "@/components/ui/VyrisMark";
 import { AuthErrorNotice } from "@/components/auth/AuthErrorNotice";
-import { safeRedirectPath } from "@/lib/utils";
+import { safeRedirectPath, sameOriginPath, withQueryParam } from "@/lib/utils";
 
 function LoginContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
- const callbackUrl = safeRedirectPath(searchParams.get("callbackUrl"), "/dashboard");
+  const rawCallback = searchParams.get("callbackUrl");
+  const callbackUrl = safeRedirectPath(
+    typeof window === "undefined" ? rawCallback : sameOriginPath(rawCallback, window.location.origin),
+    "/dashboard"
+  );
+  const authError = searchParams.get("error");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,9 +27,9 @@ function LoginContent() {
 
   useEffect(() => {
     if (status === "authenticated") {
-      router.replace(callbackUrl);
+      router.replace(authError ? withQueryParam(callbackUrl, "authError", authError) : callbackUrl);
     }
-  }, [status, callbackUrl, router]);
+  }, [status, callbackUrl, authError, router]);
 
   useEffect(() => {
     if (searchParams.get("signup_success") === "true") {

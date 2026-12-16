@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { AuthErrorNotice } from "@/components/auth/AuthErrorNotice";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { GlobalAIChat } from "@/components/layout/GlobalAIChat";
@@ -23,6 +25,9 @@ export default function DashboardLayout({
         tabIndex={-1}
         className="flex-1 flex flex-col min-w-0 overflow-hidden pb-16 lg:pb-0 [&_main]:pb-24 lg:[&_main]:pb-28 focus:outline-none"
       >
+        <Suspense fallback={null}>
+          <AuthErrorNotice connect />
+        </Suspense>
         {children}
       </div>
       <MobileNav />
