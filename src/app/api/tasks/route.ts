@@ -54,6 +54,7 @@ export async function GET(req: NextRequest) {
       subtasks: { ...brief, where: visible, orderBy: { createdAt: "asc" } },
       dependsOn: { where: { dependsOn: visible }, select: { dependsOn: brief } },
       blockingOf: { where: { task: visible }, select: { task: brief } },
+      emailProposal: { select: { detail: true, item: { select: { messageId: true, subject: true, fromName: true } } } },
     },
   });
 
@@ -63,8 +64,9 @@ export async function GET(req: NextRequest) {
     : [];
   const parentById = new Map(parents.map((p) => [p.id, p]));
 
-  const tasks = rows.map(({ dependsOn, blockingOf, subtasks, ...t }) => ({
+  const tasks = rows.map(({ dependsOn, blockingOf, subtasks, emailProposal, ...t }) => ({
     ...t,
+    fromEmail: emailProposal ? { ...emailProposal.item, detail: emailProposal.detail } : null,
     parent: t.parentId ? parentById.get(t.parentId) ?? null : null,
     subtasks,
     subtaskCounts: { total: subtasks.length, done: subtasks.filter((s) => s.status === "DONE").length },

@@ -22,6 +22,7 @@ export const config = {
     "/risks/:path*",
     "/automation/:path*",
     "/inbox/:path*",
+    "/review/:path*",
     "/team/:path*",
     "/projects/:path*",
     "/tasks/:path*",
