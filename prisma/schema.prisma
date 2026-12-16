@@ -104,6 +104,7 @@ model Workspace {
   comments        Comment[]
   activityEvents  ActivityEvent[]
   docs            Doc[]
+  emailScanItems  EmailScanItem[]
 }
 
 model WorkspaceMember {
@@ -138,6 +139,8 @@ model User {
   activityDays      UserActivityDay[]
   feedback          Feedback[]
   pushSubscriptions PushSubscription[]
+  emailScanItems    EmailScanItem[]
+  emailScanState    EmailScanState?
   id                String              @id @default(cuid())
   name              String?
   email             String?             @unique
@@ -541,6 +544,8 @@ model Task {
   subtasks   Task[]           @relation("Subtasks")
   dependsOn  TaskDependency[] @relation("TaskWaits")
   blockingOf TaskDependency[] @relation("TaskBlocks")
+
+  emailProposal EmailProposal?
 
   @@index([assigneeId])
   @@index([projectId])
@@ -990,4 +995,57 @@ model DocVersion {
   createdAt DateTime @default(now())
 
   @@index([docId, createdAt])
+}
+
+model EmailScanState {
+  userId    String    @id
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scannedAt DateTime
+  newestAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([scannedAt])
+}
+
+model EmailScanItem {
+  id           String          @id @default(cuid())
+  userId       String
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId  String
+  workspace    Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider     String
+  messageId    String
+  threadId     String
+  subject      String
+  fromName     String
+  fromEmail    String?
+  snippet      String          @db.Text
+  receivedAt   DateTime
+  replyTo      String?
+  replySubject String?
+  inReplyTo    String?
+  createdAt    DateTime        @default(now())
+  proposals    EmailProposal[]
+
+  @@unique([userId, provider, messageId])
+  @@index([userId, workspaceId, receivedAt])
+}
+
+model EmailProposal {
+  id        String        @id @default(cuid())
+  itemId    String
+  item      EmailScanItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  kind      String
+  title     String
+  detail    String        @db.Text
+  dueDate   DateTime?
+  priority  TaskPriority?
+  projectId String?
+  status    String        @default("pending")
+  taskId    String?       @unique
+  task      Task?         @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([itemId, status])
 }

@@ -192,6 +192,26 @@ export default function InboxPage() {
     };
   }, [status]);
 
+  const openedFromLink = useRef(false);
+  useEffect(() => {
+    if (status !== "authenticated" || openedFromLink.current) return;
+    openedFromLink.current = true;
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get("open");
+    if (!id) return;
+    void openEmail(id);
+    const draftId = q.get("draft");
+    if (!draftId) return;
+    fetch(`/api/email-review/${encodeURIComponent(draftId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { draft: string; reply: ReplyTarget } | null) => {
+        if (!d) return;
+        setSummary({ summary: "", keyPoints: [], needsReply: true, replyDraft: d.draft, commitments: [], threadId: d.reply.threadId, reply: d.reply });
+        setDraft(d.draft);
+      })
+      .catch(() => {});
+  }, [status]);
+
   const unreadEmailCount = emails?.filter((e) => e.unread).length ?? 0;
 
   const orderedEmails = useMemo(() => {

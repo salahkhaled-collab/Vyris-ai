@@ -8,6 +8,8 @@ import { Comments } from "@/components/comments/Comments";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/lib/user-context";
 import { compareTasks, dueKey, monthGrid, PRIORITY_RANK, type Priority, type SortKey } from "@/lib/task-view";
+import { reviewLink } from "@/lib/email-tasks";
+import Link from "next/link";
 import { ChevronLeft, ChevronRight, ListChecks, X } from "lucide-react";
 
 type Status = "TODO" | "IN_PROGRESS" | "BLOCKED" | "DONE";
@@ -34,6 +36,7 @@ interface Task {
   subtaskCounts: { total: number; done: number };
   dependsOn: Brief[];
   blocking: Brief[];
+  fromEmail: { messageId: string; subject: string; fromName: string; detail: string } | null;
 }
 interface Member {
   id: string;
@@ -633,6 +636,17 @@ function TaskPanel({
           )}
         </label>
       </div>
+
+      {task.fromEmail && (
+        <section className="space-y-1 text-xs">
+          <Link href={reviewLink(task.fromEmail.messageId)} className="text-brass hover:underline" dir="auto">
+            From email: {task.fromEmail.subject}
+          </Link>
+          <p className="text-muted whitespace-pre-wrap line-clamp-6" dir="auto">
+            {task.fromEmail.detail}
+          </p>
+        </section>
+      )}
 
       {task.status === "BLOCKED" && !blocking && (
         <div className="text-xs text-muted" dir="auto">

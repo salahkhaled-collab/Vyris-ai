@@ -25,6 +25,14 @@ export function Sidebar() {
       if (Array.isArray(v)) setClosed(v.filter((x) => typeof x === "string"));
     } catch {}
   }, []);
+  const [reviewCount, setReviewCount] = useState(0);
+  useEffect(() => {
+    if (!session?.user || workspace?.mode !== "WORK") return;
+    fetch("/api/email-review?count=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setReviewCount(d?.count ?? 0))
+      .catch(() => {});
+  }, [session?.user, workspace?.mode, workspace?.id, pathname]);
   const [hidden, setHidden] = useState(false);
   useEffect(() => setHidden(localStorage.getItem("vyris.sidebar.hidden") === "1"), []);
   const setSidebarHidden = (h: boolean) => {
@@ -103,6 +111,9 @@ export function Sidebar() {
                   >
                     <Icon className="w-4 h-4" strokeWidth={1.75} />
                     {item.label}
+                    {item.href === "/review" && reviewCount > 0 && (
+                      <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-brass-soft text-brass">{reviewCount}</span>
+                    )}
                   </Link>
                 );
               })}

@@ -10,6 +10,7 @@ import {
   FileText,
   GraduationCap,
   ListChecks,
+  ClipboardCheck,
   Activity,
   PenTool,
   Wand2,
@@ -39,6 +40,7 @@ export const navigation: NavGroup[] = [
     label: "Work",
     items: [
       { label: "Inbox", href: "/inbox", icon: Mail },
+      { label: "Review", href: "/review", icon: ClipboardCheck },
       { label: "Projects", href: "/projects", icon: FolderKanban },
       { label: "Tasks", href: "/tasks", icon: ListChecks },
       { label: "Activity", href: "/activity", icon: Activity },
