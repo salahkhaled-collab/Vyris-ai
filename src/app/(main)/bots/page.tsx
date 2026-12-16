@@ -52,6 +52,8 @@ export default function BotsPage() {
   const [error, setError] = useState<string | null>(null);
   const [runs, setRuns] = useState<RunRow[]>([]);
   const [running, setRunning] = useState<string | null>(null);
+  const [lastRun, setLastRun] = useState<{ botId: string; runId: string } | null>(null);
+  const lastRunRow = lastRun ? runs.find((r) => r.id === lastRun.runId) ?? null : null;
   const mineBots = (bots ?? []).filter((b) => b.mine && scheduleOf(b));
   const allPaused = mineBots.length > 0 && mineBots.every((b) => b.paused);
   const availableTemplates = BOT_TEMPLATES.filter((t) => !(bots ?? []).some((b) => b.mine && b.template === t.id));
@@ -66,8 +68,10 @@ export default function BotsPage() {
 
   async function runNow(b: BotRow) {
     setRunning(b.id);
-    await send(`/api/bots/${encodeURIComponent(b.id)}/run`, "POST");
+    setLastRun(null);
+    const d = await send(`/api/bots/${encodeURIComponent(b.id)}/run`, "POST");
     setRunning(null);
+    if (d?.run?.id) setLastRun({ botId: b.id, runId: d.run.id });
   }
 
   function remember(runId: string, actionId: string, state: "done" | "dismissed") {
@@ -381,13 +385,26 @@ export default function BotsPage() {
                     </>
                   )}
                 </div>
+                {lastRun?.botId === b.id && lastRunRow && (
+                  <div role="status" className="mt-3 pt-3 border-t border-line text-xs">
+                    <div className={cn("font-medium", lastRunRow.status === "SUCCESS" ? "text-ink-text" : "text-red-500")}>
+                      {lastRunRow.status === "SUCCESS" ? "Ran just now" : runLabel(lastRunRow)}
+                    </div>
+                    <ChatText text={lastRunRow.reply} className="text-xs text-muted mt-1" />
+                    {lastRunRow.actions.length > 0 && (
+                      <a href="#recent-runs" className="inline-block mt-1 text-brass hover:underline">
+                        Review {lastRunRow.actions.length} proposed change{lastRunRow.actions.length === 1 ? "" : "s"} in Recent runs
+                      </a>
+                    )}
+                  </div>
+                )}
               </Panel>
             ))}
           </div>
         </section>
 
         {runs.length > 0 && (
-          <section>
+          <section id="recent-runs">
             <h2 className="font-display text-lg mb-3">Recent runs</h2>
             <div className="space-y-3">
               {runs.map((run) => (
