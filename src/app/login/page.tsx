@@ -156,7 +156,7 @@ function LoginContent() {
 
         <p className="text-xs text-muted mt-6">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="text-brass hover:underline">
+          <Link href={searchParams.get("callbackUrl") ? `/signup?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/signup"} className="text-brass hover:underline">
             Create an account
           </Link>
         </p>
