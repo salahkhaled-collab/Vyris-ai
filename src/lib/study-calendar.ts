@@ -48,11 +48,14 @@ export function studySig(event: StudyEvent): string {
   return JSON.stringify([event.summary, event.start.dateTime]);
 }
 
-type Result = { kind: "created" | "updated" | "removed" | "auth" | "failed"; eventId?: string | null };
+type When = { dateTime: string; date?: undefined } | { date: string; dateTime?: undefined };
+export type CalendarEvent = { summary: string; description: string; start: When; end: When };
 
-interface Driver {
-  put(assignmentId: string, event: StudyEvent, existingId: string | null, isNew: boolean): Promise<Result>;
-  remove(assignmentId: string, existingId: string | null): Promise<Result>;
+export type Result = { kind: "created" | "updated" | "removed" | "auth" | "failed"; eventId?: string | null };
+
+export interface Driver {
+  put(key: string, event: CalendarEvent, existingId: string | null, isNew: boolean): Promise<Result>;
+  remove(key: string, existingId: string | null): Promise<Result>;
 }
 
 const ok = (s: number) => s >= 200 && s < 300;
@@ -77,8 +80,7 @@ async function call(token: string, method: string, url: string, body?: unknown):
 
 function googleDriver(token: string): Driver {
   return {
-    async put(assignmentId, event, _existingId, isNew) {
-      const id = studyEventId(assignmentId);
+    async put(id, event, _existingId, isNew) {
       const insert = () => call(token, "POST", API, { id, ...event });
       const patch = () => call(token, "PATCH", `${API}/${id}`, event);
       const first = await (isNew ? insert() : patch());
@@ -90,22 +92,25 @@ function googleDriver(token: string): Driver {
       if (ok(second.status)) return { kind: isNew ? "updated" : "created" };
       return { kind: second.auth ? "auth" : "failed" };
     },
-    async remove(assignmentId) {
-      const r = await call(token, "DELETE", `${API}/${studyEventId(assignmentId)}`);
+    async remove(id) {
+      const r = await call(token, "DELETE", `${API}/${id}`);
       if (ok(r.status) || gone(r.status)) return { kind: "removed" };
       return { kind: r.auth ? "auth" : "failed" };
     },
   };
 }
 
-function outlookBody(event: StudyEvent) {
+const outlookWhen = (w: When) => ({ dateTime: (w.dateTime ?? `${w.date}T00:00:00`).slice(0, 19), timeZone: "UTC" });
+
+export function outlookBody(event: CalendarEvent) {
   return outlookEventBody({
     subject: event.summary,
     body: event.description,
-    start: { dateTime: event.start.dateTime.slice(0, 19), timeZone: "UTC" },
-    end: { dateTime: event.end.dateTime.slice(0, 19), timeZone: "UTC" },
+    start: outlookWhen(event.start),
+    end: outlookWhen(event.end),
+    isAllDay: Boolean(event.start.date),
     free: true,
-    remindMinutesBefore: 1440,
+    remindMinutesBefore: event.start.date ? 0 : 1440,
   });
 }
 
@@ -119,20 +124,20 @@ async function graph(token: string, method: string, path: string, body?: unknown
 }
 
 function outlookDriver(token: string): Driver {
-  const create = async (assignmentId: string, event: StudyEvent): Promise<Result> => {
-    const r = await graph(token, "POST", "/me/events", { ...outlookBody(event), transactionId: studyEventId(assignmentId) });
+  const create = async (key: string, event: CalendarEvent): Promise<Result> => {
+    const r = await graph(token, "POST", "/me/events", { ...outlookBody(event), transactionId: key });
     if (ok(r.status) && r.id) return { kind: "created", eventId: r.id };
     return { kind: r.status === 401 || r.status === 403 ? "auth" : "failed" };
   };
   return {
-    async put(assignmentId, event, existingId) {
-      if (!existingId) return create(assignmentId, event);
+    async put(key, event, existingId) {
+      if (!existingId) return create(key, event);
       const r = await graph(token, "PATCH", `/me/events/${encodeURIComponent(existingId)}`, outlookBody(event));
       if (ok(r.status)) return { kind: "updated", eventId: existingId };
       if (r.status === 401 || r.status === 403) return { kind: "auth" };
-      return gone(r.status) ? create(assignmentId, event) : { kind: "failed" };
+      return gone(r.status) ? create(key, event) : { kind: "failed" };
     },
-    async remove(_assignmentId, existingId) {
+    async remove(_key, existingId) {
       if (!existingId) return { kind: "removed" };
       const r = await graph(token, "DELETE", `/me/events/${encodeURIComponent(existingId)}`);
       if (ok(r.status) || gone(r.status)) return { kind: "removed" };
@@ -141,7 +146,7 @@ function outlookDriver(token: string): Driver {
   };
 }
 
-async function driverFor(userId: string): Promise<Driver | null> {
+export async function driverFor(userId: string): Promise<Driver | null> {
   if ((await calendarSourceFor(userId)) === "outlook") {
     const { accessToken } = await getMicrosoftAccessToken(userId, "calendar_write");
     return accessToken ? outlookDriver(accessToken) : null;
@@ -182,7 +187,7 @@ export async function syncStudyCalendar(
     if (a.doneAt) {
       if (a.calendarSig === null) continue;
       attempts++;
-      result = await driver.remove(a.id, a.calendarEventId);
+      result = await driver.remove(studyEventId(a.id), a.calendarEventId);
       sig = null;
     } else {
       const event = studyEvent(a);
@@ -190,7 +195,7 @@ export async function syncStudyCalendar(
       if (a.calendarSig === sig) continue;
       if (a.calendarSig === null && a.dueAt.getTime() < started) continue;
       attempts++;
-      result = await driver.put(a.id, event, a.calendarEventId, a.calendarSig === null);
+      result = await driver.put(studyEventId(a.id), event, a.calendarEventId, a.calendarSig === null);
     }
 
     if (result.kind === "auth") return { connected: false, added, updated };
@@ -210,5 +215,5 @@ export async function syncStudyCalendar(
 export async function removeStudyEvent(userId: string, assignmentId: string, eventId: string | null = null): Promise<void> {
   const driver = await driverFor(userId);
   if (!driver) return;
-  await driver.remove(assignmentId, eventId);
+  await driver.remove(studyEventId(assignmentId), eventId);
 }
