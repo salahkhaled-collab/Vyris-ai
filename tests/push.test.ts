@@ -155,6 +155,13 @@ async function check(name: string, fn: () => Promise<void> | void) { try { await
     const req = (auth?: string) => ({ headers: new Headers(auth ? { authorization: auth } : {}) }) as any;
     delete process.env.CRON_SECRET; assert.equal((await cron.GET(req("Bearer x"))).status, 503);
     process.env.CRON_SECRET = "s3cret-for-tests"; assert.equal((await cron.GET(req("Bearer nope"))).status, 401);
+    const { prisma } = require("@/lib/prisma");
+    Object.defineProperty(prisma, "$queryRaw", { configurable: true, writable: true, value: async () => { throw new Error("Can't reach database server"); } });
+    const realSetTimeout = global.setTimeout;
+    (global as any).setTimeout = (fn: () => void) => realSetTimeout(fn, 0);
+    assert.equal((await cron.GET(req("Bearer s3cret-for-tests"))).status, 503, "DB down after retries: says so instead of skipping silently");
+    (global as any).setTimeout = realSetTimeout;
+    Object.defineProperty(prisma, "$queryRaw", { configurable: true, writable: true, value: async () => [{ "?column?": 1 }] });
     assert.equal((await cron.GET(req("Bearer s3cret-for-tests"))).status, 200);
   });
   await check("vercel.json: one daily job per hour (allowed on Hobby) for notifications", () => {

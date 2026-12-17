@@ -4,6 +4,8 @@ import { sendMorningPushes } from "@/lib/push-server";
 import { executeRun, queueDueBots, releaseQueuedRuns } from "@/lib/bots-runner";
 import { seedPendingUsers } from "@/lib/bots-rules-server";
 import { scanDueUsers } from "@/lib/email-tasks-server";
+import { prisma } from "@/lib/prisma";
+import { withDbRetry } from "@/lib/notify";
 import { syncDueTaskCalendars } from "@/lib/task-calendar";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +41,9 @@ export async function GET(req: NextRequest) {
   }
   const now = new Date();
   const startedAt = Date.now();
+  if (!(await withDbRetry("cron", () => prisma.$queryRaw`SELECT 1`).then(() => true, () => false))) {
+    return NextResponse.json({ error: "database_unreachable" }, { status: 503 });
+  }
   const [r, bots, mail, taskCalendars] = await Promise.all([
     sendMorningPushes(now, Date.now() + 50_000).catch((err: unknown) => {
       console.error("[cron] notifications failed:", err);

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { DEFAULT_PUSH_HOUR, deviceLabel, parseHour, validateSubscription } from "@/lib/push";
 import { safeTimeZone } from "@/lib/calendar";
 import { pushPublicKey } from "@/lib/push-server";
+import { parseMuted } from "@/lib/notify";
 import { consume, HOUR } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -20,20 +21,27 @@ export async function GET() {
       select: { endpoint: true, device: true, createdAt: true, lastSentAt: true },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.user.findUnique({ where: { id: session.user.id }, select: { pushHour: true, timeZone: true } }).catch(() => null),
+    prisma.user.findUnique({ where: { id: session.user.id }, select: { pushHour: true, timeZone: true, pushMuted: true } }).catch(() => null),
   ]);
   return NextResponse.json({
     publicKey: pushPublicKey(),
     devices,
     hour: user?.pushHour ?? DEFAULT_PUSH_HOUR,
     timeZone: safeTimeZone(user?.timeZone),
+    muted: user?.pushMuted ?? [],
   });
 }
 
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
-  const body = (await req.json().catch(() => null)) as { hour?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { hour?: unknown; muted?: unknown } | null;
+  if (body?.muted !== undefined) {
+    const muted = parseMuted(body.muted);
+    if (!muted) return NextResponse.json({ error: "invalid" }, { status: 400 });
+    await prisma.user.update({ where: { id: session.user.id }, data: { pushMuted: muted } });
+    return NextResponse.json({ ok: true, muted });
+  }
   const hour = parseHour(body?.hour);
   if (hour === null) return NextResponse.json({ error: "invalid", message: "Pick an hour from 0 to 23." }, { status: 400 });
   await prisma.user.update({ where: { id: session.user.id }, data: { pushHour: hour } });

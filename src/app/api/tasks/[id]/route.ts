@@ -8,6 +8,7 @@ import { afterTaskStatusChange } from "@/lib/automation/engine";
 import { parseTaskPatch } from "@/lib/task-input";
 import { completedAtChange } from "@/lib/task-completion";
 import { logActivity } from "@/lib/activity";
+import { notifyAssigned } from "@/lib/notify";
 import { removeTaskEvents, syncTasksToCalendar } from "@/lib/task-calendar";
 import {
   getScope,
@@ -79,6 +80,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (updated.assigneeId !== task.assigneeId) {
     const who = updated.assigneeId ? updated.assignee?.name || "a teammate" : "nobody";
     await logActivity(scope, { ...event, verb: "assigned", summary: `${updated.title} → ${who}` });
+    await notifyAssigned(scope.userId, scope.workspaceId, updated, updated.assigneeId, task.assigneeId);
   }
   if (body.title !== undefined || body.status !== undefined || body.dueDate !== undefined || body.assigneeId !== undefined) {
     await syncTasksToCalendar([updated.id]);

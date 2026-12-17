@@ -141,6 +141,7 @@ model User {
   pushSubscriptions PushSubscription[]
   emailScanItems    EmailScanItem[]
   emailScanState    EmailScanState?
+  notifications     Notification[]
   id                String              @id @default(cuid())
   name              String?
   email             String?             @unique
@@ -154,6 +155,7 @@ model User {
   workspaceType     WorkspaceType?
   timeZone          String?
   pushHour          Int?
+  pushMuted         String[]       @default([])
   onboarded         Boolean        @default(false)
   onboardingAnswers Json?
   botsSeededAt      DateTime?
@@ -1055,4 +1057,21 @@ model EmailProposal {
   updatedAt DateTime      @updatedAt
 
   @@index([itemId, status])
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId String?
+  kind        String
+  title       String
+  body        String    @db.Text
+  link        String?
+  dedupeKey   String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt])
 }

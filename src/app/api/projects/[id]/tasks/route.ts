@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { scopeFilter } from "@/lib/ai/scope";
 import { getScope, isValidAssignee, taskAccessWhere } from "@/lib/task-access";
 import { logActivity } from "@/lib/activity";
+import { notifyAssigned } from "@/lib/notify";
 import { parseTaskCreate } from "@/lib/task-input";
 import { syncTasksToCalendar } from "@/lib/task-calendar";
 
@@ -58,6 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   });
 
   await logActivity(scope, { verb: "created", targetKind: "TASK", targetId: task.id, projectId: params.id, summary: task.title });
+  await notifyAssigned(scope.userId, scope.workspaceId, task, task.assigneeId);
   if (task.dueDate) await syncTasksToCalendar([task.id]);
   return NextResponse.json(task);
 }

@@ -23,6 +23,7 @@ import { isCommentTarget, parseCommentBody } from "@/lib/comments";
 import { targetProject } from "@/lib/comment-target";
 import { MAX_AI_STICKIES, rightOfContent, stickyGroup } from "@/lib/board-templates";
 import { dropNulls } from "./tool-schema";
+import { notifyAssigned } from "@/lib/notify";
 
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 function pick<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
@@ -789,6 +790,7 @@ export async function runTool(
       if (updated.assigneeId !== task.assigneeId) {
         const who = updated.assigneeId ? updated.assignee?.name || "a teammate" : "nobody";
         await logActivity(scope, { verb: "assigned", targetKind: "TASK", targetId: updated.id, projectId: task.projectId, summary: `${updated.title} → ${who}` });
+        await notifyAssigned(scope.userId, scope.workspaceId, updated, updated.assigneeId, task.assigneeId);
         await syncTasksToCalendar([updated.id]);
       }
       return { ok: true, updated: { id: updated.id, title: updated.title, assigneeId: updated.assigneeId } };

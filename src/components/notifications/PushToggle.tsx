@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Bell, BellOff, Loader2, Share } from "lucide-react";
 import { currentEndpoint, disablePush, enablePush, pushSupport, type PushSupport } from "@/lib/push-client";
 import { track } from "@/lib/analytics";
-import { DEFAULT_PUSH_HOUR, hourLabel } from "@/lib/push";
+import { DEFAULT_PUSH_HOUR, hourLabel, PUSH_KIND_LABELS, PUSH_KINDS } from "@/lib/push";
 
 type State = "loading" | "off" | "on" | "busy";
 
@@ -16,6 +16,7 @@ export function PushToggle({ compact = false, onEnabled }: { compact?: boolean; 
   const [hour, setHour] = useState<number>(DEFAULT_PUSH_HOUR);
   const [timeZone, setTimeZone] = useState<string>("");
   const [hourMsg, setHourMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [muted, setMuted] = useState<string[]>([]);
 
   useEffect(() => {
     const s = pushSupport();
@@ -23,7 +24,7 @@ export function PushToggle({ compact = false, onEnabled }: { compact?: boolean; 
     let active = true;
     Promise.all([
       fetch("/api/push", { cache: "no-store" }).then((r) =>
-        r.ok ? (r.json() as Promise<{ publicKey: string | null; devices: { endpoint: string }[]; hour?: number; timeZone?: string }>) : null
+        r.ok ? (r.json() as Promise<{ publicKey: string | null; devices: { endpoint: string }[]; hour?: number; timeZone?: string; muted?: string[] }>) : null
       ),
       currentEndpoint().catch(() => null),
     ])
@@ -32,6 +33,7 @@ export function PushToggle({ compact = false, onEnabled }: { compact?: boolean; 
         setPublicKey(data?.publicKey ?? null);
         if (typeof data?.hour === "number") setHour(data.hour);
         if (data?.timeZone) setTimeZone(data.timeZone);
+        if (Array.isArray(data?.muted)) setMuted(data.muted);
         setState(endpoint && data?.devices.some((d) => d.endpoint === endpoint) ? "on" : "off");
       })
       .catch(() => active && setState("off"));
@@ -93,6 +95,21 @@ export function PushToggle({ compact = false, onEnabled }: { compact?: boolean; 
     } else {
       setHour(previous);
       setHourMsg({ kind: "error", text: "Couldn't save the time. Try again." });
+    }
+  }
+
+  async function toggleKind(kind: string) {
+    const previous = muted;
+    const next = muted.includes(kind) ? muted.filter((k) => k !== kind) : [...muted, kind];
+    setMuted(next);
+    const res = await fetch("/api/push", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ muted: next }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setMuted(previous);
+      setMessage({ kind: "error", text: "Couldn't save that. Try again." });
     }
   }
 
@@ -173,6 +190,16 @@ export function PushToggle({ compact = false, onEnabled }: { compact?: boolean; 
           </button>
         )}
       </div>
+      <fieldset className="space-y-1.5">
+        <legend className="text-sm text-muted mb-1.5">Send a push notification when</legend>
+        {PUSH_KINDS.map((kind) => (
+          <label key={kind} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={!muted.includes(kind)} onChange={() => void toggleKind(kind)} />
+            {PUSH_KIND_LABELS[kind]}
+          </label>
+        ))}
+        <p className="text-xs text-muted">Everything also shows under the bell at the top of each page.</p>
+      </fieldset>
       {message && (
         <p role={message.kind === "error" ? "alert" : "status"} className={`text-xs ${message.kind === "error" ? "text-red-600" : "text-signal"}`}>
           {message.text}

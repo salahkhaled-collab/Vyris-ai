@@ -4,7 +4,7 @@ import { getScopeForWorkspace } from "@/lib/task-access";
 import { runAssistantTurn } from "@/lib/ai/assistant";
 import { safeTimeZone } from "@/lib/calendar";
 import { isBotRunDue, scheduleOf } from "@/lib/bot-schedule";
-import { sendToUser } from "@/lib/push-server";
+import { notify } from "@/lib/notify";
 import { isRuleBot } from "@/lib/bots-rules";
 import { runRuleBot } from "@/lib/bots-rules-server";
 
@@ -110,12 +110,15 @@ export async function executeRun(runId: string): Promise<{ id: string; status: s
   }
   await prisma.botRun.update({ where: { id: run.id }, data: { status, reply, actions: actions as Prisma.InputJsonValue } });
   await pruneRuns(bot.id).catch(() => null);
-  if (!quiet) await sendToUser(bot.ownerId, {
-    title: `${bot.name} finished`,
-    body: status === "SUCCESS" && actions.length ? `${actions.length} change${actions.length === 1 ? "" : "s"} waiting for your approval` : reply.slice(0, 140),
-    url: "/bots",
-    tag: `bot-${bot.id}`,
-  }).catch(() => null);
+  if (!quiet) await notify(
+    bot.ownerId,
+    bot.workspaceId,
+    "bot",
+    `${bot.name} finished`,
+    status === "SUCCESS" && actions.length ? `${actions.length} change${actions.length === 1 ? "" : "s"} waiting for your approval` : reply.slice(0, 140),
+    "/bots",
+    `bot:${run.id}`
+  );
   return { id: run.id, status };
 }
 
