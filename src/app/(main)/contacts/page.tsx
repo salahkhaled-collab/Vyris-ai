@@ -19,7 +19,7 @@ interface Contact {
   teamId: string | null;
 }
 
-const TAGS = ["Investor", "Press", "Client", "Partner", "Advisor", "Other"];
+const TAGS = ["Client", "Partner", "Investor", "Press", "Advisor", "Other"];
 
 const tagTone: Record<string, string> = {
   Investor: "text-brass bg-brass-soft",
@@ -30,7 +30,7 @@ const tagTone: Record<string, string> = {
   Other:    "text-muted bg-panel-2",
 };
 
-const emptyForm = { name: "", email: "", phone: "", company: "", role: "", notes: "", tag: "" };
+const emptyForm = { name: "", email: "", phone: "", company: "", role: "", notes: "", tag: "Client" };
 
 interface TeamMember {
   id: string;
@@ -64,23 +64,18 @@ interface PendingInvite {
 type Tab = "team" | "personal";
 
 export default function ContactsPage() {
-  const [tab, setTab] = useState<Tab>("team");
+  const [tab, setTab] = useState<Tab>("personal");
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "team") setTab("team");
+  }, []);
 
   return (
     <>
-      <Topbar eyebrow="Operations" title="Contacts" />
+      <Topbar eyebrow="Operations" title="Clients & contacts" />
 
       <main className="flex-1 overflow-y-auto scroll-thin px-6 lg:px-10 py-8 space-y-6">
         <div className="flex items-center gap-2 bg-panel-2 rounded-full p-1 w-fit">
-          <button
-            onClick={() => setTab("team")}
-            className={cn(
-              "px-4 py-1.5 rounded-full text-sm transition-colors",
-              tab === "team" ? "bg-panel shadow-sm text-ink-text" : "text-muted hover:text-ink-text"
-            )}
-          >
-            Team
-          </button>
           <button
             onClick={() => setTab("personal")}
             className={cn(
@@ -88,7 +83,16 @@ export default function ContactsPage() {
               tab === "personal" ? "bg-panel shadow-sm text-ink-text" : "text-muted hover:text-ink-text"
             )}
           >
-            Personal
+            Clients &amp; contacts
+          </button>
+          <button
+            onClick={() => setTab("team")}
+            className={cn(
+              "px-4 py-1.5 rounded-full text-sm transition-colors",
+              tab === "team" ? "bg-panel shadow-sm text-ink-text" : "text-muted hover:text-ink-text"
+            )}
+          >
+            Team members
           </button>
         </div>
 
@@ -596,8 +600,8 @@ function PersonalTab() {
       {loading && <div className="text-sm text-muted py-8 text-center">Loading contacts…</div>}
       {!loading && filtered.length === 0 && !creating && (
         <Panel className="p-10 text-center">
-          <div className="text-sm font-medium mb-1">No contacts yet</div>
-          <div className="text-xs text-muted">Track investors, press, clients, and partners outside your team here.</div>
+          <div className="text-sm font-medium mb-1">No clients or contacts yet</div>
+          <div className="text-xs text-muted">Your client list: add clients, suppliers and partners. Tag someone Client to see them under the Client filter.</div>
         </Panel>
       )}
 
