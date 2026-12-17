@@ -39,6 +39,16 @@ export function deviceLabel(userAgent: string | null | undefined): string {
   return os ? `${browser} on ${os}` : browser;
 }
 
+export const NOTIFY_KINDS = ["mention", "assigned", "review", "due", "bot"] as const;
+export type NotifyKind = (typeof NOTIFY_KINDS)[number];
+export const PUSH_KINDS: NotifyKind[] = ["mention", "assigned", "review", "bot"];
+export const PUSH_KIND_LABELS: Record<string, string> = {
+  mention: "Someone mentions you",
+  assigned: "A task is assigned to you",
+  review: "New emails wait in Review",
+  bot: "A bot finishes a run",
+};
+
 export const DEFAULT_PUSH_HOUR = 7;
 
 export function parseHour(v: unknown): number | null {

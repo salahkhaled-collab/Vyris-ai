@@ -10,14 +10,21 @@ export function pushPublicKey(): string | null {
   return process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY ? process.env.VAPID_PUBLIC_KEY : null;
 }
 
+export function vapidSubject(): string {
+  const set = process.env.VAPID_SUBJECT?.trim();
+  if (set && /^(mailto:|https:\/\/)/.test(set)) return set;
+  const admin = (process.env.ADMIN_EMAILS ?? "").split(",")[0]?.trim();
+  if (admin && /^[^\s@]+@[^\s@]+$/.test(admin)) return `mailto:${admin}`;
+  return SITE_URL.startsWith("https://") ? SITE_URL : "https://vyris.vercel.app";
+}
+
 let configured = false;
 function configure(): boolean {
   if (configured) return true;
   const pub = process.env.VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) return false;
-  const subject = process.env.VAPID_SUBJECT || (SITE_URL.startsWith("https://") ? SITE_URL : "https://vyris.vercel.app");
-  webpush.setVapidDetails(subject, pub, priv);
+  webpush.setVapidDetails(vapidSubject(), pub, priv);
   configured = true;
   return true;
 }

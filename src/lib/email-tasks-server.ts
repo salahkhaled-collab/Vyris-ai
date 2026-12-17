@@ -1,5 +1,6 @@
 import type { Prisma, TaskPriority } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { notify } from "@/lib/notify";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
 import { completeWithPythonLlm, pythonLlmConfigured } from "@/lib/ai/python-client";
 import { getActiveWorkspace } from "@/lib/workspace";
@@ -144,6 +145,7 @@ export async function scanMailbox(scope: Scope, now = new Date(), deps: ScanDeps
   }
 
   let proposed = 0;
+  let urgent = 0;
   for (const e of emails) {
     const p = parsed[e.m.id] ?? { note: "", tasks: [], reply: null };
     const detail = taskDetail(p.note, e.m.from, e.m.subject, e.body);
@@ -178,11 +180,23 @@ export async function scanMailbox(scope: Scope, now = new Date(), deps: ScanDeps
         },
       });
       proposed += rows.length;
+      urgent += p.tasks.filter((t) => t.priority === "URGENT" || t.priority === "HIGH").length;
     } catch (err) {
       if (!isUnique(err)) throw err;
     }
   }
   await saveState(userId, now, newest);
+  if (proposed > 0) {
+    await notify(
+      userId,
+      scope.workspaceId,
+      "review",
+      urgent ? `${urgent} urgent item${urgent === 1 ? "" : "s"} from your email` : `${proposed} suggestion${proposed === 1 ? "" : "s"} from your email`,
+      `${proposed} suggestion${proposed === 1 ? "" : "s"} from new email ${proposed === 1 ? "waits" : "wait"} in Review${urgent ? `, ${urgent} marked urgent` : ""}.`,
+      "/review",
+      `review:${now.toISOString().slice(0, 13)}`
+    );
+  }
   return { status: "ok", proposed };
 }
 

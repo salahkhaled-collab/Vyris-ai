@@ -1,6 +1,7 @@
 "use client";
 
 import { Search, type LucideIcon } from "lucide-react";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 interface TopbarProps {
   eyebrow: string;
@@ -19,7 +20,8 @@ export function Topbar({ eyebrow, title, titleIcon: TitleIcon, statusText }: Top
           <h1 className="font-display text-[30px] leading-9 line-clamp-2 break-words lg:text-2xl lg:leading-normal">{title}</h1>
         </div>
       </div>
-      <div className="flex items-center gap-4 shrink-0">
+      <div className="flex items-center gap-2 md:gap-4 shrink-0">
+        <NotificationBell />
         <button
           onClick={() =>
             window.dispatchEvent(

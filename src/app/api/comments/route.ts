@@ -6,6 +6,8 @@ import { getScope } from "@/lib/task-access";
 import { workspaceMembersWhere } from "@/lib/workspace";
 import { logActivity } from "@/lib/activity";
 import { targetProject } from "@/lib/comment-target";
+import { notify } from "@/lib/notify";
+import { eventHref } from "@/lib/activity-format";
 import {
   commentSelect,
   filterMentions,
@@ -74,5 +76,12 @@ export async function POST(req: NextRequest) {
     projectId,
     summary: input.body.slice(0, 100),
   });
+  const link = eventHref({ verb: "commented", targetKind: input.targetKind, targetId: input.targetId, projectId });
+  const who = session.user.name || session.user.email || "Someone";
+  await Promise.all(
+    filterMentions(input.mentions, members.map((m) => m.id))
+      .filter((id) => id !== scope.userId)
+      .map((id) => notify(id, scope.workspaceId, "mention", `${who} mentioned you`, input.body, link, `mention:${comment.id}`))
+  );
   return NextResponse.json({ comment });
 }
