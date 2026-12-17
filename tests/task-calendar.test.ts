@@ -38,7 +38,7 @@ assert.equal(outlookBody(timed).isAllDay, false);
 
 const scoped = calendarTaskWhere("u1");
 assert.deepEqual(scoped.OR, [{ assigneeId: "u1" }, { assigneeId: null, ownerId: "u1" }], "the assignee holds the event, else the owner");
-assert.deepEqual(scoped.project, { workspace: { members: { some: { userId: "u1" } } } }, "only workspaces the user is still in");
+assert.deepEqual(scoped.project, { workspace: { isDemo: false, members: { some: { userId: "u1" } } } }, "only real workspaces the user is still in");
 assert.deepEqual(myCalendarTasksWhere({ userId: "u1", workspaceId: "w1", teamId: null }).project, { workspaceId: "w1" });
 
 const now = Date.now();

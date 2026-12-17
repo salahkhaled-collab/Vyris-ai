@@ -5,6 +5,7 @@ import { MobileNav } from "@/components/layout/MobileNav";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { GlobalAIChat } from "@/components/layout/GlobalAIChat";
 import { ActivityPing } from "@/components/layout/ActivityPing";
+import { DemoBanner } from "@/components/demo/DemoBanner";
 
 export default function DashboardLayout({
   children,
@@ -28,6 +29,7 @@ export default function DashboardLayout({
         <Suspense fallback={null}>
           <AuthErrorNotice connect />
         </Suspense>
+        <DemoBanner />
         {children}
       </div>
       <MobileNav />

@@ -5,6 +5,7 @@ import { syncTasksToCalendar } from "@/lib/task-calendar";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
 import { completeWithPythonLlm, pythonLlmConfigured } from "@/lib/ai/python-client";
 import { getActiveWorkspace } from "@/lib/workspace";
+import { isDemoWorkspace } from "@/lib/demo";
 import { logActivity } from "@/lib/activity";
 import { consume, DAY, MINUTE } from "@/lib/rate-limit";
 import { safeTimeZone } from "@/lib/calendar";
@@ -204,7 +205,7 @@ export async function scanMailbox(scope: Scope, now = new Date(), deps: ScanDeps
 export async function scanForUser(userId: string, now = new Date(), deps: ScanDeps = liveDeps): Promise<ScanResult | null> {
   try {
     const ws = await getActiveWorkspace(userId);
-    if (ws.mode === "STUDENT") {
+    if (ws.mode === "STUDENT" || (await isDemoWorkspace(ws.workspaceId))) {
       await saveState(userId, now, null);
       return null;
     }
@@ -306,7 +307,7 @@ export function parseEdits(body: unknown): Edits | { error: string } {
 
 type Tx = Prisma.TransactionClient;
 
-async function projectFor(tx: Tx, scope: Scope, wanted: string | null): Promise<string> {
+export async function projectFor(tx: Tx, scope: Scope, wanted: string | null): Promise<string> {
   if (wanted) {
     const p = await tx.project.findFirst({ where: { id: wanted, ...scopeFilter(scope), status: "ACTIVE" }, select: { id: true } });
     if (p) return p.id;

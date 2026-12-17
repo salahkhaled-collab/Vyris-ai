@@ -7,6 +7,7 @@ import { getScope } from "@/lib/task-access";
 import { getActiveWorkspace } from "@/lib/workspace";
 import { consume, MINUTE } from "@/lib/rate-limit";
 import { countPending, listPending, scanMailbox } from "@/lib/email-tasks-server";
+import { isDemoWorkspace } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,12 +17,13 @@ export async function GET(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   const scope = await getScope(session.user.id);
   if (req.nextUrl.searchParams.get("count") === "1") return NextResponse.json({ count: await countPending(scope) });
-  const [items, projects, state] = await Promise.all([
+  const [items, projects, state, demo] = await Promise.all([
     listPending(scope),
     prisma.project.findMany({ where: { ...scopeFilter(scope), status: "ACTIVE" }, select: { id: true, title: true }, orderBy: { title: "asc" }, take: 200 }),
     prisma.emailScanState.findUnique({ where: { userId: scope.userId }, select: { scannedAt: true } }),
+    isDemoWorkspace(scope.workspaceId),
   ]);
-  return NextResponse.json({ items, projects, scannedAt: state?.scannedAt ?? null });
+  return NextResponse.json({ items, projects, scannedAt: state?.scannedAt ?? null, demo });
 }
 
 const MESSAGES: Record<string, string | null> = {
@@ -37,6 +39,7 @@ export async function POST() {
   if (!session?.user?.id) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   const ws = await getActiveWorkspace(session.user.id);
   if (ws.mode === "STUDENT") return NextResponse.json({ error: "work_only", message: "Email review is for work workspaces." }, { status: 400 });
+  if (await isDemoWorkspace(ws.workspaceId)) return NextResponse.json({ status: "demo", proposed: 0, message: "This is the demo workspace, so it only shows sample email." });
   if (!(await consume(`email-scan-open:${session.user.id}`, 1, 2 * MINUTE))) {
     return NextResponse.json({ status: "recent", proposed: 0, message: null });
   }
