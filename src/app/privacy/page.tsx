@@ -42,7 +42,7 @@ export default function PrivacyPolicyPage() {
 
           <h1 className="font-display text-4xl mb-2 text-ink-text">Privacy Policy</h1>
           <p className="text-muted text-[13px] mb-10">
-            Last updated: 2 December 2026
+            Last updated: 17 December 2026
           </p>
 
           <div className="text-sm leading-relaxed text-ink-text/80 space-y-6">
@@ -212,7 +212,9 @@ export default function PrivacyPolicyPage() {
               database provider (Neon), our AI model provider (Groq) for the AI
               features described above, and our email delivery provider (Resend),
               which sends your morning brief and alerts to your own address if neither
-              Gmail nor Outlook is connected.
+              Gmail nor Outlook is connected. If you buy a paid plan, Paddle, our merchant
+              of record, collects your payment details directly; we only receive your
+              subscription status and Paddle customer ID.
             </p>
 
             <h2 className="font-display text-2xl text-ink-text mt-12 mb-4 border-b border-line pb-2">

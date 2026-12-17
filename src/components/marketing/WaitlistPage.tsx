@@ -253,6 +253,7 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
             <a href="#how" className="transition-colors hover:text-ink-text">How it works</a>
             <a href="#about" className="transition-colors hover:text-ink-text">About</a>
             <a href="#faq" className="transition-colors hover:text-ink-text">FAQ</a>
+            <Link href={`${appUrl}/pricing`} className="transition-colors hover:text-ink-text">Pricing</Link>
           </nav>
           <div className="flex items-center gap-3">
             <Link href="/waitlist/ar" lang="ar" dir="rtl" className="text-sm text-muted transition-colors hover:text-ink-text">
@@ -512,6 +513,7 @@ export function WaitlistPage({ appUrl = "" }: { appUrl?: string } = {}) {
             <span>© {new Date().getFullYear()} Vyris. Built in Cairo.</span>
           </div>
           <div className="flex items-center gap-6">
+            <Link href={`${appUrl}/pricing`} className="transition-colors hover:text-ink-text">Pricing</Link>
             <Link href="/privacy" className="transition-colors hover:text-ink-text">Privacy</Link>
             <Link href="/terms" className="transition-colors hover:text-ink-text">Terms</Link>
             <Link href={`${appUrl}/login`} className="transition-colors hover:text-ink-text">Log in</Link>

@@ -1076,3 +1076,30 @@ model Notification {
   @@unique([userId, dedupeKey])
   @@index([userId, createdAt])
 }
+
+enum BillingPlan {
+  FREE
+  PRO
+  TEAM
+}
+
+model Subscription {
+  id                   String      @id @default(cuid())
+  workspaceId          String      @unique
+  plan                 BillingPlan @default(FREE)
+  status               String?
+  paddleSubscriptionId String?     @unique
+  paddleCustomerId     String?
+  trialEndsAt          DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean     @default(false)
+  lastEventAt          DateTime?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+}
+
+model BillingEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
+}

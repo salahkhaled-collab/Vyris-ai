@@ -113,6 +113,16 @@ export default function SettingsPage() {
         </section>
 
         <section className="bg-panel border border-line rounded-2xl p-6">
+          <h2 className="font-display text-xl mb-1">Billing</h2>
+          <p className="text-sm text-muted mb-4">
+            Your workspace&apos;s plan, trial and usage.
+          </p>
+          <Link href="/settings/billing" className="text-sm text-brass hover:underline">
+            Plan and billing
+          </Link>
+        </section>
+
+        <section className="bg-panel border border-line rounded-2xl p-6">
           <h2 className="font-display text-xl mb-1">Morning reminder</h2>
           <p className="text-sm text-muted mb-4">
             A notification at the time you choose with what you have today: who&apos;s waiting on you, what&apos;s late, your

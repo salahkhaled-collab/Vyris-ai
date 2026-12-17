@@ -42,7 +42,7 @@ export default function TermsPage() {
 
           <h1 className="font-display text-4xl mb-2 text-ink-text">Terms of Service</h1>
           <p className="text-muted text-[13px] mb-10">
-            Last updated: July 15, 2026
+            Last updated: December 17, 2026
           </p>
 
           <div className="text-sm leading-relaxed text-ink-text/80 space-y-6">
@@ -99,8 +99,12 @@ export default function TermsPage() {
               4. Subscription and billing
             </h2>
             <p>
-              Vyris is currently offered free of charge during its beta period.
-              We will provide notice before introducing paid plans.
+              Vyris has a free plan and paid monthly plans (Pro and Team), listed on our{" "}
+              <a href="/pricing" className="text-brass hover:underline">pricing page</a>. Paid plans are
+              sold by Paddle.com, our merchant of record, which handles payment, sales tax,
+              invoices and refunds under its own buyer terms. A free trial, where offered,
+              turns into a paid subscription when it ends unless you cancel first. You can
+              cancel any time; your plan stays active until the end of the period you paid for.
             </p>
 
             <h2 className="font-display text-2xl text-ink-text mt-12 mb-4 border-b border-line pb-2">
