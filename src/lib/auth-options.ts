@@ -10,6 +10,7 @@ import { getActiveWorkspace } from "@/lib/workspace";
 import { BASE_GOOGLE_SCOPES, shouldReplaceGrant } from "@/lib/google-scopes";
 import { OUTLOOK_PROVIDER, OUTLOOK_SCOPES, isOutlookConfigured, outlookTenant } from "@/lib/microsoft";
 import { clientIp, consume, resetLimit, MINUTE } from "@/lib/rate-limit";
+import { billingEnabled, inboxLimitReached } from "@/lib/billing";
 
 const LOGIN_FAILURES_ALLOWED = 10;
 const LOGIN_FAILURES_PER_EMAIL = 50;
@@ -131,6 +132,19 @@ export const authOptions: NextAuthOptions = {
 
   callbacks: {
     async signIn({ account }) {
+      if (account && (account.provider === "google" || account.provider === OUTLOOK_PROVIDER) && billingEnabled()) {
+        const known = await prisma.account.findUnique({
+          where: { provider_providerAccountId: { provider: account.provider, providerAccountId: account.providerAccountId } },
+          select: { userId: true },
+        });
+        const current = known ? null : await getServerSession(authOptions).catch(() => null);
+        const currentId = current?.user?.id;
+        if (currentId) {
+          const ws = await getActiveWorkspace(currentId);
+          if (await inboxLimitReached(currentId, ws.workspaceId, OUTLOOK_PROVIDER)) return "/settings/billing?limit=inbox";
+        }
+      }
+
       if (account?.provider === "google" && account.access_token) {
         const existing = await prisma.account.findFirst({
           where: { provider: "google", providerAccountId: account.providerAccountId },

@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { setActiveWorkspaceTx } from "@/lib/workspace";
+import { seatLimitReached } from "@/lib/billing";
 
 interface AcceptBody {
   token: string;
@@ -69,6 +70,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "already_member", message: "You're already on this team." },
       { status: 409 }
+    );
+  }
+
+  if (await seatLimitReached(workspace.id, invite.teamId, false)) {
+    return NextResponse.json(
+      { error: "seat_limit", message: "This team has no free seats on its plan. Ask the owner to upgrade, then try again." },
+      { status: 402 }
     );
   }
 

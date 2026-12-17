@@ -15,6 +15,7 @@ import { withGoogleToken } from "@/lib/google-token";
 import { getMailboxAddressStrict, getThreadForMessage, listInbox, parseRecipient, type GmailThread, type InboxMessage } from "@/lib/gmail";
 import { getOutlookMailboxAddress, getOutlookThreadForMessage, listOutlookInbox, mailSourceFor, withMicrosoftToken } from "@/lib/microsoft";
 import { replySubject } from "@/lib/inbox-ai";
+import { proposalLimitReached } from "@/lib/billing";
 import {
   MAX_EMAILS_PER_RUN,
   SCAN_WINDOW_DAYS,
@@ -69,7 +70,7 @@ export const liveDeps: ScanDeps = {
   },
 };
 
-export type ScanResult = { status: "ok" | "no_mail" | "ai_off" | "limited" | "ai_unreadable"; proposed: number };
+export type ScanResult = { status: "ok" | "no_mail" | "ai_off" | "limited" | "plan_limit" | "ai_unreadable"; proposed: number };
 
 function isUnique(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
@@ -107,6 +108,10 @@ export async function scanMailbox(scope: Scope, now = new Date(), deps: ScanDeps
   if (deps === liveDeps && !pythonLlmConfigured()) {
     await saveState(userId, now, null);
     return { status: "ai_off", proposed: 0 };
+  }
+  if (await proposalLimitReached(scope.workspaceId, now)) {
+    await saveState(userId, now, null);
+    return { status: "plan_limit", proposed: 0 };
   }
   if (!(await consume(`email-scan:${userId}`, DAILY_AI_CALLS, DAY))) {
     await saveState(userId, now, null);
