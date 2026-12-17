@@ -17,9 +17,10 @@ assert.equal(dueLabel(null, now), null);
 const old = ["projects", "risks", "hide:bets", "objectives", "decisions"];
 assert.equal(isValidLayout(old), true);
 const p = parseLayout(old);
-assert.deepEqual(p.order, ["projects", "mytasks", "activity"], "saved order kept, hidden-feature tiles dropped, new tiles appended");
-assert.deepEqual(p.hidden, [], "a hidden-feature tile is not offered back");
-assert.deepEqual(DEFAULT_ORDER, ["mytasks", "projects", "activity"]);
+assert.deepEqual(p.order, ["projects", "risks", "objectives", "decisions", "mytasks", "activity"], "saved order kept, missing tiles appended");
+assert.deepEqual(p.hidden, ["bets"], "a tile the user hid stays hidden");
+assert.deepEqual(parseLayout(["mytasks", "projects", "activity"]).order, ["mytasks", "projects", "activity", "objectives", "decisions", "risks", "bets"], "layouts saved while tiles were hidden get them back");
+assert.deepEqual(DEFAULT_ORDER, ["mytasks", "projects", "objectives", "decisions", "risks", "bets", "activity"]);
 assert.equal(isValidLayout(["objectives", "hide:risks"]), true, "old saved layouts still validate");
 assert.equal(DEFAULT_ORDER[0], "mytasks", "new users see their tasks first");
 
