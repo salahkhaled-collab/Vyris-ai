@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { syncTasksToCalendar } from "@/lib/task-calendar";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
 import { getScopeForWorkspace, taskAccessWhere } from "@/lib/task-access";
 import { overdueCutoff } from "@/lib/attention";
@@ -145,7 +146,8 @@ async function createFollowUp(rule: RuleRow, action: Extract<RuleAction, { type:
   const title = renderTitle(action.title, { task: task.title, project: task.projectTitle });
   const dueDate = new Date(Date.now() + action.dueInDays * 86_400_000);
   dueDate.setUTCHours(0, 0, 0, 0);
-  await prisma.task.create({ data: { title, projectId: project.id, ownerId: rule.ownerId, dueDate } });
+  const created = await prisma.task.create({ data: { title, projectId: project.id, ownerId: rule.ownerId, dueDate }, select: { id: true } });
+  await syncTasksToCalendar([created.id]);
   return { status: "SUCCESS", detail: `Created task "${title}"` };
 }
 

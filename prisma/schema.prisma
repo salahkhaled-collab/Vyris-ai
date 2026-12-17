@@ -157,6 +157,7 @@ model User {
   onboarded         Boolean        @default(false)
   onboardingAnswers Json?
   botsSeededAt      DateTime?
+  taskCalendar      Boolean?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -547,12 +548,18 @@ model Task {
 
   emailProposal EmailProposal?
 
+  calendarEventId String?
+  calendarSig     String?
+  calendarUserId  String?
+  calendarError   String?
+
   @@index([assigneeId])
   @@index([projectId])
   @@index([parentId])
   @@index([ownerId])
   @@index([objectiveId])
   @@index([strategicBetId])
+  @@index([calendarUserId])
 }
 
 model Contact {

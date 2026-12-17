@@ -1,5 +1,6 @@
 import type { Prisma, TaskPriority } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { syncTasksToCalendar } from "@/lib/task-calendar";
 import { scopeFilter, type Scope } from "@/lib/ai/scope";
 import { completeWithPythonLlm, pythonLlmConfigured } from "@/lib/ai/python-client";
 import { getActiveWorkspace } from "@/lib/workspace";
@@ -342,6 +343,7 @@ export async function decideProposal(scope: Scope, id: string, action: "approve"
   });
   if ("created" in result && result.created && result.taskId) {
     await logActivity(scope, { verb: "created", targetKind: "TASK", targetId: result.taskId, projectId: result.created.projectId, summary: result.created.title });
+    await syncTasksToCalendar([result.taskId]);
     return { ok: true, taskId: result.taskId };
   }
   return result;

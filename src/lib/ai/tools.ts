@@ -1,5 +1,6 @@
 import { eventKind } from "@/lib/event-kind";
 import { prisma } from "@/lib/prisma";
+import { syncTasksToCalendar } from "@/lib/task-calendar";
 import { ownedFilter, scopeFilter, type Scope } from "./scope";
 import { workspaceMembersWhere } from "@/lib/workspace";
 import { saveMemory } from "@/lib/memory";
@@ -713,6 +714,7 @@ export async function runTool(
         select: { id: true, title: true, status: true, dueDate: true },
       });
       await logActivity(scope, { verb: "created", targetKind: "TASK", targetId: created.id, projectId: match.project.id, summary: created.title });
+      await syncTasksToCalendar([created.id]);
       return { ok: true, created: { ...created, project: match.project.title } };
     }
 
@@ -733,6 +735,7 @@ export async function runTool(
         const verb = updated.status === "DONE" ? "completed" : task.status === "DONE" ? "reopened" : "status";
         const label = updated.status.replace("_", " ").toLowerCase();
         await logActivity(scope, { verb, targetKind: "TASK", targetId: updated.id, projectId: task.projectId, summary: verb === "status" ? `${updated.title} → ${label}` : updated.title });
+        await syncTasksToCalendar([updated.id]);
       }
       return { ok: true, updated };
     }
@@ -786,6 +789,7 @@ export async function runTool(
       if (updated.assigneeId !== task.assigneeId) {
         const who = updated.assigneeId ? updated.assignee?.name || "a teammate" : "nobody";
         await logActivity(scope, { verb: "assigned", targetKind: "TASK", targetId: updated.id, projectId: task.projectId, summary: `${updated.title} → ${who}` });
+        await syncTasksToCalendar([updated.id]);
       }
       return { ok: true, updated: { id: updated.id, title: updated.title, assigneeId: updated.assigneeId } };
     }
@@ -838,6 +842,7 @@ export async function runTool(
       for (const t of created) {
         await logActivity(scope, { verb: "created", targetKind: "TASK", targetId: t.id, projectId: match.project.id, summary: t.title });
       }
+      await syncTasksToCalendar(created.filter((t) => t.dueDate).map((t) => t.id));
       return { ok: true, project: match.project.title, created, skipped };
     }
 
