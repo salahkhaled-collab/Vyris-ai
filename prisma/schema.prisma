@@ -77,6 +77,7 @@ model Workspace {
   name      String
   mode      WorkspaceMode @default(WORK)
   isTeam    Boolean       @default(false)
+  isDemo    Boolean       @default(false)
   teamId    String        @unique
   team      Team          @relation(fields: [teamId], references: [id])
   createdAt DateTime      @default(now())

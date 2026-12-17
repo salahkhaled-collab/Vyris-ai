@@ -4,6 +4,10 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import type { Prisma, TaskStatus } from "@prisma/client";
 import { getScope, taskAccessWhere } from "@/lib/task-access";
+import { parseTaskCreate } from "@/lib/task-input";
+import { projectFor } from "@/lib/email-tasks-server";
+import { logActivity } from "@/lib/activity";
+import { syncTasksToCalendar } from "@/lib/task-calendar";
 
 const TASK_LIST_CAP = 500;
 const STATUSES: TaskStatus[] = ["TODO", "IN_PROGRESS", "BLOCKED", "DONE"];
@@ -74,4 +78,28 @@ export async function GET(req: NextRequest) {
     blocking: blockingOf.map((d) => d.task),
   }));
   return NextResponse.json({ tasks, capped: rows.length === TASK_LIST_CAP });
+}
+
+export async function POST(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
+  }
+  const raw = await req.json().catch(() => null);
+  const body = parseTaskCreate(raw);
+  if ("error" in body) return NextResponse.json(body, { status: 400 });
+  const wanted = (raw as { projectId?: unknown } | null)?.projectId;
+  if (wanted !== undefined && wanted !== null && (typeof wanted !== "string" || wanted.length > 100)) {
+    return NextResponse.json({ error: "invalid_project", message: "Unknown project." }, { status: 400 });
+  }
+
+  const scope = await getScope(session.user.id);
+  const projectId = await projectFor(prisma, scope, (wanted as string | null | undefined) || null);
+  const task = await prisma.task.create({
+    data: { title: body.title, dueDate: body.dueDate, priority: body.priority, projectId, ownerId: scope.userId },
+  });
+
+  await logActivity(scope, { verb: "created", targetKind: "TASK", targetId: task.id, projectId, summary: task.title });
+  if (task.dueDate) await syncTasksToCalendar([task.id]);
+  return NextResponse.json(task, { status: 201 });
 }

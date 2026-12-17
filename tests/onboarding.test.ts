@@ -40,3 +40,26 @@ const without = renderContextBlock({ ...base, user: { name: "A", role: null, tea
 assert.ok(!without.includes("From sign-up"));
 
 console.log("onboarding: ok");
+
+import { checklistProgress, cleanSetupNames, onboardingRedirect, ONBOARDING_ROLES, setupCopy } from "@/lib/onboarding";
+
+assert.equal(onboardingRedirect(true), "/dashboard", "an onboarded user never sees onboarding again");
+assert.equal(onboardingRedirect(false), null);
+assert.equal(onboardingRedirect(null), null);
+assert.deepEqual([...ONBOARDING_ROLES], ["ecommerce", "freelancer", "agency", "other"]);
+assert.deepEqual(cleanOnboardingAnswers({ use: "work", workRole: "ecommerce" }), { use: "work", workRole: "ecommerce" });
+assert.equal(describeAnswers({ use: "work", workRole: "ecommerce" }), "works as: I run online stores");
+assert.deepEqual(cleanSetupNames(["  Nile  Home ", "nile home", "", 3, "Bright Dental"]), ["Nile Home", "Bright Dental"]);
+assert.deepEqual(cleanSetupNames("x"), []);
+assert.equal(cleanSetupNames(Array.from({ length: 30 }, (_, i) => `Client ${i}`)).length, 10);
+assert.equal(setupCopy("ecommerce").clients, false);
+assert.equal(setupCopy("freelancer").clients, true);
+assert.equal(setupCopy("agency").clients, true);
+assert.match(setupCopy("ecommerce").title, /stores/);
+
+const none = { inbox: false, approved: false, calendarSync: false, teammate: false };
+assert.deepEqual(checklistProgress(none), { done: 0, total: 4, next: "inbox", complete: false });
+assert.deepEqual(checklistProgress({ ...none, inbox: true, approved: true }), { done: 2, total: 4, next: "calendarSync", complete: false });
+assert.deepEqual(checklistProgress({ inbox: true, approved: true, calendarSync: true, teammate: true }), { done: 4, total: 4, next: null, complete: true }, "the checklist hides when everything is done");
+
+console.log("onboarding redirect + checklist: ok");

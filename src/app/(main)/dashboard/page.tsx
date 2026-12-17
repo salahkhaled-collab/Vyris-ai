@@ -25,6 +25,7 @@ import { BetsCard } from "@/components/dashboard/BetsCard";
 import { RisksCard } from "@/components/dashboard/RisksCard";
 import { ProjectsCard } from "@/components/dashboard/ProjectsCard";
 import { GetStartedCard } from "@/components/dashboard/GetStartedCard";
+import { NeedsActionCard } from "@/components/dashboard/NeedsActionCard";
 import { CommitmentsCard } from "@/components/dashboard/CommitmentsCard";
 import { StudentHome } from "@/components/study/StudentHome";
 import { TodayView, useGreeting } from "@/components/dashboard/TodayView";
@@ -251,6 +252,7 @@ function WorkDashboard() {
     return (
       <main className="flex-1 overflow-y-auto scroll-thin px-4 pt-4 space-y-4">
         <TodayView variant="phone">
+          <NeedsActionCard />
           <GetStartedCard />
         </TodayView>
         <CommitmentsCard />
@@ -271,6 +273,7 @@ function WorkDashboard() {
 
       <main className="flex-1 overflow-y-auto scroll-thin px-6 lg:px-10 py-6">
         <TodayView variant="desktop" below={<CommitmentsCard />}>
+          <NeedsActionCard />
           <GetStartedCard />
         </TodayView>
         <div className="flex items-center justify-between mb-4">

@@ -10,7 +10,8 @@ import { useUser } from "@/lib/user-context";
 import { compareTasks, dueKey, monthGrid, PRIORITY_RANK, type Priority, type SortKey } from "@/lib/task-view";
 import { reviewLink } from "@/lib/email-tasks";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ListChecks, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListChecks, Plus, X } from "lucide-react";
+import { SampleDataButton } from "@/components/demo/SampleDataButton";
 
 type Status = "TODO" | "IN_PROGRESS" | "BLOCKED" | "DONE";
 interface Brief {
@@ -93,6 +94,7 @@ export default function TasksPage() {
   });
   const [openId, setOpenId] = useState<string | null>(null);
   const [blocking, setBlocking] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -233,7 +235,20 @@ export default function TasksPage() {
               </option>
             ))}
           </select>
+          <button onClick={() => setAdding((a) => !a)} className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-brass text-white">
+            <Plus className="w-3.5 h-3.5" strokeWidth={2} /> New task
+          </button>
         </div>
+
+        {adding && (
+          <NewTaskForm
+            onClose={() => setAdding(false)}
+            onCreated={() => {
+              setAdding(false);
+              void load();
+            }}
+          />
+        )}
 
         {error && (
           <div className="text-sm text-red-600" role="alert">
@@ -249,7 +264,8 @@ export default function TasksPage() {
         {!loading && !loadFailed && shown.length === 0 && (
           <Panel className="p-10 text-center">
             <div className="text-sm font-medium mb-1">No tasks here</div>
-            <div className="text-xs text-muted">Add tasks from a project, or switch to all visible tasks.</div>
+            <div className="text-xs text-muted">Click New task, approve suggestions in Review, or switch to all visible tasks.</div>
+            {tasks.length === 0 && <SampleDataButton className="mt-4" />}
           </Panel>
         )}
 
@@ -807,5 +823,89 @@ function DepRow({ d, onOpen, onRemove }: { d: Brief; onOpen: () => void; onRemov
         <X className="w-3.5 h-3.5" strokeWidth={1.75} />
       </button>
     </div>
+  );
+}
+
+function NewTaskForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [title, setTitle] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [due, setDue] = useState("");
+  const [priority, setPriority] = useState<Priority>("MEDIUM");
+  const [projects, setProjects] = useState<{ id: string; title: string }[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/projects")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setProjects((d.projects ?? []).filter((p: { status: string }) => p.status === "ACTIVE").map((p: { id: string; title: string }) => ({ id: p.id, title: p.title }))))
+      .catch(() => {});
+  }, []);
+
+  async function save() {
+    if (!title.trim()) return;
+    setSaving(true);
+    setFailed(null);
+    const res = await fetch("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, projectId: projectId || null, dueDate: due || null, priority }),
+    }).catch(() => null);
+    setSaving(false);
+    if (!res?.ok) {
+      const d = await res?.json().catch(() => null);
+      return setFailed(d?.message ?? "Couldn't create the task.");
+    }
+    onCreated();
+  }
+
+  return (
+    <Panel className="p-4 space-y-3" aria-label="New task">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-medium">New task</h2>
+        <button onClick={onClose} aria-label="Close" className="text-muted hover:text-ink-text">
+          <X className="w-4 h-4" strokeWidth={1.75} />
+        </button>
+      </div>
+      <input
+        dir="auto"
+        autoFocus
+        value={title}
+        maxLength={300}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && void save()}
+        placeholder="What needs doing?"
+        aria-label="Task title"
+        className={cn(input, "w-full")}
+      />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <select value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Project" className={cn(input, "py-1.5")}>
+          <option value="">Inbox (no project)</option>
+          {projects.filter((p) => p.title !== "Inbox").map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title}
+            </option>
+          ))}
+        </select>
+        <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" className={cn(input, "py-1.5")} />
+        <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)} aria-label="Priority" className={cn(input, "py-1.5")}>
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {PRIORITY_LABEL[p]}
+            </option>
+          ))}
+        </select>
+      </div>
+      {failed && (
+        <div role="alert" className="text-xs text-red-600">
+          {failed}
+        </div>
+      )}
+      <div className="flex justify-end">
+        <button onClick={() => void save()} disabled={saving || !title.trim()} className="px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white disabled:opacity-50">
+          {saving ? "Adding…" : "Add task"}
+        </button>
+      </div>
+    </Panel>
   );
 }

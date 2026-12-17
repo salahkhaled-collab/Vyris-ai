@@ -9,6 +9,7 @@ import { Panel } from "@/components/ui/Panel";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { cn } from "@/lib/utils";
 import { reviewLink } from "@/lib/email-tasks";
+import { SampleDataButton } from "@/components/demo/SampleDataButton";
 
 type Priority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 interface Proposal {
@@ -51,6 +52,8 @@ export default function ReviewPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<{ taskId: string; title: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [demo, setDemo] = useState(false);
+  const [welcome, setWelcome] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/email-review").catch(() => null);
@@ -58,6 +61,7 @@ export default function ReviewPage() {
     const data = await res.json();
     setItems(data.items);
     setProjects(data.projects);
+    setDemo(Boolean(data.demo));
     setLoadFailed(false);
   }, []);
 
@@ -72,6 +76,7 @@ export default function ReviewPage() {
   }, [load]);
 
   useEffect(() => {
+    setWelcome(new URLSearchParams(window.location.search).get("welcome") === "1");
     void load().then(scan);
   }, [load, scan]);
 
@@ -104,7 +109,10 @@ export default function ReviewPage() {
     drop(p.id);
     if (editing === p.id) setEditing(null);
     if (data.taskId && !data.already) setDone((d) => [...d, { taskId: data.taskId, title: p.title }]);
-    if (action === "approve" && data.url) router.push(data.url);
+    if (action === "approve" && data.url) {
+      if (demo) setNotice("In your real workspace this opens the reply in your inbox, where you edit it and click Send. The demo sends nothing.");
+      else router.push(data.url);
+    }
     return true;
   }
 
@@ -135,6 +143,28 @@ export default function ReviewPage() {
           </div>
         </div>
 
+        {welcome && (
+          <Panel className="p-5 space-y-3" aria-label="What happens next">
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="font-display text-xl">Here&apos;s what happens next</h2>
+              <button onClick={() => setWelcome(false)} className="text-xs text-muted hover:text-ink-text">
+                Got it
+              </button>
+            </div>
+            <ol className="space-y-2 text-sm list-decimal pl-5">
+              <li>Vyris checks your inbox for new email about once an hour.</li>
+              <li>When an email asks for something, a suggested task or reply draft shows up here.</li>
+              <li>You approve, edit or dismiss it. Approved tasks stay linked to the email and can go on your calendar.</li>
+            </ol>
+            <p className="text-xs text-muted">
+              No inbox yet?{" "}
+              <Link href="/settings/integrations" className="text-brass underline">
+                Connect Gmail or Outlook
+              </Link>{" "}
+              or try the sample data below.
+            </p>
+          </Panel>
+        )}
         {notice && <div className="text-xs text-muted">{notice}</div>}
         {error && (
           <div className="text-sm text-red-500" role="alert">
@@ -152,8 +182,9 @@ export default function ReviewPage() {
         {loadFailed && <ErrorState message="Couldn't load your review queue." onRetry={() => void load()} />}
         {items === null && !loadFailed && <Panel className="p-6 text-sm text-muted">Loading…</Panel>}
         {items?.length === 0 && (
-          <Panel className="p-6 text-sm text-muted">
-            Nothing to review. New requests from your email will show up here.
+          <Panel className="p-6 text-sm text-muted text-center space-y-4">
+            <p>Nothing to review. New requests from your email will show up here.</p>
+            {!demo && <SampleDataButton />}
           </Panel>
         )}
 
@@ -168,10 +199,14 @@ export default function ReviewPage() {
                   {item.fromName} · {when(item.receivedAt)}
                 </div>
               </div>
-              <Link href={reviewLink(item.messageId)} className="shrink-0 flex items-center gap-1 text-xs text-brass hover:underline">
-                <Mail className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Open email
-              </Link>
+              {demo ? (
+                <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-panel-2 text-muted">Sample email</span>
+              ) : (
+                <Link href={reviewLink(item.messageId)} className="shrink-0 flex items-center gap-1 text-xs text-brass hover:underline">
+                  <Mail className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  Open email
+                </Link>
+              )}
             </div>
             {item.snippet && (
               <p className="text-xs text-muted" dir="auto">

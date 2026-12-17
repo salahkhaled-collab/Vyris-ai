@@ -26,8 +26,8 @@ export default function OnboardingWelcomePage() {
         <VyrisMark size="lg" className="mx-auto mb-6" />
         <h1 className="font-display text-3xl mb-3">Welcome to Vyris</h1>
         <p className="text-sm text-muted leading-relaxed mb-8">
-          A few quick questions so Vyris fits how you work or study. Then
-          you&apos;ll connect your inbox and calendar.
+          Three short steps: tell Vyris what you do, connect your inbox, and add
+          your clients or stores. Then Vyris turns email into tasks for you to approve.
         </p>
         <Link
           href="/onboarding/workspace"

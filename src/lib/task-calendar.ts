@@ -48,7 +48,7 @@ export function holderOf(t: { ownerId: string; assigneeId: string | null }): str
 export function calendarTaskWhere(userId: string) {
   return {
     OR: [{ assigneeId: userId }, { assigneeId: null, ownerId: userId }],
-    project: { workspace: { members: { some: { userId } } } },
+    project: { workspace: { isDemo: false, members: { some: { userId } } } },
   };
 }
 

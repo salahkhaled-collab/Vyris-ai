@@ -105,6 +105,14 @@ export default function SettingsPage() {
         </section>
 
         <section className="bg-panel border border-line rounded-2xl p-6">
+          <h2 className="font-display text-xl mb-1">Integrations</h2>
+          <p className="text-sm text-muted mb-4">Gmail, Google Calendar, Outlook and notifications: status, connect and disconnect.</p>
+          <Link href="/settings/integrations" className="inline-flex px-4 py-2 rounded-lg text-sm font-medium bg-brass text-white">
+            Manage integrations
+          </Link>
+        </section>
+
+        <section className="bg-panel border border-line rounded-2xl p-6">
           <h2 className="font-display text-xl mb-1">Billing</h2>
           <p className="text-sm text-muted mb-4">
             Your workspace&apos;s plan, trial and usage.

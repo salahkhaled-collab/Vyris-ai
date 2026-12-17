@@ -1,264 +1,299 @@
 "use client";
 
 import { track } from "@/lib/analytics";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { connectGoogle } from "@/lib/google-connect";
 import { connectOutlook } from "@/lib/outlook-connect";
 import { WORKSPACE_HINT_KEY } from "@/lib/user-context";
-import { BOT_TEMPLATES } from "@/lib/bots";
-import { Check } from "lucide-react";
+import { GoogleConnectDialog } from "@/components/onboarding/GoogleConnectDialog";
+import { Plus, ShieldCheck } from "lucide-react";
 import {
   LANGUAGE_QUESTION,
-  SCHOOL_NAME_MAX,
-  questionsFor,
+  ONBOARDING_ROLES,
+  WORK_QUESTIONS,
+  setupCopy,
   type OnboardingAnswers,
-  type OnboardingQuestion,
 } from "@/lib/onboarding";
 
-export default function OnboardingQuestionsPage() {
-  const [answers, setAnswers] = useState<OnboardingAnswers>({ use: "work" });
-  const [step, setStep] = useState(0);
-  const [outlookAvailable, setOutlookAvailable] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [bots, setBots] = useState<string[]>(() => BOT_TEMPLATES.map((t) => t.id));
+type Step = "role" | "connect" | "setup";
+const SETUP_RETURN = "/onboarding/workspace?step=setup";
+const REVIEW = "/review?welcome=1";
 
-  const lastAdvance = useRef(0);
+const option = (active: boolean) =>
+  cn(
+    "w-full text-left rounded-xl border px-5 py-4 text-sm font-medium transition-colors",
+    active ? "border-brass bg-brass-soft text-brass" : "border-line bg-panel text-ink-text hover:bg-brass-soft/40"
+  );
+const primary = "w-full px-6 py-3 rounded-lg text-sm font-medium bg-brass text-white transition-opacity disabled:opacity-60";
+const secondary = "w-full px-6 py-3 rounded-lg text-sm font-medium border border-line bg-panel text-ink-text hover:bg-brass-soft/40 transition-opacity disabled:opacity-60";
+const quiet = "block w-full mt-4 text-xs text-muted hover:text-ink-text transition-colors disabled:opacity-60";
+const field =
+  "w-full px-3.5 py-2.5 bg-panel-2 border border-line rounded-lg text-sm text-ink-text placeholder-muted focus:outline-none focus:border-brass transition-colors";
+
+const roleLabel = (id: string) => WORK_QUESTIONS[0].options.find((o) => o.id === id)?.label ?? id;
+
+export default function OnboardingPage() {
+  const [answers, setAnswers] = useState<OnboardingAnswers>({ use: "work" });
+  const [step, setStep] = useState<Step>("role");
+  const [outlookAvailable, setOutlookAvailable] = useState(false);
+  const [googleOpen, setGoogleOpen] = useState(false);
+  const [names, setNames] = useState<string[]>(["", "", ""]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const closeGoogle = useCallback(() => setGoogleOpen(false), []);
 
   useEffect(() => {
-    const onShow = (e: PageTransitionEvent) => e.persisted && setSaving(false);
+    const onShow = (e: PageTransitionEvent) => e.persisted && setBusy(false);
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
   useEffect(() => {
+    const resume = new URLSearchParams(window.location.search).get("step") === "setup";
     fetch("/api/profile")
       .then((res) => res.json())
-      .then((data) => setOutlookAvailable(Boolean(data.outlookAvailable)))
+      .then((data) => {
+        setOutlookAvailable(Boolean(data.outlookAvailable));
+        const saved = data.onboardingAnswers as OnboardingAnswers | null;
+        if (resume && saved?.use === "work") {
+          setAnswers(saved);
+          setStep("setup");
+        }
+      })
       .catch(() => {});
   }, []);
 
-  const questions: OnboardingQuestion[] = [...questionsFor(answers.use), LANGUAGE_QUESTION];
-  const total = questions.length + 2;
-  const question = questions[step] as OnboardingQuestion | undefined;
-  const pickBots = step === questions.length;
-  const isTeam = answers.use === "work" && answers.team === "team";
-  const askSchoolName = question?.id === "studyLevel";
+  const student = answers.use === "student";
+  const copy = setupCopy(answers.workRole);
+  const total = student ? 2 : 3;
+  const index = step === "role" ? 1 : step === "connect" ? 2 : 3;
 
-  function choose(q: OnboardingQuestion, optionId: string) {
-    if (Date.now() - lastAdvance.current < 400) return;
-    setAnswers((a) =>
-      q.id === "use" && a.use !== optionId
-        ? { use: optionId, ...(a.language ? { language: a.language } : {}) }
-        : { ...a, [q.id]: optionId }
-    );
-    setError(null);
-    if (q.id !== "studyLevel") {
-      lastAdvance.current = Date.now();
-      setStep((s) => s + 1);
-    }
-  }
-
-  async function save(): Promise<boolean> {
-    setSaving(true);
+  async function patchProfile(body: Record<string, unknown>): Promise<boolean> {
+    setBusy(true);
     setError(null);
     try {
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          onboardingAnswers: answers,
-          ...(answers.use === "work" ? { workspaceType: isTeam ? "TEAM" : "PERSONAL" } : {}),
-          onboarded: true,
-          bots,
-        }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.message ?? `Could not save (${res.status}). Try again.`);
       }
-      track("onboarding_complete");
-      try {
-        const hint = JSON.parse(localStorage.getItem(WORKSPACE_HINT_KEY) ?? "null");
-        if (hint && hint.role === "OWNER" && !hint.isTeam) {
-          localStorage.setItem(WORKSPACE_HINT_KEY, JSON.stringify({ ...hint, mode: answers.use === "student" ? "STUDENT" : "WORK" }));
-        }
-      } catch {
-      }
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not finish setup. Try again.");
-      setSaving(false);
+      setError(err instanceof Error ? err.message : "Could not save. Try again.");
+      setBusy(false);
       return false;
     }
   }
 
-  const destination = isTeam ? "/contacts" : "/dashboard";
-
-  async function finish(connect?: "gmail" | "outlook") {
-    if (!(await save())) return;
-    if (connect === "gmail") return connectGoogle(["gmail", "calendar"], destination);
-    if (connect === "outlook") return connectOutlook(destination);
-    window.location.assign(destination);
+  function rememberMode() {
+    try {
+      const hint = JSON.parse(localStorage.getItem(WORKSPACE_HINT_KEY) ?? "null");
+      if (hint && hint.role === "OWNER" && !hint.isTeam) {
+        localStorage.setItem(WORKSPACE_HINT_KEY, JSON.stringify({ ...hint, mode: student ? "STUDENT" : "WORK" }));
+      }
+    } catch {
+    }
   }
 
-  const outlookFirst = answers.studentEmail === "outlook";
-  const connectButtons = [
-    { id: "gmail" as const, label: "Connect Gmail", disabled: false },
-    {
-      id: "outlook" as const,
-      label: outlookAvailable ? "Connect Outlook" : "Outlook: coming soon",
-      disabled: !outlookAvailable,
-    },
-  ];
-  if (outlookFirst && outlookAvailable) connectButtons.reverse();
+  async function chooseRole(next: OnboardingAnswers) {
+    setAnswers(next);
+    if (!(await patchProfile({ onboardingAnswers: next, ...(next.use === "work" ? { workspaceType: "PERSONAL" } : {}) }))) return;
+    rememberMode();
+    setBusy(false);
+    setStep("connect");
+  }
+
+  async function connect(provider: "gmail" | "outlook") {
+    if (student) {
+      if (!(await patchProfile({ onboarded: true }))) return;
+      track("onboarding_complete");
+      if (provider === "gmail") return connectGoogle(["gmail", "calendar"], "/dashboard");
+      return connectOutlook("/dashboard");
+    }
+    if (provider === "gmail") return setGoogleOpen(true);
+    setBusy(true);
+    connectOutlook(SETUP_RETURN);
+  }
+
+  async function skipConnect() {
+    if (!student) return setStep("setup");
+    if (!(await patchProfile({ onboarded: true }))) return;
+    track("onboarding_complete");
+    window.location.assign("/dashboard");
+  }
+
+  async function finishSetup(list: string[]) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/onboarding/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ names: list }),
+      });
+      if (!res.ok) throw new Error("Could not save. Try again.");
+      track("onboarding_complete");
+      window.location.assign(REVIEW);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save. Try again.");
+      setBusy(false);
+    }
+  }
+
+  async function trySample() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/demo", { method: "POST" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message ?? "Couldn't create the sample data. Try again.");
+      }
+      await finishSetup([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't create the sample data. Try again.");
+      setBusy(false);
+    }
+  }
+
+  const filled = names.map((n) => n.trim()).filter(Boolean);
 
   return (
     <div className="min-h-screen flex items-center justify-center px-6 py-12">
       <div className="max-w-lg w-full">
         <div className="text-[11px] uppercase tracking-[0.18em] text-brass mb-2">
-          Step {Math.min(step + 1, total)} of {total}
+          Step {index} of {total}
         </div>
 
-        {question ? (
+        {step === "role" && (
           <>
-            <h1 className="font-display text-3xl mb-8">{question.title}</h1>
+            <h1 className="font-display text-3xl mb-2">What do you do?</h1>
+            <p className="text-sm text-muted mb-8">Vyris sets up your workspace to match.</p>
             <div className="space-y-3">
-              {question.options.map((opt) => {
-                const active = answers[question.id] === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => choose(question, opt.id)}
-                    dir="auto"
-                    className={cn(
-                      "w-full text-left rounded-xl border px-5 py-4 text-sm font-medium transition-colors",
-                      active ? "border-brass bg-brass-soft text-brass" : "border-line bg-panel text-ink-text hover:bg-brass-soft/40"
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {askSchoolName && (
-              <>
-                <input
-                  type="text"
-                  value={answers.schoolName ?? ""}
-                  onChange={(e) => setAnswers((a) => ({ ...a, schoolName: e.target.value }))}
-                  maxLength={SCHOOL_NAME_MAX}
-                  placeholder="University or school name (optional)"
-                  aria-label="University or school name (optional)"
-                  dir="auto"
-                  className="w-full mt-4 px-3.5 py-2.5 bg-panel-2 border border-line rounded-lg text-sm text-ink-text placeholder-muted focus:outline-none focus:border-brass transition-colors"
-                />
+              {ONBOARDING_ROLES.map((id) => (
                 <button
+                  key={id}
                   type="button"
-                  onClick={() => setStep((s) => s + 1)}
-                  disabled={!answers.studyLevel}
-                  className={cn(
-                    "w-full mt-6 px-6 py-3 rounded-lg text-sm font-medium transition-opacity",
-                    answers.studyLevel ? "bg-brass text-white" : "bg-panel-2 text-muted cursor-not-allowed opacity-60"
-                  )}
+                  disabled={busy}
+                  onClick={() => void chooseRole({ use: "work", workRole: id, ...(answers.language ? { language: answers.language } : {}) })}
+                  className={option(answers.use === "work" && answers.workRole === id)}
                 >
-                  Continue
-                </button>
-              </>
-            )}
-          </>
-        ) : pickBots ? (
-          <>
-            <h1 className="font-display text-3xl mb-2">Pick your bots</h1>
-            <p className="text-sm text-muted mb-8">
-              Bots work for you in the background and in chat. Untick any you don't want. You can change, pause or add bots later on the Bots page.
-            </p>
-            <div className="space-y-3">
-              {BOT_TEMPLATES.map((t) => {
-                const on = bots.includes(t.id);
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    onClick={() => setBots((b) => (on ? b.filter((id) => id !== t.id) : [...b, t.id]))}
-                    className={cn(
-                      "w-full flex items-start gap-3 text-left rounded-xl border px-5 py-4 transition-colors",
-                      on ? "border-brass bg-brass-soft" : "border-line bg-panel hover:bg-brass-soft/40"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "mt-0.5 w-5 h-5 shrink-0 rounded border flex items-center justify-center",
-                        on ? "bg-brass border-brass text-white" : "border-line bg-panel"
-                      )}
-                    >
-                      {on && <Check className="w-3.5 h-3.5" strokeWidth={2.5} />}
-                    </span>
-                    <span>
-                      <span className={cn("block text-sm font-medium", on ? "text-brass" : "text-ink-text")}>{t.name}</span>
-                      <span className="block text-xs text-muted mt-0.5">{t.description}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => setStep((s) => s + 1)}
-              className="w-full mt-6 px-6 py-3 rounded-lg text-sm font-medium bg-brass text-white"
-            >
-              {bots.length ? `Continue with ${bots.length} bot${bots.length === 1 ? "" : "s"}` : "Continue without bots"}
-            </button>
-          </>
-        ) : (
-          <>
-            <h1 className="font-display text-3xl mb-2">Connect your email and calendar</h1>
-            <p className="text-sm text-muted mb-8">
-              {answers.use === "student"
-                ? "Vyris reads your email and calendar to spot deadlines, class changes and emails you need to answer."
-                : "Vyris reads your inbox and calendar to find promises, replies you owe and what's next."}
-              {isTeam && " After this, you can invite your team."}
-              {outlookFirst && !outlookAvailable && " Outlook is almost ready: skip for now and connect it later from the Calendar page."}
-            </p>
-            <div className="space-y-3">
-              {connectButtons.map((b, i) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => finish(b.id)}
-                  disabled={saving || b.disabled}
-                  className={cn(
-                    "w-full px-6 py-3 rounded-lg text-sm font-medium transition-opacity disabled:opacity-60",
-                    i === 0 ? "bg-brass text-white" : "border border-line bg-panel text-ink-text hover:bg-brass-soft/40"
-                  )}
-                >
-                  {b.label}
+                  {roleLabel(id)}
                 </button>
               ))}
             </div>
             <button
               type="button"
-              onClick={() => finish()}
-              disabled={saving}
-              className="block w-full mt-4 text-xs text-muted hover:text-ink-text transition-colors disabled:opacity-60"
+              disabled={busy}
+              onClick={() => void chooseRole({ use: "student", ...(answers.language ? { language: answers.language } : {}) })}
+              className={quiet}
             >
-              {saving ? "Setting up…" : "Skip for now"}
+              I&apos;m a student
+            </button>
+            <div className="mt-6 flex items-center justify-center gap-2 text-xs text-muted">
+              <span>{LANGUAGE_QUESTION.title}</span>
+              {LANGUAGE_QUESTION.options.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  dir="auto"
+                  aria-pressed={(answers.language ?? "en") === o.id}
+                  onClick={() => setAnswers((a) => ({ ...a, language: o.id }))}
+                  className={cn("px-2 py-1 rounded-md", (answers.language ?? "en") === o.id ? "bg-brass-soft text-brass" : "hover:text-ink-text")}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {step === "connect" && (
+          <>
+            <h1 className="font-display text-3xl mb-2">Connect your inbox</h1>
+            <p className="text-sm text-muted mb-4">
+              {student
+                ? "Vyris reads your email and calendar to spot deadlines, class changes and emails you need to answer."
+                : "Vyris reads new email, spots requests, deadlines and questions, and suggests tasks and reply drafts. You approve each one."}
+            </p>
+            <div className="flex gap-2 rounded-lg bg-panel-2 border border-line p-3 text-xs text-muted mb-6">
+              <ShieldCheck className="w-4 h-4 text-signal shrink-0" strokeWidth={1.75} />
+              <span>
+                You give Vyris permission to read your email, send the replies you approve, and use your calendar. It never sends an
+                email or changes your calendar without your OK. Disconnect any time in Settings, Integrations.
+              </span>
+            </div>
+            <div className="space-y-3">
+              <button type="button" onClick={() => void connect("gmail")} disabled={busy} className={primary}>
+                Connect Gmail
+              </button>
+              <button type="button" onClick={() => void connect("outlook")} disabled={busy || !outlookAvailable} className={secondary}>
+                {outlookAvailable ? "Connect Outlook" : "Outlook: coming soon"}
+              </button>
+            </div>
+            <button type="button" onClick={() => void skipConnect()} disabled={busy} className={quiet}>
+              {busy ? "Saving…" : "Skip for now"}
+            </button>
+            <GoogleConnectDialog open={googleOpen} onClose={closeGoogle} features={["gmail", "calendar"]} returnTo={SETUP_RETURN} />
+          </>
+        )}
+
+        {step === "setup" && (
+          <>
+            <h1 className="font-display text-3xl mb-2">{copy.title}</h1>
+            <p className="text-sm text-muted mb-6">{copy.hint}</p>
+            <div className="space-y-2">
+              {names.map((n, i) => (
+                <input
+                  key={i}
+                  type="text"
+                  dir="auto"
+                  value={n}
+                  maxLength={120}
+                  autoFocus={i === 0}
+                  aria-label={`${copy.title} ${i + 1}`}
+                  placeholder={i === 0 ? copy.placeholder : "Another one (optional)"}
+                  onChange={(e) => setNames((all) => all.map((x, j) => (j === i ? e.target.value : x)))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && i === names.length - 1 && names.length < 10) setNames((all) => [...all, ""]);
+                  }}
+                  className={field}
+                />
+              ))}
+            </div>
+            {names.length < 10 && (
+              <button
+                type="button"
+                onClick={() => setNames((all) => [...all, ""])}
+                className="mt-2 inline-flex items-center gap-1 text-xs text-brass hover:underline"
+              >
+                <Plus className="w-3.5 h-3.5" strokeWidth={2} /> Add another
+              </button>
+            )}
+            <button type="button" onClick={() => void finishSetup(filled)} disabled={busy || filled.length === 0} className={cn(primary, "mt-6")}>
+              {busy ? "Setting up…" : "Continue"}
+            </button>
+            <button type="button" onClick={() => void trySample()} disabled={busy} className={cn(secondary, "mt-3")}>
+              Try with sample data first
+            </button>
+            <button type="button" onClick={() => void finishSetup([])} disabled={busy} className={quiet}>
+              Skip for now
             </button>
           </>
         )}
 
         {error && <div role="alert" className="mt-4 text-sm text-red-600">{error}</div>}
 
-        {step > 0 && (
+        {step !== "role" && (
           <button
             type="button"
-            onClick={() => setStep((s) => s - 1)}
-            disabled={saving}
+            onClick={() => setStep(step === "setup" ? "connect" : "role")}
+            disabled={busy}
             className="block mt-6 text-xs text-muted hover:text-ink-text transition-colors disabled:opacity-60"
           >
             ← Back

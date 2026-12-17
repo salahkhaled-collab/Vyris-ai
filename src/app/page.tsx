@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { WaitlistPage } from "@/components/marketing/WaitlistPage";
+import { onboardingRedirect } from "@/lib/onboarding";
 
 export const metadata: Metadata = {
   title: "AI chief of staff for founders",
@@ -16,7 +17,7 @@ export default async function Home() {
   const session = await getServerSession(authOptions);
   if (session?.user?.id) {
     const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { onboarded: true } });
-    redirect(user?.onboarded ? "/dashboard" : "/onboarding");
+    redirect(onboardingRedirect(user?.onboarded) ?? "/onboarding");
   }
   return <WaitlistPage />;
 }
