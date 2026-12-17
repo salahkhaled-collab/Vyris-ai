@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { connectGoogle } from "@/lib/google-connect";
 import { connectOutlook } from "@/lib/outlook-connect";
 import { Topbar } from "@/components/layout/Topbar";
 import { Panel } from "@/components/ui/Panel";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, X, Trash2, Bell, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, X, Trash2, Bell, Users, CheckSquare } from "lucide-react";
 
 interface CalEvent {
   id: string;
@@ -17,13 +18,36 @@ interface CalEvent {
   kind?: "meeting" | "reminder";
 }
 
-function KindDot({ kind }: { kind?: CalEvent["kind"] }) {
+interface DueTask {
+  id: string;
+  title: string;
+  dueDate: string;
+  status: string;
+}
+
+function KindDot({ kind }: { kind?: CalEvent["kind"] | "task" }) {
   return (
     <span
       aria-hidden
-      className={cn("inline-block w-1.5 h-1.5 rounded-full shrink-0", kind === "reminder" ? "bg-[#c07a2c]" : "bg-brass")}
+      className={cn(
+        "inline-block w-1.5 h-1.5 shrink-0",
+        kind === "task" ? "rounded-sm bg-signal" : "rounded-full",
+        kind === "reminder" ? "bg-[#c07a2c]" : kind !== "task" && "bg-brass"
+      )}
     />
   );
+}
+
+function dueTime(t: DueTask): string {
+  const d = new Date(t.dueDate);
+  if (d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0) return "Due";
+  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function dueDayKey(t: DueTask): string {
+  const d = new Date(t.dueDate);
+  if (dueTime(t) === "Due") return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).toDateString();
+  return d.toDateString();
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -48,6 +72,9 @@ export default function CalendarPage() {
   const [formAllDay, setFormAllDay] = useState(false);
   const [formKind, setFormKind] = useState<"reminder" | "meeting">("reminder");
   const [formError, setFormError] = useState<string | null>(null);
+  const [tasks, setTasks] = useState<DueTask[]>([]);
+  const [taskSync, setTaskSync] = useState<{ enabled: boolean; syncError: string | null } | null>(null);
+  const [taskSyncBusy, setTaskSyncBusy] = useState(false);
 
   const fetchEvents = useCallback(() => {
     setLoading(true);
@@ -83,15 +110,55 @@ export default function CalendarPage() {
     return d;
   });
 
+  const gridEndMs = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + 42).getTime();
+  const gridStartMs = gridStart.getTime();
+
+  const fetchTasks = useCallback(() => {
+    const from = new Date(gridStartMs - 86_400_000).toISOString();
+    const to = new Date(gridEndMs + 86_400_000).toISOString();
+    fetch(`/api/calendar/tasks?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { enabled: boolean; syncError: string | null; tasks: DueTask[] } | null) => {
+        if (!data) return;
+        setTasks(data.tasks);
+        setTaskSync({ enabled: data.enabled, syncError: data.syncError });
+      })
+      .catch(() => {});
+  }, [gridStartMs, gridEndMs]);
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    fetchTasks();
+  }, [status, fetchTasks]);
+
+  async function toggleTaskSync(enabled: boolean) {
+    setTaskSyncBusy(true);
+    await fetch("/api/calendar/tasks", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    }).catch(() => null);
+    setTaskSyncBusy(false);
+    fetchTasks();
+    fetchEvents();
+  }
+
+  const tasksByDay = tasks.reduce<Record<string, DueTask[]>>((acc, t) => {
+    (acc[dueDayKey(t)] ??= []).push(t);
+    return acc;
+  }, {});
+
   const eventsByDay = events.reduce<Record<string, CalEvent[]>>((acc, e) => {
     if (!e.date) return acc;
     const key = new Date(e.date).toDateString();
+    if ((tasksByDay[key] ?? []).some((t) => e.title === `Task due: ${t.title}`)) return acc;
     (acc[key] ??= []).push(e);
     return acc;
   }, {});
 
   const today = new Date().toDateString();
   const selectedEvents = selectedDay ? eventsByDay[selectedDay] ?? [] : [];
+  const selectedTasks = selectedDay ? tasksByDay[selectedDay] ?? [] : [];
 
   function openAddModal(prefillDate?: string) {
     setFormTitle("");
@@ -252,7 +319,29 @@ export default function CalendarPage() {
               </Panel>
             )}
 
-            {!loading && !error && (
+            {taskSync && (
+              <Panel className="p-4 text-sm">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={taskSync.enabled}
+                    disabled={taskSyncBusy}
+                    onChange={(e) => void toggleTaskSync(e.target.checked)}
+                  />
+                  Add my task deadlines to my calendar
+                </label>
+                <p className="text-xs text-muted mt-1">
+                  Tasks with a due date that are yours appear in your Google or Outlook calendar. Finished tasks are removed.
+                </p>
+                {taskSync.syncError && (
+                  <p role="status" className="text-xs text-red-600 mt-1">
+                    Last sync problem: {taskSync.syncError}. Vyris will try again.
+                  </p>
+                )}
+              </Panel>
+            )}
+
+            {!loading && (
               <Panel className="overflow-hidden">
                 <div className="grid grid-cols-7 border-b border-line">
                   {WEEKDAYS.map((d) => (
@@ -266,6 +355,11 @@ export default function CalendarPage() {
                     const key = day.toDateString();
                     const inMonth = day.getMonth() === month;
                     const dayEvents = eventsByDay[key] ?? [];
+                    const dayTasks = tasksByDay[key] ?? [];
+                    const dayItems = [
+                      ...dayTasks.map((t) => ({ id: `task-${t.id}`, title: t.title, kind: "task" as const })),
+                      ...dayEvents,
+                    ];
                     const isToday = key === today;
                     return (
                       <button
@@ -286,14 +380,14 @@ export default function CalendarPage() {
                           {day.getDate()}
                         </div>
                         <div className="mt-1 space-y-0.5">
-                          {dayEvents.slice(0, 2).map((e) => (
+                          {dayItems.slice(0, 2).map((e) => (
                             <div key={e.id} className="flex items-center gap-1 text-[10px] text-muted min-w-0">
                               <KindDot kind={e.kind} />
                               <span className="truncate">{e.title}</span>
                             </div>
                           ))}
-                          {dayEvents.length > 2 && (
-                            <div className="text-[10px] text-brass">+{dayEvents.length - 2} more</div>
+                          {dayItems.length > 2 && (
+                            <div className="text-[10px] text-brass">+{dayItems.length - 2} more</div>
                           )}
                         </div>
                       </button>
@@ -321,8 +415,25 @@ export default function CalendarPage() {
                     Add
                   </button>
                 </div>
+                {selectedTasks.length > 0 && (
+                  <div className="space-y-2 mb-2">
+                    {selectedTasks.map((t) => (
+                      <Link
+                        key={t.id}
+                        href={`/tasks?task=${encodeURIComponent(t.id)}`}
+                        className="flex items-center gap-3 text-sm min-w-0 hover:text-brass"
+                      >
+                        <span className="font-mono text-xs text-muted w-16 shrink-0">{dueTime(t)}</span>
+                        <CheckSquare className="w-3.5 h-3.5 text-signal shrink-0" strokeWidth={1.75} aria-label="Task" />
+                        <span dir="auto" className={cn("truncate", t.status === "DONE" && "line-through text-muted")}>
+                          {t.title}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
                 {selectedEvents.length === 0 ? (
-                  <div className="text-sm text-muted">Nothing scheduled.</div>
+                  selectedTasks.length === 0 && <div className="text-sm text-muted">Nothing scheduled.</div>
                 ) : (
                   <div className="space-y-2">
                     {selectedEvents.map((e) => (

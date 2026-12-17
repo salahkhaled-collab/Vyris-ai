@@ -8,6 +8,7 @@ import { afterTaskStatusChange } from "@/lib/automation/engine";
 import { parseTaskPatch } from "@/lib/task-input";
 import { completedAtChange } from "@/lib/task-completion";
 import { logActivity } from "@/lib/activity";
+import { removeTaskEvents, syncTasksToCalendar } from "@/lib/task-calendar";
 import {
   getScope,
   isValidAssignee,
@@ -79,6 +80,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const who = updated.assigneeId ? updated.assignee?.name || "a teammate" : "nobody";
     await logActivity(scope, { ...event, verb: "assigned", summary: `${updated.title} → ${who}` });
   }
+  if (body.title !== undefined || body.status !== undefined || body.dueDate !== undefined || body.assigneeId !== undefined) {
+    await syncTasksToCalendar([updated.id]);
+  }
 
   return NextResponse.json(updated);
 }
@@ -98,6 +102,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   });
   if (!task) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
+  const calendarRows = await prisma.task.findMany({
+    where: { OR: [{ id: task.id }, { parentId: task.id }], calendarSig: { not: null } },
+    select: { id: true, calendarEventId: true, calendarUserId: true, calendarSig: true },
+  });
   const subtaskIds = (await prisma.task.findMany({ where: { parentId: task.id }, select: { id: true } })).map((t) => t.id);
   await prisma.$transaction([
     prisma.comment.deleteMany({ where: { targetKind: "TASK", targetId: { in: [task.id, ...subtaskIds] } } }),
@@ -106,5 +114,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     prisma.task.delete({ where: { id: params.id } }),
   ]);
   await logActivity(scope, { verb: "deleted", targetKind: "TASK", targetId: task.id, projectId: task.projectId, summary: task.title });
+  await removeTaskEvents(calendarRows);
   return NextResponse.json({ deleted: true });
 }
