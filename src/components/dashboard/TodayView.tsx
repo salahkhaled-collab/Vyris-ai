@@ -10,6 +10,7 @@ import { dayIn } from "@/lib/commitments";
 import { openAskVyris } from "@/lib/ask-vyris";
 import { pushSupport, currentEndpoint } from "@/lib/push-client";
 import { PushToggle } from "@/components/notifications/PushToggle";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { cn } from "@/lib/utils";
 
 type BriefData = { brief: MorningBrief; timeZone: string; inbox?: string };
@@ -440,6 +441,7 @@ export function TodayView({
             )}
           </h1>
         </div>
+        <NotificationBell />
         <button
           onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))}
           aria-label="Search"
