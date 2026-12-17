@@ -72,7 +72,7 @@ function LoginContent() {
         <VyrisMark size="lg" className="mx-auto mb-6" />
         <h1 className="font-display text-3xl mb-2">Welcome to Vyris</h1>
         <p className="text-sm text-muted mb-8">
-          Sign in to access your Command Center, calendar, and AI Chief of Staff.
+          Sign in to see what needs your attention: suggested tasks from your email, deadlines and replies.
         </p>
 
         <AuthErrorNotice />
@@ -167,8 +167,9 @@ function LoginContent() {
         </p>
 
         <p className="text-[11px] text-muted mt-6 leading-relaxed">
-          Vyris requests read-only calendar access to populate your Command Center.
-          You can revoke access at any time from your Google account settings.{" "}
+          Signing in with Google shares only your name and email. If you later connect Gmail or Calendar, Vyris asks
+          to read your email, send the replies you approve, and manage your calendar. Disconnect any time in Settings
+          or your Google account.{" "}
           Read our <Link href="/privacy" className="text-brass hover:underline">Privacy Policy</Link> and{" "}
           <Link href="/terms" className="text-brass hover:underline">Terms of Service</Link>.
         </p>

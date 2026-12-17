@@ -88,7 +88,7 @@ export default function InvitePage() {
         {status === "authenticated" && state === "success" && (
           <>
             <h1 className="font-display text-2xl mb-2">Welcome to {teamName}</h1>
-            <p className="text-sm text-muted">Taking you to your Command Center…</p>
+            <p className="text-sm text-muted">Taking you to your dashboard…</p>
           </>
         )}
 
@@ -100,7 +100,7 @@ export default function InvitePage() {
               onClick={() => router.push("/dashboard")}
               className="w-full px-6 py-3 rounded-lg text-sm font-medium bg-panel-2"
             >
-              Go to Command Center
+              Go to dashboard
             </button>
           </>
         )}
