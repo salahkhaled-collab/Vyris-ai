@@ -6,6 +6,7 @@ import { getActiveWorkspace, levelForRole } from "@/lib/workspace";
 import { sendEmail, inviteEmailHtml } from "@/lib/email";
 import { randomBytes } from "crypto";
 import { consume, DAY } from "@/lib/rate-limit";
+import { seatLimitReached, UPGRADE_HINT } from "@/lib/billing";
 
 const INVITE_EXPIRY_DAYS = 7;
 const INVITES_PER_DAY = 20;
@@ -90,6 +91,13 @@ export async function POST(req: NextRequest) {
   const team = await prisma.team.findUnique({ where: { id: user.teamId } });
   if (!team) {
     return NextResponse.json({ error: "team_not_found" }, { status: 404 });
+  }
+
+  if (await seatLimitReached(ws.workspaceId, user.teamId, true)) {
+    return NextResponse.json(
+      { error: "seat_limit", message: `Your plan has no free seats left. ${UPGRADE_HINT}` },
+      { status: 402 }
+    );
   }
 
   if (!(await consume(`invite:${session.user.id}`, INVITES_PER_DAY, DAY))) {
