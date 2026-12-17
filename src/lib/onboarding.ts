@@ -18,6 +18,7 @@ export const WORK_QUESTIONS: OnboardingQuestion[] = [
     id: "workRole",
     title: "What do you do?",
     options: [
+      { id: "ecommerce", label: "I run online stores" },
       { id: "agency", label: "Agency or studio" },
       { id: "founder", label: "Founder" },
       { id: "freelancer", label: "Freelancer" },
@@ -127,4 +128,55 @@ export function describeAnswers(answers: OnboardingAnswers | null | undefined): 
   }
   if (answers.language === "ar") parts.push("prefers Arabic when their language is unclear");
   return parts.length ? parts.join("; ") : null;
+}
+
+export const ONBOARDING_ROLES = ["ecommerce", "freelancer", "agency", "other"] as const;
+export type OnboardingRole = (typeof ONBOARDING_ROLES)[number];
+
+export const SETUP_NAMES_MAX = 10;
+export const SETUP_NAME_MAX = 120;
+
+export function cleanSetupNames(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of raw) {
+    if (typeof v !== "string") continue;
+    const name = v.replace(/\s+/g, " ").trim().slice(0, SETUP_NAME_MAX);
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+    if (out.length === SETUP_NAMES_MAX) break;
+  }
+  return out;
+}
+
+export function setupCopy(role: string | undefined): { title: string; hint: string; placeholder: string; clients: boolean } {
+  if (role === "ecommerce")
+    return { title: "Add your stores", hint: "One project per store keeps orders, suppliers and customer email apart.", placeholder: "Store name, e.g. Nile Home Goods", clients: false };
+  if (role === "freelancer")
+    return { title: "Add your clients", hint: "Each client gets a project and goes on your client list.", placeholder: "Client name, e.g. Bright Dental", clients: true };
+  if (role === "agency")
+    return { title: "Add your clients", hint: "Each client gets a project and goes on your client list. Add projects inside them later.", placeholder: "Client name, e.g. Harbor Coffee", clients: true };
+  return { title: "Add what you work on", hint: "Each one becomes a project, so tasks from email land in the right place.", placeholder: "Project name", clients: false };
+}
+
+export function onboardingRedirect(onboarded: boolean | null | undefined): string | null {
+  return onboarded ? "/dashboard" : null;
+}
+
+export interface ChecklistState {
+  inbox: boolean;
+  approved: boolean;
+  calendarSync: boolean;
+  teammate: boolean;
+}
+
+export const CHECKLIST_KEYS = ["inbox", "approved", "calendarSync", "teammate"] as const;
+
+export function checklistProgress(state: ChecklistState): { done: number; total: number; next: keyof ChecklistState | null; complete: boolean } {
+  const done = CHECKLIST_KEYS.filter((k) => state[k]).length;
+  const next = CHECKLIST_KEYS.find((k) => !state[k]) ?? null;
+  return { done, total: CHECKLIST_KEYS.length, next, complete: next === null };
 }
